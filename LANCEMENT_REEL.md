@@ -18,8 +18,8 @@ Ce document sépare les décisions commerciales, juridiques et opérationnelles 
 
 - Compléter les comptes et vérifier bibliothèque, achats, suivi de lecture, commentaires, favoris, abonnements et appareils; récupération par courriel intégrée, Google OAuth non configuré.
 - Choisir un fournisseur dans le cadrage, réaliser l’intégration test côté Edge Function, webhook signé et traitement idempotent avant toute activation réelle.
-- Compléter les interfaces lecteur/créateur (retraits, performances de lecture et conversion) et l’administration; protéger chaque action côté serveur avec vérification du rôle et RLS.
-- Étendre la modération (signalements de commentaires, suspensions, procédures et journal d’audit); compléter les versements manuels, traduction IA d’exemple et recommandations.
+- Compléter les interfaces lecteur/créateur (performances de lecture et conversion) et l’administration; le retrait manuel est maintenant prototypé mais ses procédures et seuils doivent être validés. Protéger chaque action côté serveur avec vérification du rôle et RLS.
+- Étendre la modération (suspensions, procédures et journal d’audit); compléter la traduction IA d’exemple et les recommandations. Les versements manuels restent à recetter dans Supabase.
 - Produire des jeux de données de démonstration complets, comptes temporaires sécurisés et nettoyage sans supprimer de données réelles.
 - Concevoir le téléchargement hors ligne chiffré avec gestion de clé, révocation, quotas et suppression; le service worker actuel ne met en cache que l’application statique.
 - Finaliser traductions anglaises, contenus légaux validés, performance, accessibilité, observabilité et procédures de support.

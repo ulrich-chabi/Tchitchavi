@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { ContentReport } from '../lib/auth'
 import { authClient, fetchAdminReports, moderateContent, updateAdminReportStatus } from '../lib/auth'
+import { AdminPayouts } from './AdminPayouts'
 
 type ReportWithContext = ContentReport & { work_title: string | null; work_status: string | null; comment_body: string | null; comment_status: string | null }
 
@@ -68,7 +69,9 @@ export function AdminModeration() {
     finally { setBusyId('') }
   }
 
-  return <section className="admin-moderation">
+  return <>
+  <AdminPayouts />
+  <section className="admin-moderation">
     <span className="section-kicker">ADMINISTRATION</span><h2>Signalements à examiner</h2>
     {loading ? <p className="account-intro" aria-live="polite">Chargement de la file de modération…</p>
       : error && !reports.length ? <p className="auth-error" role="alert">{error} <button className="filter-reset" onClick={() => { setLoading(true); setError(''); void refresh().catch(() => setError('Les signalements ne peuvent pas être chargés.')).finally(() => setLoading(false)) }}>Réessayer</button></p>
@@ -81,4 +84,5 @@ export function AdminModeration() {
         </li>)}</ul> : <div className="auth-notice">La file est vide. Aucun signalement ouvert.</div>}
     {message && <p className="auth-message" role="status">{message}</p>}{error && reports.length > 0 && <p className="auth-error" role="alert">{error}</p>}
   </section>
+  </>
 }

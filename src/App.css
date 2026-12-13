@@ -291,6 +291,15 @@
 .creator-metrics-grid strong,.creator-wallet-list strong {color:var(--deep);font-size:18px;font-weight:600;letter-spacing:-.03em}
 .creator-metrics-grid span,.creator-wallet-list span,.creator-wallet-list small {color:var(--soft);font-size:9px;line-height:1.5}
 .creator-wallet-list {display:grid;gap:7px;margin-top:8px}
+.withdrawals-panel,.admin-payouts {padding:22px 0;border-top:1px solid var(--line)}
+.withdrawals-panel h3,.admin-payouts h2 {margin:8px 0 12px;font-family:var(--serif);font-size:24px;font-weight:400}
+.withdrawals-panel h4,.admin-payouts h3 {margin:20px 0 10px;font-family:var(--serif);font-size:18px;font-weight:400}
+.withdrawal-history,.admin-payout-list {display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.withdrawal-history li,.admin-payout-list li {display:grid;gap:8px;padding:13px;background:var(--paper2);font-size:11px;line-height:1.5}
+.withdrawal-history li>div,.admin-payout-list li>div {display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.withdrawal-history span,.admin-payout-list span,.withdrawal-history small,.admin-payout-list small {color:var(--soft)}
+.admin-payout-list p {margin:0;overflow-wrap:anywhere}
+.payout-mark-paid {align-items:end}
 .creator-studio textarea {width:100%;padding:10px;border:1px solid var(--line);border-radius:3px;background:var(--paper2);color:var(--ink);font:inherit;font-size:12px;line-height:1.6;resize:vertical}
 .creator-studio input[type=file] {padding:11px;border:1px dashed var(--line);background:var(--paper2);color:var(--soft);font-size:10px}
 .creator-studio label small {color:var(--soft);font-size:9px;font-weight:400;line-height:1.5}

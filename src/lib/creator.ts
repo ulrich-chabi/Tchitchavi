@@ -23,6 +23,37 @@ export async function fetchCreatorDashboardMetrics(): Promise<CreatorDashboardMe
   return data as CreatorDashboardMetrics
 }
 
+export type CreatorWithdrawal = {
+  id: string; amount: number; currency: string; payout_method: 'mobile_money' | 'bank_transfer';
+  payout_details: { recipient_name: string; account_identifier: string; country: string; bank_name?: string };
+  status: 'pending' | 'approved' | 'paid' | 'rejected'; review_note: string; payout_reference: string; created_at: string
+}
+
+export async function fetchMyWithdrawals(creatorId: string): Promise<CreatorWithdrawal[]> {
+  const client = requireClient()
+  const { data, error } = await client.from('withdrawal_requests')
+    .select('id,amount,currency,payout_method,payout_details,status,review_note,payout_reference,created_at')
+    .eq('creator_id', creatorId).order('created_at', { ascending: false }).limit(30)
+  if (error) throw error
+  return (data ?? []) as CreatorWithdrawal[]
+}
+
+export async function requestCreatorWithdrawal(input: {
+  amount: number; currency: string; payoutMethod: 'mobile_money' | 'bank_transfer';
+  recipientName: string; accountIdentifier: string; country: string; bankName: string
+}) {
+  const client = requireClient()
+  const { data, error } = await client.rpc('request_creator_withdrawal', {
+    p_amount: input.amount, p_currency: input.currency, p_payout_method: input.payoutMethod,
+    p_payout_details: {
+      recipient_name: input.recipientName, account_identifier: input.accountIdentifier,
+      country: input.country, bank_name: input.bankName,
+    },
+  })
+  if (error) throw error
+  return data as string
+}
+
 export async function fetchMyCreator(userId: string): Promise<CreatorAccount | null> {
   const client = requireClient()
   const { data, error } = await client.from('creators').select('id, display_name, country, biography, status').eq('profile_id', userId).maybeSingle()

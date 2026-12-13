@@ -12,6 +12,7 @@ import { fetchWorkPrice, simulatePurchase, type WorkPrice } from './lib/checkout
 import { WorkReviews } from './components/WorkReviews'
 import { ReportForm } from './components/ReportForm'
 import { AdminModeration } from './components/AdminModeration'
+import { CreatorWithdrawals } from './components/CreatorWithdrawals'
 import { CommentReportPicker } from './components/CommentReportPicker'
 import './App.css'
 
@@ -791,6 +792,10 @@ function App() {
                           {creatorMetrics.wallets.length ? <div className="creator-wallet-list">{creatorMetrics.wallets.map((wallet) => <article key={wallet.currency}><strong>{new Intl.NumberFormat(language === 'fr' ? 'fr-FR' : 'en-US', { style: 'currency', currency: wallet.currency }).format(Number(wallet.lifetime_earnings))}</strong><span>Revenus cumulés · {wallet.currency}</span><small>{new Intl.NumberFormat(language === 'fr' ? 'fr-FR' : 'en-US', { style: 'currency', currency: wallet.currency }).format(Number(wallet.pending_balance))} en attente · {new Intl.NumberFormat(language === 'fr' ? 'fr-FR' : 'en-US', { style: 'currency', currency: wallet.currency }).format(Number(wallet.available_balance))} disponibles</small></article>)}</div> : <p className="account-intro">Les ventes et revenus apparaîtront après les premiers achats.</p>}
                         </>}
                       </section>
+                      <CreatorWithdrawals creator={myCreator} metrics={creatorMetrics} onRequested={async () => {
+                        const latest = await fetchCreatorDashboardMetrics()
+                        setCreatorMetrics(latest)
+                      }} />
                       <div className="creator-work-list">{creatorWorkList.length ? creatorWorkList.map((work) => <article key={work.id}><div><strong>{work.title}</strong><span>{work.status === 'published' ? 'Publiée' : 'Brouillon'} · {work.chapter_count} chapitres · {work.page_count} pages</span></div><ul className="creator-chapter-list">{work.chapters.map((chapter) => <li key={chapter.id}><span>Chapitre {chapter.chapter_number} · {chapter.title}{chapter.is_free_preview ? ' · aperçu gratuit' : ''}</span>{chapter.status === 'published' ? <small>Publié</small> : <button className="button-outline" onClick={() => void publishChapter(work.id, chapter.id)} disabled={newWorkBusy}>Publier le chapitre</button>}</li>)}</ul></article>) : <p className="auth-notice">Aucune œuvre pour le moment. Préparez un premier chapitre ci-dessous.</p>}</div>
                       <form className="auth-form creator-work-form" onSubmit={(event) => void submitCreatorWork(event)}>
                         <h3>Préparer une œuvre</h3>

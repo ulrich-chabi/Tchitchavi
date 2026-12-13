@@ -27,6 +27,7 @@ Cette liste est un point de départ de recette; elle ne remplace ni une revue ju
 - [ ] Vérifier les prix et arrondis par devise, commission, écritures comptables, remboursements et rapprochement.
 - [ ] Vérifier la modération, les signalements, retraits, droits d’auteur et suppression des contenus litigieux.
 - [ ] Tester la soumission de signalements et les actions d’administration avec des rôles lecteur, créateur et admin séparés; vérifier le journal des décisions et les limites d’accès.
+- [ ] Recetter retraits : réservation au dépôt, refus et restitution, approbation, journal de solde et confirmation du versement manuel; protéger les coordonnées Mobile Money/bancaires.
 - [ ] Charger les données de démonstration seulement dans un environnement identifié et vérifier leur suppression.
 - [ ] Valider contrat créateur, conditions générales, remboursement, confidentialité, règles de contenu et fiscalité avec les professionnels concernés.
 - [ ] Réaliser une recette mobile sur connexion lente, appareils autorisés, installation PWA et gestion du stockage hors ligne.
