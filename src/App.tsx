@@ -7,6 +7,7 @@ import { demoCreators, demoWorks, type Work } from './data/demoWorks'
 import { fetchPreviewPages, fetchWorks, type PreviewPage, usesSupabase } from './lib/catalog'
 import { addWorkComment, authClient, fetchLibrary, fetchWorkComments, isFavorite, isFollowingCreator, setCreatorFollow, setFavorite, signIn, signOut, signUp, type LibraryWork, type WorkComment } from './lib/auth'
 import type { User } from '@supabase/supabase-js'
+import { createDraftWithPages, createMyCreator, fetchMyCreator, fetchMyWorks, publishCreatorWork, type CreatorAccount, type CreatorWorkSummary } from './lib/creator'
 import './App.css'
 
 type Page = 'home' | 'discover' | 'work' | 'reader' | 'account' | 'creator'
@@ -134,6 +135,22 @@ function App() {
   const [commentsError, setCommentsError] = useState(false)
   const [commentDraft, setCommentDraft] = useState('')
   const [commentMessage, setCommentMessage] = useState('')
+  const [myCreator, setMyCreator] = useState<CreatorAccount | null>(null)
+  const [creatorWorkList, setCreatorWorkList] = useState<CreatorWorkSummary[]>([])
+  const [creatorLoadState, setCreatorLoadState] = useState<'loading' | 'none' | 'ready' | 'error'>('loading')
+  const [creatorFormName, setCreatorFormName] = useState('')
+  const [creatorFormCountry, setCreatorFormCountry] = useState('')
+  const [creatorFormBio, setCreatorFormBio] = useState('')
+  const [creatorFormBusy, setCreatorFormBusy] = useState(false)
+  const [creatorFormMessage, setCreatorFormMessage] = useState('')
+  const [newWorkTitle, setNewWorkTitle] = useState('')
+  const [newWorkGenre, setNewWorkGenre] = useState('Fantasy')
+  const [newWorkFormat, setNewWorkFormat] = useState('Webtoon')
+  const [newWorkLanguage, setNewWorkLanguage] = useState('Français')
+  const [newWorkPrice, setNewWorkPrice] = useState(1500)
+  const [newWorkDescription, setNewWorkDescription] = useState('')
+  const [newWorkFiles, setNewWorkFiles] = useState<File[]>([])
+  const [newWorkBusy, setNewWorkBusy] = useState(false)
   const t = copy[language]
 
   useEffect(() => {
@@ -151,6 +168,20 @@ function App() {
     }).catch(() => {
       if (!cancelled) setLibraryError(true)
     }).finally(() => { if (!cancelled) setLibraryBusy(false) })
+    return () => { cancelled = true }
+  }, [user, page])
+
+  useEffect(() => {
+    if (!user || page !== 'account') return
+    let cancelled = false
+    void fetchMyCreator(user.id).then(async (creator) => {
+      if (!creator) {
+        if (!cancelled) { setMyCreator(null); setCreatorLoadState('none') }
+        return
+      }
+      const items = await fetchMyWorks(creator.id)
+      if (!cancelled) { setMyCreator(creator); setCreatorWorkList(items); setCreatorLoadState('ready') }
+    }).catch(() => { if (!cancelled) setCreatorLoadState('error') })
     return () => { cancelled = true }
   }, [user, page])
 
@@ -275,6 +306,43 @@ function App() {
     } catch {
       setAuthError(authMode === 'signin' ? 'Connexion impossible. Vérifiez votre adresse et votre mot de passe, puis réessayez.' : 'Création du compte impossible. Vérifiez les champs ou réessayez plus tard.')
     } finally { setAuthBusy(false) }
+  }
+  const submitCreatorProfile = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (!user) return
+    setCreatorFormBusy(true); setCreatorFormMessage('')
+    try {
+      const creator = await createMyCreator(user.id, creatorFormName, creatorFormCountry, creatorFormBio)
+      setMyCreator(creator); setCreatorWorkList([]); setCreatorLoadState('ready')
+      setCreatorFormMessage('Votre profil créateur est prêt. Vous pouvez préparer un premier brouillon.')
+    } catch { setCreatorFormMessage('Le profil n’a pas pu être créé. Vérifiez les champs et réessayez.') }
+    finally { setCreatorFormBusy(false) }
+  }
+  const submitCreatorWork = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (!user || !myCreator) return
+    setNewWorkBusy(true); setCreatorFormMessage('')
+    try {
+      await createDraftWithPages(user.id, myCreator, {
+        title: newWorkTitle, genre: newWorkGenre, format: newWorkFormat, language: newWorkLanguage,
+        price: Number(newWorkPrice), description: newWorkDescription,
+      }, newWorkFiles)
+      setNewWorkTitle(''); setNewWorkDescription(''); setNewWorkFiles([])
+      setCreatorWorkList(await fetchMyWorks(myCreator.id))
+      setCreatorFormMessage('Brouillon créé avec ses pages. Vous pouvez le publier après vérification.')
+    } catch { setCreatorFormMessage('Le brouillon n’a pas pu être créé. Vérifiez les images (12 maximum, 15 Mo chacune) et réessayez.') }
+    finally { setNewWorkBusy(false) }
+  }
+  const publishWork = async (workId: string) => {
+    if (!myCreator) return
+    setNewWorkBusy(true); setCreatorFormMessage('')
+    try {
+      await publishCreatorWork(myCreator, workId)
+      const updated = { ...myCreator, status: 'published' }
+      setMyCreator(updated); setCreatorWorkList(await fetchMyWorks(updated.id))
+      setCreatorFormMessage('Œuvre publiée dans le catalogue.')
+    } catch { setCreatorFormMessage('La publication a échoué. Vérifiez le chapitre et les pages, puis réessayez.') }
+    finally { setNewWorkBusy(false) }
   }
   const openPreview = async () => {
     setPage('reader')
@@ -424,6 +492,31 @@ function App() {
                     : library.length ? <ul>{library.map((entry) => <li key={entry.id}><strong>{entry.title}</strong><span>Par {entry.creator_name}</span></li>)}</ul>
                       : <div className="auth-notice">Votre bibliothèque est encore vide. Les œuvres achetées apparaîtront ici.</div>}
               </div>
+              <section className="creator-studio">
+                <span className="section-kicker">POUR LES CRÉATEURS</span><h2>Votre espace créateur</h2>
+                {creatorLoadState === 'loading' ? <p className="account-intro" aria-live="polite">Chargement de votre espace…</p>
+                  : creatorLoadState === 'error' ? <p className="auth-error" role="alert">L’espace créateur n’a pas pu être chargé.</p>
+                    : creatorLoadState === 'none' ? <form className="auth-form" onSubmit={(event) => void submitCreatorProfile(event)}>
+                      <p className="account-intro">Présentez-vous et préparez vos histoires pour les lecteurs.</p>
+                      <label>Nom public<input required maxLength={100} value={creatorFormName} onChange={(event) => setCreatorFormName(event.target.value)} /></label>
+                      <label>Pays<input required maxLength={80} value={creatorFormCountry} onChange={(event) => setCreatorFormCountry(event.target.value)} placeholder="Ex. Sénégal, Nigeria…" /></label>
+                      <label>Biographie<textarea required maxLength={2000} rows={3} value={creatorFormBio} onChange={(event) => setCreatorFormBio(event.target.value)} /></label>
+                      <button className="button-primary" type="submit" disabled={creatorFormBusy}>{creatorFormBusy ? 'Création…' : 'Créer mon profil créateur'} <ArrowRight size={16} /></button>
+                    </form> : myCreator && <>
+                      <p className="account-intro"><strong>{myCreator.display_name}</strong> · {myCreator.country} · Profil {myCreator.status === 'published' ? 'public' : 'brouillon'}</p>
+                      <div className="creator-work-list">{creatorWorkList.length ? creatorWorkList.map((work) => <article key={work.id}><div><strong>{work.title}</strong><span>{work.status === 'published' ? 'Publiée' : 'Brouillon'} · {work.chapter_count} chapitre · {work.page_count} pages</span></div>{work.status === 'draft' && <button className="button-outline" onClick={() => void publishWork(work.id)} disabled={newWorkBusy}>Publier</button>}</article>) : <p className="auth-notice">Aucune œuvre pour le moment. Préparez un premier chapitre ci-dessous.</p>}</div>
+                      <form className="auth-form creator-work-form" onSubmit={(event) => void submitCreatorWork(event)}>
+                        <h3>Préparer une œuvre</h3>
+                        <label>Titre<input required maxLength={160} value={newWorkTitle} onChange={(event) => setNewWorkTitle(event.target.value)} /></label>
+                        <div className="creator-form-row"><label>Genre<select value={newWorkGenre} onChange={(event) => setNewWorkGenre(event.target.value)}>{genres.map((item) => <option key={item}>{item}</option>)}</select></label><label>Format<select value={newWorkFormat} onChange={(event) => setNewWorkFormat(event.target.value)}>{formats.map((item) => <option key={item}>{item}</option>)}</select></label></div>
+                        <div className="creator-form-row"><label>Langue<select value={newWorkLanguage} onChange={(event) => setNewWorkLanguage(event.target.value)}><option>Français</option><option>English</option><option>Français · English</option></select></label><label>Prix (XOF)<input required type="number" min={0} max={1000000} step={1} value={newWorkPrice} onChange={(event) => setNewWorkPrice(Number(event.target.value))} /></label></div>
+                        <label>Résumé<textarea required maxLength={2000} rows={3} value={newWorkDescription} onChange={(event) => setNewWorkDescription(event.target.value)} /></label>
+                        <label>Pages du premier chapitre (1 à 12 images)<input required type="file" accept="image/jpeg,image/png,image/webp,image/avif" multiple onChange={(event) => setNewWorkFiles(Array.from(event.target.files ?? []))} /><small>Les trois premières pages sont marquées comme aperçu gratuit. JPEG, PNG, WebP ou AVIF; 15 Mo maximum par page.</small></label>
+                        <button className="button-primary" type="submit" disabled={newWorkBusy || newWorkFiles.length === 0}>{newWorkBusy ? 'Enregistrement…' : 'Créer le brouillon'} <ArrowRight size={16} /></button>
+                      </form>
+                    </>}
+                {creatorFormMessage && <p className="auth-message" role="status">{creatorFormMessage}</p>}
+              </section>
               <button className="button-primary" onClick={async () => { await signOut(); setUser(null); setAuthMessage('Vous êtes déconnecté.') }}>Se déconnecter <ArrowRight size={16} /></button>
             </> : <>
               <h1>{authMode === 'signin' ? 'Retrouvez vos histoires.' : 'Créez votre espace lecteur.'}</h1>

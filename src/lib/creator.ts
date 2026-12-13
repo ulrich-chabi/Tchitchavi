@@ -1,0 +1,118 @@
+import { authClient } from './auth'
+
+export type CreatorAccount = { id: string; display_name: string; country: string; biography: string; status: string }
+export type CreatorWorkSummary = { id: string; title: string; status: 'draft' | 'published' | 'archived'; chapter_count: number; page_count: number }
+
+function requireClient() {
+  if (!authClient) throw new Error('Les outils créateur nécessitent Supabase.')
+  return authClient
+}
+
+export async function fetchMyCreator(userId: string): Promise<CreatorAccount | null> {
+  const client = requireClient()
+  const { data, error } = await client.from('creators').select('id, display_name, country, biography, status').eq('profile_id', userId).maybeSingle()
+  if (error) throw error
+  return data
+}
+
+export async function createMyCreator(userId: string, displayName: string, country: string, biography: string) {
+  const client = requireClient()
+  const { data, error } = await client.from('creators').insert({
+    profile_id: userId,
+    display_name: displayName.trim(),
+    country: country.trim(),
+    biography: biography.trim(),
+    status: 'draft',
+    is_demo: false,
+  }).select('id, display_name, country, biography, status').single()
+  if (error) throw error
+  return data as CreatorAccount
+}
+
+export async function fetchMyWorks(creatorId: string): Promise<CreatorWorkSummary[]> {
+  const client = requireClient()
+  const { data, error } = await client.from('works').select('id, title, status, chapter_count, page_count').eq('creator_id', creatorId).order('created_at', { ascending: false })
+  if (error) throw error
+  return (data ?? []) as CreatorWorkSummary[]
+}
+
+export async function createDraftWithPages(
+  userId: string,
+  creator: CreatorAccount,
+  input: { title: string; genre: string; format: string; language: string; price: number; description: string },
+  files: File[],
+) {
+  const client = requireClient()
+  if (files.length < 1 || files.length > 12) throw new Error('Choisissez entre 1 et 12 pages.')
+  if (files.some((file) => !['image/jpeg', 'image/png', 'image/webp', 'image/avif'].includes(file.type) || file.size > 15 * 1024 * 1024)) {
+    throw new Error('Chaque page doit être une image JPEG, PNG, WebP ou AVIF de 15 Mo maximum.')
+  }
+
+  let workId = ''
+  let chapterId = ''
+  const uploaded: string[] = []
+  try {
+    const { data: work, error: workError } = await client.from('works').insert({
+      creator_id: creator.id,
+      title: input.title.trim(),
+      creator_name: creator.display_name,
+      country: creator.country,
+      genre: input.genre,
+      format: input.format,
+      language: input.language,
+      price: input.price,
+      description: input.description.trim(),
+      long_description: input.description.trim(),
+      status: 'draft',
+      is_demo: false,
+    }).select('id').single()
+    if (workError) throw workError
+    workId = work.id
+
+    const { data: chapter, error: chapterError } = await client.from('work_chapters').insert({
+      work_id: workId,
+      chapter_number: 1,
+      title: 'Chapitre 1',
+      status: 'draft',
+      is_free_preview: false,
+      is_demo: false,
+    }).select('id').single()
+    if (chapterError) throw chapterError
+    chapterId = chapter.id
+
+    const pageRows = []
+    for (const [index, file] of files.entries()) {
+      const extension = file.type.split('/')[1].replace('jpeg', 'jpg')
+      const path = `${userId}/${workId}/${chapterId}/page-${String(index + 1).padStart(3, '0')}.${extension}`
+      const { error: uploadError } = await client.storage.from('work-pages').upload(path, file, { contentType: file.type, upsert: false })
+      if (uploadError) throw uploadError
+      uploaded.push(path)
+      pageRows.push({ chapter_id: chapterId, page_number: index + 1, storage_path: path, is_preview: index < Math.min(3, files.length), is_demo: false })
+    }
+    const { error: pagesError } = await client.from('work_pages').insert(pageRows)
+    if (pagesError) throw pagesError
+    const { error: countError } = await client.from('works').update({ chapter_count: 1, page_count: files.length }).eq('id', workId)
+    if (countError) throw countError
+    return { id: workId, title: input.title.trim() }
+  } catch (error) {
+    if (uploaded.length) await client.storage.from('work-pages').remove(uploaded)
+    if (workId) await client.from('works').delete().eq('id', workId)
+    throw error
+  }
+}
+
+export async function publishCreatorWork(creator: CreatorAccount, workId: string) {
+  const client = requireClient()
+  const { data: work, error: fetchError } = await client.from('works').select('page_count').eq('id', workId).eq('creator_id', creator.id).maybeSingle()
+  if (fetchError || !work) throw fetchError ?? new Error('Œuvre introuvable.')
+  if (!work.page_count) throw new Error('Ajoutez au moins une page avant la publication.')
+
+  if (creator.status !== 'published') {
+    const { error } = await client.from('creators').update({ status: 'published' }).eq('id', creator.id)
+    if (error) throw error
+  }
+  const { error: chapterError } = await client.from('work_chapters').update({ status: 'published', published_at: new Date().toISOString() }).eq('work_id', workId).eq('chapter_number', 1)
+  if (chapterError) throw chapterError
+  const { error: workError } = await client.from('works').update({ status: 'published', published_at: new Date().toISOString() }).eq('id', workId)
+  if (workError) throw workError
+}

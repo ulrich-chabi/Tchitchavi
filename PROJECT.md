@@ -58,6 +58,7 @@ Proposition de valeur de départ : « Découvrez des mangas, BD et comics créé
 - **Preuve :** build et lint réussis; rendu du parcours public vérifié dans un navigateur local. Les tests de filtres avec catalogue Supabase réel restent à faire.
 - Depuis la fiche, le profil créateur affiche les œuvres et la biographie disponibles; le bouton de suivi envoie vers la connexion ou écrit son abonnement avec RLS après session. Parcours vu dans le navigateur avec les données de démo; l’écriture Supabase n’a pas encore été exécutée.
 - Favoris et commentaires sont reliés aux tables Supabase avec contrôles RLS et texte de commentaire limité à 4000 caractères. Une œuvre archivée est retirée du catalogue public mais reste consultable par ses acheteurs payés via la fonction d’aperçu. Ces droits restent à vérifier sur un projet Supabase jetable.
+- Espace créateur initial : création du profil, envoi de 1 à 12 pages image dans son espace privé, création de brouillon puis publication. Migration 004 ajoute les politiques propriétaires nécessaires pour chapitres, métadonnées et fichiers. Aucun essai de transfert ou de lecture de fichiers avec Supabase n’a encore été exécuté.
 
 ## Définition de terminé
 

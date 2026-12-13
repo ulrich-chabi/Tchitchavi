@@ -145,7 +145,8 @@ create policy "works_insert_creator_owned"
     and creator_id is not null
     and exists (
       select 1 from public.creators c
-      where c.id = creator_id and c.profile_id = (select auth.uid())
+      where c.id = works.creator_id and c.profile_id = (select auth.uid())
+        and c.display_name = works.creator_name and c.country = works.country
     )
   );
 create policy "works_update_creator_owned"
@@ -160,7 +161,8 @@ create policy "works_update_creator_owned"
   with check (
     (not is_demo and creator_id is not null and exists (
       select 1 from public.creators c
-      where c.id = creator_id and c.profile_id = (select auth.uid())
+      where c.id = works.creator_id and c.profile_id = (select auth.uid())
+        and c.display_name = works.creator_name and c.country = works.country
     ))
     or (select public.is_platform_admin())
   );
