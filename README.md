@@ -16,11 +16,12 @@ Plateforme de démonstration de mangas, BD, comics et webtoons créés par des t
 - Commentaires modérés par statut sur les fiches connectées; les œuvres retirées du catalogue restent accessibles à leurs acheteurs confirmés.
 - Notes et avis des lecteurs vérifiés après achat; les avis de démonstration ne sont pas affichés comme preuve sociale.
 - Signalement d’une œuvre depuis sa fiche et file de modération admin pour archiver/réactiver une œuvre ou traiter/clore le dossier; politiques RLS requièrent le rôle admin côté base.
+- Centre de confiance en français et anglais : conditions, remboursements, confidentialité, règles de contenu, droits d’auteur et repères créateurs. Chaque page porte un avis de brouillon et les points à valider; elles ne sont pas des conditions juridiques prêtes à publier.
 - Schéma Supabase versionné avec RLS pour le catalogue et les principaux domaines lecteur/créateur; stockage des couvertures/avatars public et des pages privé.
 - La migration 009 limite les modifications de contenu publié et impose à la base la présence de pages avant publication; un créateur peut préparer un nouveau chapitre brouillon pour une œuvre déjà publiée.
 - Les achats sont simulés côté serveur quand ils sont explicitement activés; aucune transaction réelle n’est effectuée. La bibliothèque affiche les œuvres acquises.
 - L’espace créateur permet de préparer plusieurs chapitres; le tableau résume les ventes et soldes. Le créateur peut demander un retrait sur son solde disponible et consulter son historique; l’administration valide d’abord les revenus en attente, approuve/refuse les demandes, et enregistre le versement manuel. Les minimums du prototype sont de 1 000 unités XOF/NGN/KES et 10 EUR/USD.
-- Les services d’IA et les documents légaux détaillés restent à construire.
+- Les services d’IA restent à construire; le contenu du centre de confiance doit encore être validé et complété pour les pays retenus.
 - Le sélecteur français/anglais existe, mais certaines légendes et informations du catalogue restent en français.
 
 ## Prérequis
@@ -74,7 +75,7 @@ Le script nécessite une clé serveur uniquement dans le processus local qui cha
 
 ## Paiements, IA et lancement réel
 
-Le parcours d’achat simulé passe par une Edge Function; la base crée l’achat, la bibliothèque et le crédit créateur en attente dans une transaction, sans débit externe. Il est désactivé tant que **ALLOW_SIMULATED_PAYMENTS=true** n’a pas été posé explicitement dans les secrets Edge. Ce n’est pas un paiement réel et aucun fournisseur ou webhook marchand n’est encore intégré. Les retraits sont suivis en base et les paiements restent manuels hors plateforme; aucun transfert réel n’est déclenché. Les services d’IA, remboursements, documents de confiance détaillés et recette complète de lancement restent à compléter.
+Le parcours d’achat simulé passe par une Edge Function; la base crée l’achat, la bibliothèque et le crédit créateur en attente dans une transaction, sans débit externe. Il est désactivé tant que **ALLOW_SIMULATED_PAYMENTS=true** n’a pas été posé explicitement dans les secrets Edge. Ce n’est pas un paiement réel et aucun fournisseur ou webhook marchand n’est encore intégré. Les retraits sont suivis en base et les paiements restent manuels hors plateforme; aucun transfert réel n’est déclenché. Les services d’IA, remboursements, validation juridique des pages de confiance et recette complète de lancement restent à compléter.
 
 Avant un lancement réel : suivre **AVANT_LANCEMENT.md** et **LANCEMENT_REEL.md**, sélectionner les pays d’ouverture, vérifier les fournisseurs disponibles dans chaque pays, valider le contrat créateur et les obligations fiscales, préciser les transferts de données et les durées de conservation, puis effectuer la recette sécurité, accessibilité, paiement test, sauvegarde/restauration et appareils.
 

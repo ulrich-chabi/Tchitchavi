@@ -70,6 +70,7 @@ Proposition de valeur de départ : « Découvrez des mangas, BD et comics créé
 - Le parcours de récupération Supabase Auth est raccordé: envoi d’un lien, réception de l’événement PASSWORD_RECOVERY, choix d’un mot de passe de remplacement. Il dépend des URL de redirection et courriels Auth correctement configurés; OAuth Google reste à configurer.
 - Migration 009 durcit les politiques RLS et Storage autour des chapitres et pages: les auteurs ne modifient que leurs brouillons, les téléchargements restent dans leur dossier et une œuvre/son chapitre ne peuvent pas être publiés sans pages. Un chapitre brouillon peut être préparé pour une œuvre déjà publiée. Les triggers et politiques nécessitent encore une application et recette sur un projet Supabase de test; aucune CLI Supabase/Postgres n’est installée dans cet environnement.
 - Migration 010 ajoute le parcours de retraits manuels et un journal des changements de solde. Les demandes ne se règlent pas par un fournisseur; les informations de versement sont conservées en base et visibles au créateur concerné et à l’admin. Appliquer/recetter sur Supabase de test avant toute utilisation réelle.
+- Le centre de confiance présente des versions de travail en français et en anglais pour conditions, remboursement, contenu, droits d’auteur, données et créateurs. Les textes signalent leurs limites et ne doivent pas être utilisés comme documents contractuels sans validation dans les territoires d’exploitation.
 
 ## Définition de terminé
 

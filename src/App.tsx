@@ -14,9 +14,10 @@ import { ReportForm } from './components/ReportForm'
 import { AdminModeration } from './components/AdminModeration'
 import { CreatorWithdrawals } from './components/CreatorWithdrawals'
 import { CommentReportPicker } from './components/CommentReportPicker'
+import { TrustCenter, type TrustTopic } from './components/TrustCenter'
 import './App.css'
 
-type Page = 'home' | 'discover' | 'work' | 'reader' | 'account' | 'creator'
+type Page = 'home' | 'discover' | 'work' | 'reader' | 'account' | 'creator' | 'trust'
 type Language = 'fr' | 'en'
 
 const copy = {
@@ -103,6 +104,7 @@ function WorkCard({ work, onOpen }: { work: Work; onOpen: (work: Work) => void }
 
 function App() {
   const [page, setPage] = useState<Page>('home')
+  const [trustTopic, setTrustTopic] = useState<TrustTopic>('terms')
   const [language, setLanguage] = useState<Language>('fr')
   const [dark, setDark] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
@@ -385,6 +387,7 @@ function App() {
   }
   const goDiscover = () => { setPage('discover'); setMenuOpen(false); window.scrollTo({ top: 0, behavior: 'smooth' }) }
   const goHome = () => { setPage('home'); setMenuOpen(false); window.scrollTo({ top: 0, behavior: 'smooth' }) }
+  const openTrust = (topic: TrustTopic) => { setTrustTopic(topic); setPage('trust'); setMenuOpen(false); window.scrollTo({ top: 0, behavior: 'smooth' }) }
   const openAccount = () => { if (user) { setLibraryBusy(true); setLibraryError(false) }; setPage('account'); setAuthError(''); setAuthMessage(''); setMenuOpen(false); window.scrollTo({ top: 0, behavior: 'smooth' }) }
   const submitAuth = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -731,6 +734,8 @@ function App() {
           </section>
         )}
 
+        {page === 'trust' && <TrustCenter language={language} topic={trustTopic} onBack={goHome} />}
+
         {page === 'account' && <section className="account-page">
           <button className="back-link" onClick={goHome}><ArrowLeft size={15} /> Accueil</button>
           <div className="account-card">
@@ -838,7 +843,7 @@ function App() {
         </section>}
       </main>
 
-      <footer className="site-footer"><div className="footer-main"><button className="brand footer-brand" onClick={goHome}><span className="brand-symbol"><span /></span><span>Tchitchavi<span className="brand-period">.</span></span></button><p>{t.footer}</p><span>{t.footerNote}</span></div><div className="footer-links"><span>EXPLORER</span><button onClick={goDiscover}>Toutes les œuvres</button><button onClick={goDiscover}>Par genre</button><button onClick={() => document.getElementById('creators')?.scrollIntoView({ behavior: 'smooth' })}>La démarche</button></div><div className="footer-links"><span>À PROPOS</span><button onClick={() => document.getElementById('creators')?.scrollIntoView({ behavior: 'smooth' })}>La démarche</button><button onClick={goDiscover}>Parcourir le catalogue</button></div><div className="footer-bottom"><span>© Tchitchavi 2026 · Prototype de démonstration</span><span>Fait avec soin, en Afrique de l’Ouest <span className="footer-spark">✳</span></span></div></footer>
+      <footer className="site-footer"><div className="footer-main"><button className="brand footer-brand" onClick={goHome}><span className="brand-symbol"><span /></span><span>Tchitchavi<span className="brand-period">.</span></span></button><p>{t.footer}</p><span>{t.footerNote}</span></div><div className="footer-links"><span>EXPLORER</span><button onClick={goDiscover}>Toutes les œuvres</button><button onClick={goDiscover}>Par genre</button><button onClick={() => document.getElementById('creators')?.scrollIntoView({ behavior: 'smooth' })}>La démarche</button></div><div className="footer-links"><span>CONFIANCE</span><button onClick={() => openTrust('terms')}>Conditions d’utilisation</button><button onClick={() => openTrust('refunds')}>Achats et remboursements</button><button onClick={() => openTrust('privacy')}>Données et confidentialité</button><button onClick={() => openTrust('content')}>Règles de contenu</button><button onClick={() => openTrust('copyright')}>Droits d’auteur</button><button onClick={() => openTrust('creator')}>Repères créateurs</button></div><div className="footer-bottom"><span>© Tchitchavi 2026 · Prototype de démonstration</span><span>Fait avec soin, en Afrique de l’Ouest <span className="footer-spark">✳</span></span></div></footer>
       <button className="floating-search" aria-label="Rechercher une œuvre" onClick={goDiscover}><Search size={18} /></button>
     </div>
   )
