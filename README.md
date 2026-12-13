@@ -17,6 +17,7 @@ Plateforme de démonstration de mangas, BD, comics et webtoons créés par des t
 - Notes et avis des lecteurs vérifiés après achat; les avis de démonstration ne sont pas affichés comme preuve sociale.
 - Signalement d’une œuvre depuis sa fiche et file de modération admin pour archiver/réactiver une œuvre ou traiter/clore le dossier; politiques RLS requièrent le rôle admin côté base.
 - Schéma Supabase versionné avec RLS pour le catalogue et les principaux domaines lecteur/créateur; stockage des couvertures/avatars public et des pages privé.
+- La migration 009 limite les modifications de contenu publié et impose à la base la présence de pages avant publication; un créateur peut préparer un nouveau chapitre brouillon pour une œuvre déjà publiée.
 - Les achats sont simulés côté serveur quand ils sont explicitement activés; aucune transaction réelle n’est effectuée. La bibliothèque affiche les œuvres acquises.
 - L’espace créateur permet de préparer et publier un premier chapitre; un tableau de bord résume les ventes confirmées et les revenus. Les retraits et outils d’administration restent à construire.
 - Les services d’IA et les documents légaux détaillés restent à construire.

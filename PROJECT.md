@@ -68,6 +68,7 @@ Proposition de valeur de départ : « Découvrez des mangas, BD et comics créé
 - La création d’œuvre permet de saisir explicitement des prix en XOF, NGN, KES, EUR et USD; les devises régionales sont facultatives et indépendantes, sans taux de change inventé. Une politique RLS dédiée protège ces tarifs.
 - Les lecteurs connectés peuvent signaler une œuvre ou un commentaire depuis les contenus. La file d’administration liste uniquement les dossiers ouverts/en cours; un admin peut masquer un commentaire, archiver/réactiver une œuvre, ou clore/classer un signalement. RLS réserve les changements de statut de rapport au rôle admin; la migration et l’interface demandent encore une recette sur Supabase avant d’affirmer leur fonctionnement réel.
 - Le parcours de récupération Supabase Auth est raccordé: envoi d’un lien, réception de l’événement PASSWORD_RECOVERY, choix d’un mot de passe de remplacement. Il dépend des URL de redirection et courriels Auth correctement configurés; OAuth Google reste à configurer.
+- Migration 009 durcit les politiques RLS et Storage autour des chapitres et pages: les auteurs ne modifient que leurs brouillons, les téléchargements restent dans leur dossier et une œuvre/son chapitre ne peuvent pas être publiés sans pages. Un chapitre brouillon peut être préparé pour une œuvre déjà publiée. Les triggers et politiques nécessitent encore une application et recette sur un projet Supabase de test; aucune CLI Supabase/Postgres n’est installée dans cet environnement.
 
 ## Définition de terminé
 
