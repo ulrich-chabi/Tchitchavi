@@ -4,13 +4,15 @@ Plateforme de démonstration de mangas, BD, comics et webtoons créés par des t
 
 ## État actuel
 
-- Accueil responsive, filtres de recherche par texte, genre et format.
+- Accueil responsive, filtres de recherche par texte, genre, format, langue, pays et tranche de prix, avec tri par prix.
 - 25 œuvres et 12 créateurs inventés, marqués comme données de démonstration.
 - Couvertures et pages d’aperçu composées de formes originales.
 - Pages de fiche et de lecture; le backend Supabase configuré fournit les aperçus via des URL signées de courte durée.
 - PWA installable et navigation SPA pour les hébergeurs statiques; le service worker ne cache que l’application statique, jamais les API ou pages d’œuvre.
-- Schéma initial du profil et du catalogue avec RLS; stockage des couvertures/avatars public et des pages privé.
-- Le paiement, les comptes, la bibliothèque, les espaces créateur/admin, les fonctions IA et les documents de lancement restent à construire.
+- Inscription et connexion par courriel avec Supabase Auth; les profils lecteur sont créés à l’inscription par un déclencheur SQL. L’espace compte lit également les entrées de bibliothèque du lecteur connecté.
+- Schéma Supabase versionné avec RLS pour le catalogue et les principaux domaines lecteur/créateur; stockage des couvertures/avatars public et des pages privé.
+- Le paiement, la bibliothèque interactive, les espaces créateur/admin, les fonctions IA et les documents de confiance détaillés restent à construire.
+- Le sélecteur français/anglais existe, mais certaines légendes et informations du catalogue restent en français.
 
 ## Prérequis
 
@@ -34,9 +36,14 @@ Sans variables Supabase, le site utilise le catalogue local de démonstration. A
 4. Appliquer les migrations versionnées : **supabase db push**.
 5. Déployer la fonction de lecture : **supabase functions deploy get-preview-pages**.
 6. Dans les secrets de l’environnement Edge Functions, configurer **SUPABASE_SERVICE_ROLE_KEY**. Ne jamais mettre cette clé dans une variable VITE_, le dépôt ou le navigateur.
+   Configurer aussi **PREVIEW_RPM_LIMIT=60** comme secret Edge Function, puis ajuster cette limite avant une mise en ligne.
 7. Démarrer le front avec **npm run dev**.
 
 Les buckets sont créés par la migration : **work-covers** et **avatars** sont publics; **work-pages** est privé. La fonction get-preview-pages vérifie le statut de l’œuvre, le chapitre, l’aperçu gratuit ou l’achat avant de fournir une URL signée valable 90 secondes. Aucune politique client n’accorde de lecture directe du bucket privé.
+
+La fonction limite les demandes à **60 par minute et par compte ou adresse réseau** par défaut (valeur provisoire), et borne le corps reçu à 2 Ko et la réponse à 12 pages. Le compteur conserve une empreinte HMAC de l’identité, pas l’adresse réseau en clair. Pour changer la limite, régler le secret Edge Function **PREVIEW_RPM_LIMIT** (entier de 1 à 10000) avant déploiement.
+
+Pour activer les comptes, régler dans Supabase Auth les URL de site et de redirection correspondant à l’hébergement, ainsi que la confirmation d’adresse selon la politique souhaitée. Le formulaire prend en charge l’inscription et la connexion par courriel; Google, récupération de mot de passe et espace bibliothèque ne sont pas encore intégrés.
 
 ## Charger et nettoyer les données fictives
 
@@ -52,7 +59,8 @@ Le script nécessite une clé serveur uniquement dans le processus local qui cha
 - Commande de build : **npm run build**
 - Dossier à publier : **dist**
 - Vercel : **vercel.json**
-- Netlify et Cloudflare Pages : **public/_redirects**
+- Netlify : **netlify.toml** (ou **public/_redirects**)
+- Cloudflare Pages : **public/_redirects**
 - PWA : manifeste public et service worker natif dans public/; les lectures hors ligne chiffrées ne sont pas encore implémentées.
 - Domaine personnalisé, HTTPS, URL de redirection Auth et réglage final de la région restent à configurer dans les consoles concernées.
 
@@ -60,5 +68,5 @@ Le script nécessite une clé serveur uniquement dans le processus local qui cha
 
 Le parcours paiement et son webhook ne sont pas encore implémentés. Le mode **PAYMENT_PROVIDER=simulated** est réservé à une prochaine tranche; ne configure pas de paiement réel avec ce prototype. Les services d’IA, comptes de démonstration, gestion complète des données fictives dans toutes les tables, politiques de remboursement, conditions d’utilisation, checklist préproduction et liste complète des travaux de lancement sont également à compléter.
 
-Avant un lancement réel : sélectionner les pays d’ouverture, vérifier les fournisseurs disponibles dans chaque pays, valider le contrat créateur et les obligations fiscales, préciser les transferts de données et les durées de conservation, puis effectuer une recette sécurité, accessibilité, paiement test, sauvegarde/restauration et appareils.
+Avant un lancement réel : suivre **AVANT_LANCEMENT.md** et **LANCEMENT_REEL.md**, sélectionner les pays d’ouverture, vérifier les fournisseurs disponibles dans chaque pays, valider le contrat créateur et les obligations fiscales, préciser les transferts de données et les durées de conservation, puis effectuer la recette sécurité, accessibilité, paiement test, sauvegarde/restauration et appareils.
 

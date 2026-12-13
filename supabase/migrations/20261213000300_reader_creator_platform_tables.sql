@@ -451,3 +451,61 @@ create policy "platform_settings_admin_delete" on public.platform_settings for d
 insert into public.platform_settings (setting_key, setting_value, is_public)
 values ('commission_rate_percent', '25'::jsonb, true)
 on conflict (setting_key) do nothing;
+
+-- Compteur interne de débit; aucun rôle client ne peut lire ou modifier ses clés.
+create schema if not exists private;
+revoke all on schema private from public, anon, authenticated;
+grant usage on schema private to service_role;
+
+create table private.edge_rate_limits (
+  key_hash text primary key check (length(key_hash) = 64),
+  window_started_at timestamptz not null,
+  request_count integer not null check (request_count > 0)
+);
+create index edge_rate_limits_window_idx on private.edge_rate_limits (window_started_at);
+alter table private.edge_rate_limits enable row level security;
+revoke all on private.edge_rate_limits from public, anon, authenticated, service_role;
+
+create or replace function public.consume_preview_rate_limit(
+  p_key_hash text,
+  p_limit integer,
+  p_window_seconds integer
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_now timestamptz := clock_timestamp();
+  v_count integer;
+begin
+  if p_key_hash is null or length(p_key_hash) <> 64
+    or p_limit < 1 or p_limit > 10000
+    or p_window_seconds < 1 or p_window_seconds > 3600 then
+    return false;
+  end if;
+
+  insert into private.edge_rate_limits as limits (key_hash, window_started_at, request_count)
+  values (p_key_hash, v_now, 1)
+  on conflict (key_hash) do update
+  set window_started_at = case
+        when limits.window_started_at <= v_now - make_interval(secs => p_window_seconds) then v_now
+        else limits.window_started_at
+      end,
+      request_count = case
+        when limits.window_started_at <= v_now - make_interval(secs => p_window_seconds) then 1
+        else limits.request_count + 1
+      end
+  returning request_count into v_count;
+
+  if v_count = 1 then
+    delete from private.edge_rate_limits
+    where window_started_at < v_now - interval '1 day';
+  end if;
+  return v_count <= p_limit;
+end;
+$$;
+
+revoke all on function public.consume_preview_rate_limit(text, integer, integer) from public, anon, authenticated;
+grant execute on function public.consume_preview_rate_limit(text, integer, integer) to service_role;

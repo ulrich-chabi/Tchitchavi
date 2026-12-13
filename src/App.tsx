@@ -1,13 +1,15 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import {
   ArrowDown, ArrowLeft, ArrowRight, ChevronDown, ChevronRight, Globe2,
   Heart, Menu, Moon, Search, SlidersHorizontal, Sun, X,
 } from 'lucide-react'
 import { demoWorks, type Work } from './data/demoWorks'
 import { fetchPreviewPages, fetchWorks, type PreviewPage, usesSupabase } from './lib/catalog'
+import { authClient, fetchLibrary, signIn, signOut, signUp, type LibraryWork } from './lib/auth'
+import type { User } from '@supabase/supabase-js'
 import './App.css'
 
-type Page = 'home' | 'discover' | 'work' | 'reader'
+type Page = 'home' | 'discover' | 'work' | 'reader' | 'account'
 type Language = 'fr' | 'en'
 
 const copy = {
@@ -102,10 +104,43 @@ function App() {
   const [query, setQuery] = useState('')
   const [genre, setGenre] = useState('')
   const [format, setFormat] = useState('')
+  const [country, setCountry] = useState('')
+  const [workLanguage, setWorkLanguage] = useState('')
+  const [priceBand, setPriceBand] = useState('')
+  const [sort, setSort] = useState('newest')
   const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error'>('loading')
   const [previewPages, setPreviewPages] = useState<PreviewPage[]>([])
   const [previewState, setPreviewState] = useState<'demo' | 'loading' | 'ready' | 'error'>('demo')
+  const [user, setUser] = useState<User | null>(null)
+  const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin')
+  const [authEmail, setAuthEmail] = useState('')
+  const [authPassword, setAuthPassword] = useState('')
+  const [displayName, setDisplayName] = useState('')
+  const [authMessage, setAuthMessage] = useState('')
+  const [authError, setAuthError] = useState('')
+  const [authBusy, setAuthBusy] = useState(false)
+  const [library, setLibrary] = useState<LibraryWork[]>([])
+  const [libraryError, setLibraryError] = useState(false)
+  const [libraryBusy, setLibraryBusy] = useState(false)
   const t = copy[language]
+
+  useEffect(() => {
+    if (!authClient) return
+    void authClient.auth.getSession().then(({ data }) => setUser(data.session?.user ?? null))
+    const { data: listener } = authClient.auth.onAuthStateChange((_event, session) => setUser(session?.user ?? null))
+    return () => listener.subscription.unsubscribe()
+  }, [])
+
+  useEffect(() => {
+    if (!user || page !== 'account') return
+    let cancelled = false
+    void fetchLibrary().then((entries) => {
+      if (!cancelled) setLibrary(entries)
+    }).catch(() => {
+      if (!cancelled) setLibraryError(true)
+    }).finally(() => { if (!cancelled) setLibraryBusy(false) })
+    return () => { cancelled = true }
+  }, [user, page])
 
   useEffect(() => {
     let cancelled = false
@@ -127,13 +162,35 @@ function App() {
 
   const filtered = useMemo(() => works.filter((work) => {
     const text = (work.title + ' ' + work.creator + ' ' + work.genre + ' ' + work.country).toLocaleLowerCase()
-    return text.includes(query.toLocaleLowerCase()) && (!genre || work.genre === genre) && (!format || work.format === format)
-  }), [works, query, genre, format])
+    const languageMatches = !workLanguage || work.language.toLowerCase().includes(workLanguage.toLowerCase())
+    const priceMatches = !priceBand || (priceBand === 'free' ? work.price === 0 : priceBand === 'under-1500' ? work.price > 0 && work.price < 1500 : priceBand === '1500-2500' ? work.price >= 1500 && work.price <= 2500 : work.price > 2500)
+    return text.includes(query.toLocaleLowerCase()) && (!genre || work.genre === genre) && (!format || work.format === format) && (!country || work.country === country) && languageMatches && priceMatches
+  }).sort((a, b) => sort === 'price-low' ? a.price - b.price : sort === 'price-high' ? b.price - a.price : 0), [works, query, genre, format, country, workLanguage, priceBand, sort])
+  const countries = useMemo(() => Array.from(new Set(works.map((work) => work.country))).sort(), [works])
   const isDemoCatalog = works.length > 0 && works.every((work) => work.is_demo)
 
   const openWork = (work: Work) => { setSelected(work); setPage('work'); window.scrollTo({ top: 0, behavior: 'smooth' }) }
   const goDiscover = () => { setPage('discover'); setMenuOpen(false); window.scrollTo({ top: 0, behavior: 'smooth' }) }
   const goHome = () => { setPage('home'); setMenuOpen(false); window.scrollTo({ top: 0, behavior: 'smooth' }) }
+  const openAccount = () => { if (user) { setLibraryBusy(true); setLibraryError(false) }; setPage('account'); setAuthError(''); setAuthMessage(''); setMenuOpen(false); window.scrollTo({ top: 0, behavior: 'smooth' }) }
+  const submitAuth = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setAuthBusy(true); setAuthError(''); setAuthMessage('')
+    try {
+      if (authMode === 'signup') {
+        const result = await signUp(authEmail, authPassword, displayName.trim())
+        setAuthMessage(result.needsEmailConfirmation ? 'Compte créé. Consultez votre courriel pour confirmer votre adresse avant de vous connecter.' : 'Votre compte est prêt.')
+        if (result.user && !result.needsEmailConfirmation) setUser(result.user)
+      } else {
+        const result = await signIn(authEmail, authPassword)
+        setUser(result.user)
+        if (result.user) { setLibraryBusy(true); setLibraryError(false) }
+        setAuthMessage('Vous êtes connecté.')
+      }
+    } catch {
+      setAuthError(authMode === 'signin' ? 'Connexion impossible. Vérifiez votre adresse et votre mot de passe, puis réessayez.' : 'Création du compte impossible. Vérifiez les champs ou réessayez plus tard.')
+    } finally { setAuthBusy(false) }
+  }
   const openPreview = async () => {
     setPage('reader')
     setPreviewPages([])
@@ -163,6 +220,7 @@ function App() {
           <button onClick={() => document.getElementById('selections')?.scrollIntoView({ behavior: 'smooth' })}>{t.navPass}</button>
         </nav>
         <div className="header-actions">
+          <button className="header-account" onClick={openAccount}>{user ? 'Mon compte' : 'Se connecter'}</button>
           <button className="icon-button language-button" aria-label={t.language} onClick={() => setLanguage(language === 'fr' ? 'en' : 'fr')}><Globe2 size={17} /><span>{language.toUpperCase()}</span></button>
           <button className="icon-button theme-button" aria-label={t.theme} onClick={() => setDark(!dark)}>{dark ? <Sun size={18} /> : <Moon size={18} />}</button>
           <button className="icon-button menu-toggle" aria-label="Ouvrir le menu" onClick={() => setMenuOpen(!menuOpen)}>{menuOpen ? <X /> : <Menu />}</button>
@@ -209,9 +267,9 @@ function App() {
         {page === 'discover' && <section className="discovery-page">
           <button className="back-link" onClick={goHome}><ArrowLeft size={15} /> Accueil</button>
           <div className="discovery-heading"><div><span className="section-kicker">LA BIBLIOTHÈQUE TCHITCHAVI</span><h1>{t.all}</h1><p>Des histoires originales, imaginées par des créateurs africains.</p></div>{isDemoCatalog && <span className="demo-catalog-badge"><span />{t.demo}</span>}</div>
-          <div className="filter-bar"><label className="search-field"><Search size={18} /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t.search} aria-label="Rechercher une œuvre" /></label><label className="select-field"><SlidersHorizontal size={16} /><select value={genre} onChange={(e) => setGenre(e.target.value)} aria-label={t.genres}><option value="">{t.genres}</option>{genres.map((item) => <option key={item}>{item}</option>)}</select><ChevronDown size={14} /></label><label className="select-field"><select value={format} onChange={(e) => setFormat(e.target.value)} aria-label={t.formats}><option value="">{t.formats}</option>{formats.map((item) => <option key={item}>{item}</option>)}</select><ChevronDown size={14} /></label></div>
-          <div className="results-line"><span><strong>{filtered.length}</strong> {t.results}</span><span>FR · EN <span className="muted-dot">●</span> {isDemoCatalog ? 'Œuvres de démonstration' : 'Œuvres publiées'}</span></div>
-          {loadState === 'loading' ? <div className="loading-row">{t.loading}<span className="loading-line" /></div> : loadState === 'error' ? <div className="empty-state"><span className="empty-symbol">!</span><h2>{t.network}</h2><button className="button-outline" onClick={() => window.location.reload()}>{t.retry}</button></div> : filtered.length ? <div className="work-grid discovery-grid">{filtered.map((work) => <WorkCard key={work.id} work={work} onOpen={openWork} />)}</div> : <div className="empty-state"><span className="empty-symbol">⌕</span><h2>{t.emptyTitle}</h2><p>{t.emptyBody}</p><button className="button-outline" onClick={() => { setQuery(''); setGenre(''); setFormat('') }}>{t.reset}</button></div>}
+          <div className="filter-bar"><label className="search-field"><Search size={18} /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t.search} aria-label="Rechercher une œuvre" /></label><label className="select-field"><SlidersHorizontal size={16} /><select value={genre} onChange={(e) => setGenre(e.target.value)} aria-label={t.genres}><option value="">{t.genres}</option>{genres.map((item) => <option key={item}>{item}</option>)}</select><ChevronDown size={14} /></label><label className="select-field"><select value={format} onChange={(e) => setFormat(e.target.value)} aria-label={t.formats}><option value="">{t.formats}</option>{formats.map((item) => <option key={item}>{item}</option>)}</select><ChevronDown size={14} /></label><label className="select-field"><select value={workLanguage} onChange={(e) => setWorkLanguage(e.target.value)} aria-label="Filtrer par langue"><option value="">Toutes les langues</option><option value="Français">Français</option><option value="English">English</option></select><ChevronDown size={14} /></label><label className="select-field"><select value={country} onChange={(e) => setCountry(e.target.value)} aria-label="Filtrer par pays"><option value="">Tous les pays</option>{countries.map((item) => <option key={item}>{item}</option>)}</select><ChevronDown size={14} /></label><label className="select-field"><select value={priceBand} onChange={(e) => setPriceBand(e.target.value)} aria-label="Filtrer par prix"><option value="">Tous les prix</option><option value="free">Gratuit</option><option value="under-1500">Moins de 1 500 FCFA</option><option value="1500-2500">1 500 à 2 500 FCFA</option><option value="over-2500">Plus de 2 500 FCFA</option></select><ChevronDown size={14} /></label><label className="select-field"><select value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Trier les œuvres"><option value="newest">Nouveautés</option><option value="price-low">Prix croissant</option><option value="price-high">Prix décroissant</option></select><ChevronDown size={14} /></label></div>
+          <div className="results-line"><span><strong>{filtered.length}</strong> {t.results}</span><span>FR · EN <span className="muted-dot">●</span> {isDemoCatalog ? 'Œuvres de démonstration' : 'Œuvres publiées'} <button className="filter-reset" onClick={() => { setQuery(''); setGenre(''); setFormat(''); setCountry(''); setWorkLanguage(''); setPriceBand(''); setSort('newest') }}>Effacer les filtres</button></span></div>
+          {loadState === 'loading' ? <div className="loading-row">{t.loading}<span className="loading-line" /></div> : loadState === 'error' ? <div className="empty-state"><span className="empty-symbol">!</span><h2>{t.network}</h2><button className="button-outline" onClick={() => window.location.reload()}>{t.retry}</button></div> : filtered.length ? <div className="work-grid discovery-grid">{filtered.map((work) => <WorkCard key={work.id} work={work} onOpen={openWork} />)}</div> : <div className="empty-state"><span className="empty-symbol">⌕</span><h2>{t.emptyTitle}</h2><p>{t.emptyBody}</p><button className="button-outline" onClick={() => { setQuery(''); setGenre(''); setFormat(''); setCountry(''); setWorkLanguage(''); setPriceBand(''); setSort('newest') }}>{t.reset}</button></div>}
         </section>}
 
         {page === 'work' && <section className="work-detail-page"><button className="back-link" onClick={goDiscover}><ArrowLeft size={15} />{t.back}</button><div className="work-detail"><div className="detail-cover-wrap"><Cover work={selected} className="detail-cover" />{selected.is_demo && <span className="demo-stamp">{t.demoLabel}</span>}</div><div className="detail-copy"><span className="section-kicker">{selected.genre.toUpperCase()} <span className="muted-dot">·</span> {selected.format.toUpperCase()}</span><h1>{selected.title}</h1><p className="detail-byline">{t.by} <strong>{selected.creator}</strong> <span>·</span> {selected.country}</p><p className="detail-description">{selected.description}</p><div className="detail-tags"><span>{selected.language}</span><span>{selected.format}</span><span>{selected.country}</span></div><div className="detail-facts"><span><strong>{selected.chapters}</strong> {t.chapters}</span><span><strong>{selected.pages}</strong> {t.pages}</span><span><Heart size={16} /> Histoire originale</span></div><div className="detail-purchase"><div><span>Prix de l’œuvre</span><strong>{selected.price.toLocaleString('fr-FR')} <small>FCFA</small></strong></div><button className="button-primary" onClick={() => void openPreview()}>{t.readPreview}<ArrowRight size={16} /></button><p>Aperçu accessible sans achat. Le reste se débloque après achat.</p></div><div className="creator-link"><span className="creator-avatar">{selected.creator.slice(0, 1)}</span><span><small>CRÉÉ PAR</small><strong>{selected.creator}</strong></span><ChevronRight size={16} /></div></div></div><div className="detail-lower"><span>{t.about}</span><p>{selected.longDescription}</p></div></section>}
@@ -256,6 +314,38 @@ function App() {
             </div>
           </section>
         )}
+
+        {page === 'account' && <section className="account-page">
+          <button className="back-link" onClick={goHome}><ArrowLeft size={15} /> Accueil</button>
+          <div className="account-card">
+            <span className="section-kicker">TCHITCHAVI · VOTRE ESPACE</span>
+            {user ? <>
+              <h1>Ravi de vous retrouver.</h1>
+              <p className="account-intro">Connecté avec <strong>{user.email}</strong>. Vos achats restent rattachés à ce compte.</p>
+              {authMessage && <p className="auth-message" role="status">{authMessage}</p>}
+              <div className="library-block">
+                <h2>Ma bibliothèque</h2>
+                {libraryBusy ? <p className="account-intro" aria-live="polite">Chargement de votre bibliothèque…</p>
+                  : libraryError ? <p className="auth-error" role="alert">Votre bibliothèque n’a pas pu être chargée. Réouvrez votre espace pour réessayer.</p>
+                    : library.length ? <ul>{library.map((entry) => <li key={entry.id}><strong>{entry.title}</strong><span>Par {entry.creator_name}</span></li>)}</ul>
+                      : <div className="auth-notice">Votre bibliothèque est encore vide. Les œuvres achetées apparaîtront ici.</div>}
+              </div>
+              <button className="button-primary" onClick={async () => { await signOut(); setUser(null); setAuthMessage('Vous êtes déconnecté.') }}>Se déconnecter <ArrowRight size={16} /></button>
+            </> : <>
+              <h1>{authMode === 'signin' ? 'Retrouvez vos histoires.' : 'Créez votre espace lecteur.'}</h1>
+              <p className="account-intro">{authClient ? 'Connectez-vous pour retrouver bientôt vos achats et votre progression.' : 'La création de compte sera activée dès que le projet Supabase sera configuré.'}</p>
+              {!authClient ? <div className="auth-notice" role="status">Les comptes sont indisponibles dans la démo locale. Le catalogue et les aperçus de démonstration restent accessibles.</div> : <form className="auth-form" onSubmit={(event) => void submitAuth(event)}>
+                {authMode === 'signup' && <label>Nom affiché<input required maxLength={80} value={displayName} onChange={(event) => setDisplayName(event.target.value)} autoComplete="name" /></label>}
+                <label>Adresse courriel<input required type="email" maxLength={254} value={authEmail} onChange={(event) => setAuthEmail(event.target.value)} autoComplete="email" /></label>
+                <label>Mot de passe<input required type="password" minLength={8} maxLength={128} value={authPassword} onChange={(event) => setAuthPassword(event.target.value)} autoComplete={authMode === 'signin' ? 'current-password' : 'new-password'} /></label>
+                {authError && <p className="auth-error" role="alert">{authError}</p>}
+                {authMessage && <p className="auth-message" role="status">{authMessage}</p>}
+                <button className="button-primary" type="submit" disabled={authBusy}>{authBusy ? 'Un instant…' : authMode === 'signin' ? 'Se connecter' : 'Créer mon compte'} <ArrowRight size={16} /></button>
+                <button className="auth-switch" type="button" onClick={() => { setAuthMode(authMode === 'signin' ? 'signup' : 'signin'); setAuthError(''); setAuthMessage('') }}>{authMode === 'signin' ? 'Pas encore de compte ? Créez-en un.' : 'Déjà un compte ? Connectez-vous.'}</button>
+              </form>}
+            </>}
+          </div>
+        </section>}
       </main>
 
       <footer className="site-footer"><div className="footer-main"><button className="brand footer-brand" onClick={goHome}><span className="brand-symbol"><span /></span><span>Tchitchavi<span className="brand-period">.</span></span></button><p>{t.footer}</p><span>{t.footerNote}</span></div><div className="footer-links"><span>EXPLORER</span><button onClick={goDiscover}>Toutes les œuvres</button><button onClick={goDiscover}>Par genre</button><button onClick={() => document.getElementById('creators')?.scrollIntoView({ behavior: 'smooth' })}>La démarche</button></div><div className="footer-links"><span>À PROPOS</span><button onClick={() => document.getElementById('creators')?.scrollIntoView({ behavior: 'smooth' })}>La démarche</button><button onClick={goDiscover}>Parcourir le catalogue</button></div><div className="footer-bottom"><span>© Tchitchavi 2026 · Prototype de démonstration</span><span>Fait avec soin, en Afrique de l’Ouest <span className="footer-spark">✳</span></span></div></footer>

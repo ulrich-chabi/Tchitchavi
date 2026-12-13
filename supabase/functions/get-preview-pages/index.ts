@@ -11,13 +11,73 @@ function reply(body: unknown, status = 200) {
   })
 }
 
+async function hashIdentity(secret: string, identity: string) {
+  const key = await crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(secret),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign'],
+  )
+  const digest = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(identity))
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('')
+}
+
 Deno.serve(async (request) => {
   if (request.method === 'OPTIONS') return new Response('ok', { headers })
   if (request.method !== 'POST') return reply({ error: 'Méthode non autorisée.' }, 405)
 
+  const contentLength = Number(request.headers.get('Content-Length') ?? 0)
+  if (contentLength > 2048) return reply({ error: 'Requête trop volumineuse.' }, 413)
+
+  const supabaseUrl = Deno.env.get('SUPABASE_URL')
+  const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
+  if (!supabaseUrl || !serviceKey) return reply({ error: 'Service de lecture indisponible.' }, 503)
+
+  const admin = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } })
+  let userId: string | null = null
+  const authorization = request.headers.get('Authorization')
+  const bearer = authorization?.match(/^Bearer\s+(.+)$/i)?.[1]
+  if (bearer && !bearer.startsWith('sb_publishable_')) {
+    const { data: userData, error: userError } = await admin.auth.getUser(bearer)
+    if (!userError) userId = userData.user?.id ?? null
+  }
+
+  const rpmLimit = Number(Deno.env.get('PREVIEW_RPM_LIMIT') ?? 60)
+  if (!Number.isInteger(rpmLimit) || rpmLimit < 1 || rpmLimit > 10000) {
+    return reply({ error: 'Service de lecture indisponible.' }, 503)
+  }
+  const forwardedFor = request.headers.get('x-forwarded-for')
+  const clientIp = request.headers.get('cf-connecting-ip')
+    ?? request.headers.get('x-real-ip')
+    ?? forwardedFor?.split(',').at(-1)?.trim()
+    ?? 'unknown-client'
+  const identity = userId ? 'user:' + userId : 'ip:' + clientIp
+  const keyHash = await hashIdentity(serviceKey, identity)
+  const { data: allowed, error: limitError } = await admin.rpc('consume_preview_rate_limit', {
+    p_key_hash: keyHash,
+    p_limit: rpmLimit,
+    p_window_seconds: 60,
+  })
+  if (limitError) return reply({ error: 'Service de lecture indisponible.' }, 503)
+  if (allowed !== true) {
+    return new Response(JSON.stringify({ error: 'Trop de demandes. Réessayez dans une minute.' }), {
+      status: 429,
+      headers: { ...headers, 'Content-Type': 'application/json', 'Retry-After': '60' },
+    })
+  }
+
+  let rawBody: string
+  try {
+    rawBody = await request.text()
+  } catch {
+    return reply({ error: 'Requête invalide.' }, 400)
+  }
+  if (new TextEncoder().encode(rawBody).length > 2048) return reply({ error: 'Requête trop volumineuse.' }, 413)
+
   let body: { work_id?: unknown; chapter_id?: unknown }
   try {
-    body = await request.json()
+    body = JSON.parse(rawBody)
   } catch {
     return reply({ error: 'Requête invalide.' }, 400)
   }
@@ -28,11 +88,6 @@ Deno.serve(async (request) => {
     return reply({ error: 'Chapitre invalide.' }, 400)
   }
 
-  const supabaseUrl = Deno.env.get('SUPABASE_URL')
-  const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
-  if (!supabaseUrl || !serviceKey) return reply({ error: 'Service de lecture indisponible.' }, 503)
-
-  const admin = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } })
   const { data: work, error: workError } = await admin
     .from('works')
     .select('id,status')
@@ -51,14 +106,6 @@ Deno.serve(async (request) => {
   const { data: chapters, error: chapterError } = await chapterQuery
   const chapter = chapters?.[0]
   if (chapterError || !chapter) return reply({ error: 'Aucun aperçu disponible.' }, 404)
-
-  let userId: string | null = null
-  const authorization = request.headers.get('Authorization')
-  const bearer = authorization?.match(/^Bearer\s+(.+)$/i)?.[1]
-  if (bearer && !bearer.startsWith('sb_publishable_')) {
-    const { data: userData, error: userError } = await admin.auth.getUser(bearer)
-    if (!userError) userId = userData.user?.id ?? null
-  }
 
   let hasPurchase = false
   if (userId) {

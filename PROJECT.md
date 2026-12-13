@@ -45,6 +45,18 @@ Proposition de valeur de départ : « Découvrez des mangas, BD et comics créé
 4. **Aperçu — acteur : lecteur anonyme.** Déclencheur : action « Lire l’aperçu gratuit ». Résultat : pages d’aperçu originales affichées. Refus : aucune page payante accessible par cette route. Preuve : contrôle d’accès côté serveur et stockage, à exécuter avec l’infrastructure Supabase configurée.
 5. **Configuration sans backend — acteur : développeur.** Déclencheur : démarrage sans variables Supabase. Résultat : catalogue local de démo, clairement marqué et dépourvu de vraies données. Erreur : jamais de repli silencieux sur les données fictives si un backend configuré échoue. Preuve : build de production et état de la page observables.
 
+## Tranche suivante — compte lecteur
+
+- **Acteur : lecteur.** Déclencheur : bouton « Se connecter ». Résultat : inscription ou connexion par courriel avec Supabase Auth; le déclencheur SQL crée un profil lecteur. En mode sans backend, un message explique pourquoi le compte n’est pas disponible.
+- **Erreur :** les erreurs d’identifiants restent génériques dans l’interface; l’état de chargement empêche l’envoi répété pendant une demande.
+- **Preuve :** `npm run build` réussi après l’ajout. La création réelle de compte, la confirmation par courriel et le comportement des courriels nécessitent un projet Supabase configuré et n’ont pas été exécutés.
+
+## Découverte élargie
+
+- **Acteur : lecteur anonyme.** Les résultats peuvent être filtrés par recherche, genre, format, langue, pays et tranche de prix, puis triés par nouveautés ou prix. La commande « Effacer les filtres » remet l’ensemble à zéro.
+- **Limite :** les prix du catalogue affichés et filtrés sont en FCFA dans cette version; les prix multi-devises existent dans le schéma, mais ne sont pas encore reliés au sélecteur utilisateur.
+- **Preuve :** build et lint réussis; rendu du parcours public vérifié dans un navigateur local. Les tests de filtres avec catalogue Supabase réel restent à faire.
+
 ## Définition de terminé
 
 Le projet est terminé quand le périmètre complet du brief est implémenté, que les règles d’accès sont appliquées à toutes les tables et aux fichiers, que les commandes npm run build, npm run seed et npm run seed:clean sont documentées et utilisables, que les configurations SPA/PWA sont présentes pour les hébergeurs demandés, et que le README, les contrôles avant lancement et les tâches restantes sont remis. La mise en production réelle reste soumise à des choix de juridiction, de contrat et de prestataires qui ne sont pas encore confirmés.
@@ -53,6 +65,8 @@ Le projet est terminé quand le périmètre complet du brief est implémenté, q
 
 - Vérification exécutée à ce stade : npm run build a terminé avec succès.
 - Les parcours dans un navigateur, l’accessibilité avec technologies d’assistance, les droits Supabase, les paiements, la PWA installée et les sauvegardes ne sont pas encore vérifiés.
+- La limite d’aperçu est provisoirement fixée à 60 demandes par minute et identité, corps de 2 Ko, 12 pages et URL signées de 90 secondes; ajuster après observation d’usage et recette avec Supabase.
+- Le sélecteur anglais ne traduit pas encore toutes les chaînes statiques.
 - Aucune donnée personnelle réelle ni clé secrète n’est incluse dans les données de démonstration ou le front.
 
 ## Références Workflow Digital
