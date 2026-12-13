@@ -66,7 +66,10 @@ begin
     raise exception 'bank_name_required';
   end if;
 
-  v_minimum := case p_currency when 'XOF' then 1000 when 'NGN' then 1000 when 'KES' then 1000 else 10 end;
+  select case when jsonb_typeof(setting_value) = 'number' then (setting_value #>> '{}')::numeric else null end
+    into v_minimum
+  from public.platform_settings where setting_key = 'withdrawal_minimum_' || p_currency;
+  v_minimum := coalesce(v_minimum, case p_currency when 'XOF' then 1000 when 'NGN' then 1000 when 'KES' then 1000 else 10 end);
   if p_amount is null or p_amount < v_minimum or p_amount > 100000000 then
     raise exception 'withdrawal_amount_out_of_range';
   end if;

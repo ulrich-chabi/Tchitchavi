@@ -22,6 +22,7 @@ Plateforme de démonstration de mangas, BD, comics et webtoons créés par des t
 - La migration 009 limite les modifications de contenu publié et impose à la base la présence de pages avant publication; un créateur peut préparer un nouveau chapitre brouillon pour une œuvre déjà publiée.
 - Les achats sont simulés côté serveur quand ils sont explicitement activés; aucune transaction réelle n’est effectuée. La bibliothèque affiche les œuvres acquises.
 - L’espace créateur permet de préparer plusieurs chapitres; le tableau résume les ventes et soldes. Le créateur peut demander un retrait sur son solde disponible et consulter son historique; l’administration valide d’abord les revenus en attente, approuve/refuse les demandes, et enregistre le versement manuel. Les minimums du prototype sont de 1 000 unités XOF/NGN/KES et 10 EUR/USD.
+- L’administration peut ajuster les minimums par devise et la commission entre 0 et 100 %; chaque changement est journalisé. Les valeurs par défaut sont des paramètres de démonstration, pas des engagements commerciaux.
 - Les services d’IA restent à construire; le contenu du centre de confiance doit encore être validé et complété pour les pays retenus.
 - Le sélecteur français/anglais existe, mais certaines légendes et informations du catalogue restent en français.
 

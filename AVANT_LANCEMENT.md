@@ -26,6 +26,7 @@ Cette liste est un point de départ de recette; elle ne remplace ni une revue ju
 
 - [ ] Tester les paiements en bac à sable et les webhooks signés, rejoués, dupliqués, échoués, remboursés et annulés.
 - [ ] Vérifier les prix et arrondis par devise, commission, écritures comptables, remboursements et rapprochement.
+- [ ] Vérifier les changements admin de commission et de seuils de retrait, les limites autorisées et leur historique avant les premières opérations réelles.
 - [ ] Vérifier la modération, les signalements, retraits, droits d’auteur et suppression des contenus litigieux.
 - [ ] Tester la soumission de signalements et les actions d’administration avec des rôles lecteur, créateur et admin séparés; vérifier le journal des décisions et les limites d’accès.
 - [ ] Recetter retraits : réservation au dépôt, refus et restitution, approbation, journal de solde et confirmation du versement manuel; protéger les coordonnées Mobile Money/bancaires.
