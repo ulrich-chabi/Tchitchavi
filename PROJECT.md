@@ -66,6 +66,7 @@ Proposition de valeur de départ : « Découvrez des mangas, BD et comics créé
 - Les fiches d’œuvres du catalogue connecté affichent les notes et avis visibles et proposent une note/modification. RLS exige un achat confirmé pour publier un premier avis; le site ne présente pas de note ou témoignage fictif comme preuve sociale.
 - L’espace créateur peut ajouter et publier plusieurs chapitres avec pages privées; les lecteurs peuvent sélectionner un chapitre publié, les chapitres gratuits sont explicitement marqués, et l’achat simulé de l’œuvre débloque ses chapitres payants. La reprise enregistre le chapitre et la page.
 - La création d’œuvre permet de saisir explicitement des prix en XOF, NGN, KES, EUR et USD; les devises régionales sont facultatives et indépendantes, sans taux de change inventé. Une politique RLS dédiée protège ces tarifs.
+- Les lecteurs connectés peuvent signaler une œuvre ou un commentaire depuis les contenus. La file d’administration liste uniquement les dossiers ouverts/en cours; un admin peut masquer un commentaire, archiver/réactiver une œuvre, ou clore/classer un signalement. RLS réserve les changements de statut de rapport au rôle admin; la migration et l’interface demandent encore une recette sur Supabase avant d’affirmer leur fonctionnement réel.
 
 ## Définition de terminé
 

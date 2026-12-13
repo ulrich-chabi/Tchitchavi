@@ -26,6 +26,7 @@ Cette liste est un point de départ de recette; elle ne remplace ni une revue ju
 - [ ] Tester les paiements en bac à sable et les webhooks signés, rejoués, dupliqués, échoués, remboursés et annulés.
 - [ ] Vérifier les prix et arrondis par devise, commission, écritures comptables, remboursements et rapprochement.
 - [ ] Vérifier la modération, les signalements, retraits, droits d’auteur et suppression des contenus litigieux.
+- [ ] Tester la soumission de signalements et les actions d’administration avec des rôles lecteur, créateur et admin séparés; vérifier le journal des décisions et les limites d’accès.
 - [ ] Charger les données de démonstration seulement dans un environnement identifié et vérifier leur suppression.
 - [ ] Valider contrat créateur, conditions générales, remboursement, confidentialité, règles de contenu et fiscalité avec les professionnels concernés.
 - [ ] Réaliser une recette mobile sur connexion lente, appareils autorisés, installation PWA et gestion du stockage hors ligne.

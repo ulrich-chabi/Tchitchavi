@@ -7,6 +7,13 @@ export const authClient = supabaseUrl && publishableKey ? createClient(supabaseU
 
 export type AuthResult = { user: User | null; needsEmailConfirmation: boolean }
 
+export async function fetchProfileRole(userId: string): Promise<'reader' | 'creator' | 'admin'> {
+  if (!authClient) return 'reader'
+  const { data, error } = await authClient.from('profiles').select('role').eq('id', userId).single()
+  if (error) throw error
+  return data.role as 'reader' | 'creator' | 'admin'
+}
+
 export async function signIn(email: string, password: string): Promise<AuthResult> {
   if (!authClient) throw new Error('Les comptes nécessitent une configuration Supabase.')
   const { data, error } = await authClient.auth.signInWithPassword({ email, password })
@@ -222,6 +229,51 @@ export async function addWorkComment(userId: string, workId: string, body: strin
 }
 
 export type WorkReview = { id: string; rating: number; body: string; created_at: string }
+export type ContentReport = { id: string; reporter_id: string; work_id: string | null; comment_id: string | null; reason: 'copyright' | 'safety' | 'spam' | 'other'; details: string; status: 'open' | 'reviewing' | 'resolved' | 'dismissed'; created_at: string }
+
+export async function submitContentReport(input: { userId: string; workId?: string; commentId?: string; reason: ContentReport['reason']; details: string }) {
+  if (!authClient) throw new Error('Les signalements nécessitent Supabase.')
+  const details = input.details.trim()
+  if (details.length > 4000 || (!input.workId && !input.commentId)) throw new Error('Le signalement est invalide.')
+  const { error } = await authClient.from('reports').insert({
+    reporter_id: input.userId,
+    work_id: input.workId ?? null,
+    comment_id: input.commentId ?? null,
+    reason: input.reason,
+    details,
+    status: 'open',
+    is_demo: false,
+  })
+  if (error) throw error
+}
+
+export async function fetchAdminReports(): Promise<ContentReport[]> {
+  if (!authClient) throw new Error('L’administration nécessite Supabase.')
+  const { data, error } = await authClient.from('reports')
+    .select('id,reporter_id,work_id,comment_id,reason,details,status,created_at')
+    .in('status', ['open', 'reviewing']).order('created_at', { ascending: true }).limit(100)
+  if (error) throw error
+  return (data ?? []) as ContentReport[]
+}
+
+export async function updateAdminReportStatus(reportId: string, status: ContentReport['status']) {
+  if (!authClient) throw new Error('L’administration nécessite Supabase.')
+  const { error } = await authClient.from('reports').update({ status, resolved_at: ['resolved', 'dismissed'].includes(status) ? new Date().toISOString() : null }).eq('id', reportId)
+  if (error) throw error
+}
+
+export async function moderateContent(target: { workId?: string; commentId?: string }, action: 'hide' | 'archive' | 'restore') {
+  if (!authClient) throw new Error('La modération nécessite Supabase.')
+  if (target.commentId) {
+    const status = action === 'hide' ? 'hidden' : 'visible'
+    const { error } = await authClient.from('comments').update({ status }).eq('id', target.commentId)
+    if (error) throw error
+  } else if (target.workId) {
+    const status = action === 'archive' ? 'archived' : 'published'
+    const { error } = await authClient.from('works').update({ status }).eq('id', target.workId)
+    if (error) throw error
+  } else throw new Error('Contenu introuvable.')
+}
 
 export async function fetchWorkReviews(workId: string): Promise<WorkReview[]> {
   if (!authClient) return []

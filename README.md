@@ -15,6 +15,7 @@ Plateforme de démonstration de mangas, BD, comics et webtoons créés par des t
 - Favoris accessibles aux lecteurs connectés sur les œuvres du catalogue Supabase.
 - Commentaires modérés par statut sur les fiches connectées; les œuvres retirées du catalogue restent accessibles à leurs acheteurs confirmés.
 - Notes et avis des lecteurs vérifiés après achat; les avis de démonstration ne sont pas affichés comme preuve sociale.
+- Signalement d’une œuvre depuis sa fiche et file de modération admin pour archiver/réactiver une œuvre ou traiter/clore le dossier; politiques RLS requièrent le rôle admin côté base.
 - Schéma Supabase versionné avec RLS pour le catalogue et les principaux domaines lecteur/créateur; stockage des couvertures/avatars public et des pages privé.
 - Les achats sont simulés côté serveur quand ils sont explicitement activés; aucune transaction réelle n’est effectuée. La bibliothèque affiche les œuvres acquises.
 - L’espace créateur permet de préparer et publier un premier chapitre; un tableau de bord résume les ventes confirmées et les revenus. Les retraits et outils d’administration restent à construire.
@@ -72,7 +73,7 @@ Le script nécessite une clé serveur uniquement dans le processus local qui cha
 
 ## Paiements, IA et lancement réel
 
-Le parcours d’achat simulé passe par une Edge Function; la base crée l’achat, la bibliothèque et le crédit créateur dans une transaction, sans débit externe. Il est désactivé tant que **ALLOW_SIMULATED_PAYMENTS=true** n’a pas été posé explicitement dans les secrets Edge. Ce n’est pas un paiement réel et aucun fournisseur ou webhook marchand n’est encore intégré. Les services d’IA, certaines fonctions de compte, politiques de remboursement, conditions de confiance détaillées et la recette complète de lancement restent à compléter.
+Le parcours d’achat simulé passe par une Edge Function; la base crée l’achat, la bibliothèque et le crédit créateur dans une transaction, sans débit externe. Il est désactivé tant que **ALLOW_SIMULATED_PAYMENTS=true** n’a pas été posé explicitement dans les secrets Edge. Ce n’est pas un paiement réel et aucun fournisseur ou webhook marchand n’est encore intégré. Les services d’IA, récupération de mot de passe, retraits et remboursements, documents de confiance détaillés et recette complète de lancement restent à compléter.
 
 Avant un lancement réel : suivre **AVANT_LANCEMENT.md** et **LANCEMENT_REEL.md**, sélectionner les pays d’ouverture, vérifier les fournisseurs disponibles dans chaque pays, valider le contrat créateur et les obligations fiscales, préciser les transferts de données et les durées de conservation, puis effectuer la recette sécurité, accessibilité, paiement test, sauvegarde/restauration et appareils.
 

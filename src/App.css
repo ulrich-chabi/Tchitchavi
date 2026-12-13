@@ -180,6 +180,25 @@
 .detail-lower>span {color:var(--moss);font-size:9px;font-weight:750;letter-spacing:.1em;text-transform:uppercase}
 .detail-lower p {color:var(--soft);font-size:12px;line-height:1.8}
 .work-comments {max-width:980px;padding:26px 0 14px;margin:38px auto 0;border-top:1px solid var(--line)}
+.report-control {max-width:980px;padding:10px 0;margin:10px auto}
+.report-open {padding:6px 0;border:0;background:transparent;color:var(--soft);font:inherit;font-size:10px;text-decoration:underline;cursor:pointer}
+.report-form {display:grid;gap:10px;max-width:560px;padding:14px;margin:9px 0;border:1px solid var(--line);background:var(--card)}
+.report-form label {display:grid;gap:6px;color:var(--moss);font-size:10px;font-weight:700}
+.report-form select,.report-form textarea {width:100%;padding:10px;border:1px solid var(--line);background:var(--paper);color:var(--ink);font:inherit;font-size:11px}
+.report-form>div {display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.comment-report-picker {max-width:980px;padding:10px 0;margin:0 auto 22px}
+.comment-report-picker>label {display:grid;gap:7px;max-width:560px;color:var(--moss);font-size:10px;font-weight:700}
+.comment-report-picker select {width:100%;min-height:40px;padding:0 10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:11px}
+.admin-moderation {padding:22px 0;border-top:1px solid var(--line)}
+.admin-moderation h2 {margin:8px 0 18px;font-family:var(--serif);font-size:27px;font-weight:400}
+.admin-report-list {display:grid;gap:10px;padding:0;margin:0;list-style:none}
+.admin-report-list>li {display:grid;gap:9px;padding:14px;border:1px solid var(--line);background:var(--card)}
+.admin-report-meta {display:flex;align-items:center;justify-content:space-between;gap:10px}.admin-report-meta strong {color:var(--deep);font-size:11px}.admin-report-meta span,.admin-report-list small {color:var(--soft);font-size:9px}
+.admin-report-list p {margin:0;color:var(--ink);font-size:11px;line-height:1.55;overflow-wrap:anywhere}
+.admin-report-list .admin-report-details {padding:10px;background:var(--paper2)}
+.admin-report-actions {display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-top:8px;border-top:1px solid var(--line)}
+.admin-report-actions .button-outline,.admin-report-actions .button-primary {min-height:34px;padding:0 9px;font-size:9px}
+.admin-report-actions button:disabled {opacity:.55;cursor:wait}
 .work-reviews {max-width:980px;margin:0 auto 65px;padding:28px 8.35%;border-top:1px solid var(--line)}
 .work-reviews-heading {display:flex;align-items:end;justify-content:space-between;gap:16px;margin-bottom:18px}
 .work-reviews-heading h2 {margin:6px 0 0;font-family:var(--serif);font-size:30px;font-weight:400}

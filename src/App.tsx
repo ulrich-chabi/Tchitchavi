@@ -5,11 +5,14 @@ import {
 } from 'lucide-react'
 import { demoCreators, demoWorks, type Work } from './data/demoWorks'
 import { fetchPreviewPages, fetchWorkChapters, fetchWorks, type PreviewAccess, type PreviewPage, type WorkChapter, usesSupabase } from './lib/catalog'
-import { addWorkComment, addWorkToShelf, authClient, createReaderShelf, fetchFavorites, fetchLibrary, fetchReaderShelves, fetchWorkComments, isFavorite, isFollowingCreator, removeWorkFromShelf, saveReadingProgress, setCreatorFollow, setFavorite, signIn, signOut, signUp, type LibraryWork, type ReaderShelf, type WorkComment } from './lib/auth'
+import { addWorkComment, addWorkToShelf, authClient, createReaderShelf, fetchFavorites, fetchLibrary, fetchProfileRole, fetchReaderShelves, fetchWorkComments, isFavorite, isFollowingCreator, removeWorkFromShelf, saveReadingProgress, setCreatorFollow, setFavorite, signIn, signOut, signUp, type LibraryWork, type ReaderShelf, type WorkComment } from './lib/auth'
 import type { User } from '@supabase/supabase-js'
 import { appendChapterWithPages, createDraftWithPages, createMyCreator, fetchCreatorDashboardMetrics, fetchMyCreator, fetchMyWorks, publishCreatorChapter, type CreatorAccount, type CreatorDashboardMetrics, type CreatorWorkSummary } from './lib/creator'
 import { fetchWorkPrice, simulatePurchase, type WorkPrice } from './lib/checkout'
 import { WorkReviews } from './components/WorkReviews'
+import { ReportForm } from './components/ReportForm'
+import { AdminModeration } from './components/AdminModeration'
+import { CommentReportPicker } from './components/CommentReportPicker'
 import './App.css'
 
 type Page = 'home' | 'discover' | 'work' | 'reader' | 'account' | 'creator'
@@ -129,6 +132,7 @@ function App() {
   const [requestedReaderChapterId, setRequestedReaderChapterId] = useState('')
   const [progressMessage, setProgressMessage] = useState('')
   const [user, setUser] = useState<User | null>(null)
+  const [profileRole, setProfileRole] = useState<'reader' | 'creator' | 'admin'>('reader')
   const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin')
   const [authEmail, setAuthEmail] = useState('')
   const [authPassword, setAuthPassword] = useState('')
@@ -194,6 +198,14 @@ function App() {
     const { data: listener } = authClient.auth.onAuthStateChange((_event, session) => setUser(session?.user ?? null))
     return () => listener.subscription.unsubscribe()
   }, [])
+
+  useEffect(() => {
+    if (!user) return
+    let cancelled = false
+    void fetchProfileRole(user.id).then((role) => { if (!cancelled) setProfileRole(role) })
+      .catch(() => { if (!cancelled) setProfileRole('reader') })
+    return () => { cancelled = true }
+  }, [user])
 
   useEffect(() => {
     if (!user || page !== 'account') return
@@ -649,6 +661,10 @@ function App() {
                 : <p className="auth-notice">Aucun chapitre publié pour l’instant.</p>}
         </section>}
 
+        {page === 'work' && !selected.is_demo && <ReportForm user={user} workId={selected.id} onSignIn={() => { openAccount(); setAuthMessage('Connectez-vous pour signaler cette œuvre.')}} />}
+
+        {page === 'work' && !selected.is_demo && <CommentReportPicker comments={workComments} user={user} onSignIn={() => { openAccount(); setAuthMessage('Connectez-vous pour signaler un commentaire.')}} />}
+
         {page === 'work' && <WorkReviews key={selected.id + ':' + (user?.id ?? 'anonymous')} work={selected} user={user} onSignIn={() => { openAccount(); setAuthMessage('Connectez-vous pour laisser un avis.')}} />}
 
         {page === 'creator' && <section className="discovery-page creator-page">
@@ -777,6 +793,7 @@ function App() {
                     </>}
                 {creatorFormMessage && <p className="auth-message" role="status">{creatorFormMessage}</p>}
               </section>
+              {user && profileRole === 'admin' && <AdminModeration />}
               <button className="button-primary" onClick={async () => { await signOut(); setUser(null); setAuthMessage('Vous êtes déconnecté.') }}>Se déconnecter <ArrowRight size={16} /></button>
             </> : <>
               <h1>{authMode === 'signin' ? 'Retrouvez vos histoires.' : 'Créez votre espace lecteur.'}</h1>
