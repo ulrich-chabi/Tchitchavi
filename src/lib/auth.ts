@@ -219,3 +219,33 @@ export async function addWorkComment(userId: string, workId: string, body: strin
   const { error } = await authClient.from('comments').insert({ user_id: userId, work_id: workId, body: cleanBody })
   if (error) throw error
 }
+
+export type WorkReview = { id: string; rating: number; body: string; created_at: string }
+
+export async function fetchWorkReviews(workId: string): Promise<WorkReview[]> {
+  if (!authClient) return []
+  const { data, error } = await authClient.from('reviews').select('id,rating,body,created_at')
+    .eq('work_id', workId).eq('status', 'visible').order('created_at', { ascending: false }).limit(50)
+  if (error) throw error
+  return (data ?? []) as WorkReview[]
+}
+
+export async function fetchMyWorkReview(userId: string, workId: string): Promise<WorkReview | null> {
+  if (!authClient) return null
+  const { data, error } = await authClient.from('reviews').select('id,rating,body,created_at')
+    .eq('work_id', workId).eq('user_id', userId).maybeSingle()
+  if (error) throw error
+  return data as WorkReview | null
+}
+
+export async function saveWorkReview(userId: string, workId: string, rating: number, body: string, existingId?: string) {
+  if (!authClient) throw new Error('Les avis nécessitent Supabase.')
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5 || body.trim().length > 4000) {
+    throw new Error('Vérifiez la note et la longueur de votre avis.')
+  }
+  const values = { rating, body: body.trim() }
+  const result = existingId
+    ? await authClient.from('reviews').update(values).eq('id', existingId).eq('user_id', userId)
+    : await authClient.from('reviews').insert({ ...values, user_id: userId, work_id: workId, is_demo: false })
+  if (result.error) throw result.error
+}

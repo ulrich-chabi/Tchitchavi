@@ -14,6 +14,7 @@ Plateforme de démonstration de mangas, BD, comics et webtoons créés par des t
 - Espace créateur : création d’un profil, préparation d’un brouillon avec pages du premier chapitre, aperçu gratuit des trois premières pages et publication; les fichiers privés utilisent un chemin détenu par le créateur et des politiques Storage dédiées.
 - Favoris accessibles aux lecteurs connectés sur les œuvres du catalogue Supabase.
 - Commentaires modérés par statut sur les fiches connectées; les œuvres retirées du catalogue restent accessibles à leurs acheteurs confirmés.
+- Notes et avis des lecteurs vérifiés après achat; les avis de démonstration ne sont pas affichés comme preuve sociale.
 - Schéma Supabase versionné avec RLS pour le catalogue et les principaux domaines lecteur/créateur; stockage des couvertures/avatars public et des pages privé.
 - Les achats sont simulés côté serveur quand ils sont explicitement activés; aucune transaction réelle n’est effectuée. La bibliothèque affiche les œuvres acquises.
 - L’espace créateur permet de préparer et publier un premier chapitre; un tableau de bord résume les ventes confirmées et les revenus. Les retraits et outils d’administration restent à construire.

@@ -180,6 +180,21 @@
 .detail-lower>span {color:var(--moss);font-size:9px;font-weight:750;letter-spacing:.1em;text-transform:uppercase}
 .detail-lower p {color:var(--soft);font-size:12px;line-height:1.8}
 .work-comments {max-width:980px;padding:26px 0 14px;margin:38px auto 0;border-top:1px solid var(--line)}
+.work-reviews {max-width:980px;margin:0 auto 65px;padding:28px 8.35%;border-top:1px solid var(--line)}
+.work-reviews-heading {display:flex;align-items:end;justify-content:space-between;gap:16px;margin-bottom:18px}
+.work-reviews-heading h2 {margin:6px 0 0;font-family:var(--serif);font-size:30px;font-weight:400}
+.work-reviews-heading>p {display:grid;gap:3px;margin:0;text-align:right}.work-reviews-heading>p strong {font-size:16px}.work-reviews-heading>p span {color:var(--soft);font-size:10px}
+.review-list {display:grid;gap:8px;padding:0;margin:15px 0 22px;list-style:none}
+.review-list li {padding:13px;border:1px solid var(--line);background:var(--card)}
+.review-stars,.review-rating {color:var(--accent);letter-spacing:.12em}
+.review-list p {margin:7px 0;color:var(--ink);font-size:12px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}
+.review-list time {color:var(--soft);font-size:9px}
+.review-form {display:grid;gap:9px;max-width:620px;margin:22px 0}
+.review-form>label {color:var(--moss);font-size:10px;font-weight:700}
+.review-rating {display:flex;gap:3px}
+.review-rating button {width:38px;height:40px;border:1px solid var(--line);background:var(--card);color:var(--accent);font-size:20px;cursor:pointer}
+.review-form textarea {width:100%;padding:12px;border:1px solid var(--line);border-radius:3px;background:var(--card);color:var(--ink);font:inherit;font-size:12px;line-height:1.6;resize:vertical}
+.review-form-footer {display:flex;align-items:center;justify-content:space-between;color:var(--soft);font-size:9px}
 .work-comments h2 {margin:9px 0 5px;font-family:var(--serif);font-size:30px;font-weight:400}
 .work-comments>div>p,.work-comments>p {color:var(--soft);font-size:11px;line-height:1.6}
 .comment-list {display:grid;gap:9px;padding:0;margin:20px 0;list-style:none}
@@ -269,7 +284,7 @@
 @media(min-width:1450px) {.hero-section,.catalog-section,.curated-section,.statement-section,.signup-section,.site-footer,.discovery-page,.work-detail-page {padding-right:max(8.35%,calc((100vw - 1200px)/2));padding-left:max(8.35%,calc((100vw - 1200px)/2))}}
 @media(max-width:900px) {
   .site-header {padding:0 5%}.hero-section {min-height:540px;padding-right:6%;padding-left:6%;gap:3%}.hero-art {min-height:380px}
-  .catalog-section,.curated-section,.statement-section,.signup-section,.site-footer,.discovery-page,.work-detail-page,.reader-page {padding-right:6%;padding-left:6%}
+  .catalog-section,.curated-section,.statement-section,.signup-section,.site-footer,.discovery-page,.work-detail-page,.reader-page,.work-reviews {padding-right:6%;padding-left:6%}
   .intro-strip {padding-right:6%;padding-left:6%}.work-grid {grid-template-columns:repeat(3,minmax(0,1fr))}
   .featured-grid .work-card:nth-child(4) {display:none}.curated-card {min-height:255px}
 }
