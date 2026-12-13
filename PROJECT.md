@@ -57,6 +57,7 @@ Proposition de valeur de départ : « Découvrez des mangas, BD et comics créé
 - **Limite :** les prix du catalogue affichés et filtrés sont en FCFA dans cette version; les prix multi-devises existent dans le schéma, mais ne sont pas encore reliés au sélecteur utilisateur.
 - **Preuve :** build et lint réussis; rendu du parcours public vérifié dans un navigateur local. Les tests de filtres avec catalogue Supabase réel restent à faire.
 - Depuis la fiche, le profil créateur affiche les œuvres et la biographie disponibles; le bouton de suivi envoie vers la connexion ou écrit son abonnement avec RLS après session. Parcours vu dans le navigateur avec les données de démo; l’écriture Supabase n’a pas encore été exécutée.
+- Favoris et commentaires sont reliés aux tables Supabase avec contrôles RLS et texte de commentaire limité à 4000 caractères. Une œuvre archivée est retirée du catalogue public mais reste consultable par ses acheteurs payés via la fonction d’aperçu. Ces droits restent à vérifier sur un projet Supabase jetable.
 
 ## Définition de terminé
 

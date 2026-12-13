@@ -96,3 +96,20 @@ export async function setFavorite(userId: string, workId: string, favorite: bool
     if (error) throw error
   }
 }
+
+export type WorkComment = { id: string; body: string; created_at: string }
+
+export async function fetchWorkComments(workId: string): Promise<WorkComment[]> {
+  if (!authClient) return []
+  const { data, error } = await authClient.from('comments').select('id, body, created_at').eq('work_id', workId).eq('status', 'visible').order('created_at', { ascending: true }).limit(50)
+  if (error) throw error
+  return data ?? []
+}
+
+export async function addWorkComment(userId: string, workId: string, body: string) {
+  if (!authClient) throw new Error('Les commentaires nécessitent Supabase.')
+  const cleanBody = body.trim()
+  if (!cleanBody || cleanBody.length > 4000) throw new Error('Le commentaire doit contenir de 1 à 4000 caractères.')
+  const { error } = await authClient.from('comments').insert({ user_id: userId, work_id: workId, body: cleanBody })
+  if (error) throw error
+}

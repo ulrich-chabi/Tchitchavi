@@ -128,6 +128,10 @@ create policy "works_read_published"
   on public.works for select to anon, authenticated
   using (
     status = 'published'
+    or exists (
+      select 1 from public.purchases p
+      where p.work_id = works.id and p.user_id = (select auth.uid()) and p.status = 'paid'
+    )
     or (creator_id is not null and exists (
       select 1 from public.creators c
       where c.id = works.creator_id and c.profile_id = (select auth.uid())

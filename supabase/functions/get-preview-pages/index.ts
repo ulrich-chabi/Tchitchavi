@@ -93,7 +93,7 @@ Deno.serve(async (request) => {
     .select('id,status')
     .eq('id', body.work_id)
     .maybeSingle()
-  if (workError || !work || work.status !== 'published') return reply({ error: 'Œuvre introuvable.' }, 404)
+  if (workError || !work) return reply({ error: 'Œuvre introuvable.' }, 404)
 
   let chapterQuery = admin
     .from('work_chapters')
@@ -116,6 +116,7 @@ Deno.serve(async (request) => {
     if (workPurchase.error || chapterPurchase.error) return reply({ error: 'Vérification des droits impossible.' }, 503)
     hasPurchase = Boolean(workPurchase.data?.length || chapterPurchase.data?.length)
   }
+  if (work.status !== 'published' && !hasPurchase) return reply({ error: 'Œuvre introuvable.' }, 404)
 
   const { data: pages, error: pagesError } = await admin
     .from('work_pages')
