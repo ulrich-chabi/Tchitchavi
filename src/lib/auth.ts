@@ -31,7 +31,7 @@ export async function signOut() {
   if (error) throw error
 }
 
-export type LibraryWork = { id: string; title: string; creator_name: string; added_at: string; page_number: number | null; progress_percent: number | null; work: Work }
+export type LibraryWork = { id: string; title: string; creator_name: string; added_at: string; page_number: number | null; chapter_id: string | null; progress_percent: number | null; work: Work }
 export type ReaderShelf = { id: string; name: string; is_public: boolean; works: Work[] }
 
 function mapCatalogWork(row: any): Work {
@@ -69,18 +69,19 @@ export async function fetchLibrary(): Promise<LibraryWork[]> {
     const work = Array.isArray(entry.works) ? entry.works[0] : entry.works
     if (!work) return []
     const libraryWork = mapCatalogWork(work)
-    return [{ id: libraryWork.id, title: libraryWork.title, creator_name: libraryWork.creator, added_at: entry.added_at, page_number: null as number | null, progress_percent: null as number | null, work: libraryWork }]
+    return [{ id: libraryWork.id, title: libraryWork.title, creator_name: libraryWork.creator, added_at: entry.added_at, page_number: null as number | null, chapter_id: null as string | null, progress_percent: null as number | null, work: libraryWork }]
   })
   if (!entries.length) return entries
   const { data: progress, error: progressError } = await authClient
     .from('reading_progress')
-    .select('work_id,page_number,progress_percent')
+    .select('work_id,page_number,chapter_id,progress_percent')
     .in('work_id', entries.map((entry) => entry.id))
   if (progressError) throw progressError
   const progressByWork = new Map((progress ?? []).map((item) => [item.work_id, item]))
   return entries.map((entry) => ({
     ...entry,
     page_number: progressByWork.get(entry.id)?.page_number ?? null,
+    chapter_id: progressByWork.get(entry.id)?.chapter_id ?? null,
     progress_percent: progressByWork.get(entry.id)?.progress_percent ?? null,
   }))
 }
@@ -138,12 +139,12 @@ export async function removeWorkFromShelf(shelfId: string, workId: string) {
   if (error) throw error
 }
 
-export async function saveReadingProgress(userId: string, workId: string, pageNumber: number, progressPercent: number) {
+export async function saveReadingProgress(userId: string, workId: string, chapterId: string | null, pageNumber: number, progressPercent: number) {
   if (!authClient) throw new Error('La reprise de lecture nécessite Supabase.')
   const { error } = await authClient.from('reading_progress').upsert({
     user_id: userId,
     work_id: workId,
-    chapter_id: null,
+    chapter_id: chapterId,
     page_number: Math.max(1, Math.floor(pageNumber)),
     progress_percent: Math.max(0, Math.min(100, Math.round(progressPercent * 100) / 100)),
     is_demo: false,

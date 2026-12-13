@@ -137,5 +137,5 @@ Deno.serve(async (request) => {
   const result = signedPages.filter((page): page is { page_number: number; signed_url: string } => page !== null)
   if (!result.length) return reply({ error: 'Lecture indisponible.' }, 503)
 
-  return reply({ pages: result, expires_in: 90, access: hasPurchase ? 'purchased' : 'preview', watermark_id: hasPurchase ? userId : null })
+  return reply({ pages: result, expires_in: 90, access: hasPurchase ? 'purchased' : 'preview', watermark_id: hasPurchase ? userId : null, chapter_id: chapter.id, chapter_number: chapter.chapter_number, chapter_title: chapter.title })
 })

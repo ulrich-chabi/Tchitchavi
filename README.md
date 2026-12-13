@@ -11,7 +11,7 @@ Plateforme de démonstration de mangas, BD, comics et webtoons créés par des t
 - PWA installable et navigation SPA pour les hébergeurs statiques; le service worker ne cache que l’application statique, jamais les API ou pages d’œuvre.
 - Inscription et connexion par courriel avec Supabase Auth; les profils lecteur sont créés à l’inscription par un déclencheur SQL. La bibliothèque du lecteur affiche ses achats et sa progression; la lecture propose un défilement vertical ou page par page.
 - Profil créateur public depuis la fiche d’œuvre et suivi par les lecteurs connectés; les œuvres associées sont listées depuis le catalogue.
-- Espace créateur : création d’un profil, préparation d’un brouillon avec pages du premier chapitre, aperçu gratuit des trois premières pages et publication; les fichiers privés utilisent un chemin détenu par le créateur et des politiques Storage dédiées.
+- Espace créateur : création d’un profil, préparation et publication de plusieurs chapitres, choix d’un chapitre gratuit, avec aperçu gratuit des trois premières pages du premier chapitre; les fichiers privés utilisent un chemin détenu par le créateur et des politiques Storage dédiées.
 - Favoris accessibles aux lecteurs connectés sur les œuvres du catalogue Supabase.
 - Commentaires modérés par statut sur les fiches connectées; les œuvres retirées du catalogue restent accessibles à leurs acheteurs confirmés.
 - Notes et avis des lecteurs vérifiés après achat; les avis de démonstration ne sont pas affichés comme preuve sociale.

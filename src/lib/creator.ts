@@ -1,7 +1,8 @@
 import { authClient } from './auth'
 
 export type CreatorAccount = { id: string; display_name: string; country: string; biography: string; status: string }
-export type CreatorWorkSummary = { id: string; title: string; status: 'draft' | 'published' | 'archived'; chapter_count: number; page_count: number }
+export type CreatorChapterSummary = { id: string; chapter_number: number; title: string; status: 'draft' | 'published' | 'archived'; is_free_preview: boolean }
+export type CreatorWorkSummary = { id: string; title: string; status: 'draft' | 'published' | 'archived'; chapter_count: number; page_count: number; chapters: CreatorChapterSummary[] }
 export type CreatorDashboardMetrics = {
   works_total: number
   works_published: number
@@ -47,7 +48,70 @@ export async function fetchMyWorks(creatorId: string): Promise<CreatorWorkSummar
   const client = requireClient()
   const { data, error } = await client.from('works').select('id, title, status, chapter_count, page_count').eq('creator_id', creatorId).order('created_at', { ascending: false })
   if (error) throw error
-  return (data ?? []) as CreatorWorkSummary[]
+  const items = (data ?? []) as Array<Omit<CreatorWorkSummary, 'chapters'>>
+  if (!items.length) return []
+  const { data: chapters, error: chaptersError } = await client.from('work_chapters')
+    .select('id,work_id,chapter_number,title,status,is_free_preview')
+    .in('work_id', items.map((work) => work.id)).order('chapter_number', { ascending: true })
+  if (chaptersError) throw chaptersError
+  return items.map((work) => ({
+    ...work,
+    chapters: (chapters ?? []).filter((chapter) => chapter.work_id === work.id).map(({ work_id: _workId, ...chapter }) => chapter as CreatorChapterSummary),
+  }))
+}
+
+export async function appendChapterWithPages(
+  userId: string,
+  creator: CreatorAccount,
+  workId: string,
+  title: string,
+  isFreePreview: boolean,
+  files: File[],
+) {
+  const client = requireClient()
+  const cleanTitle = title.trim()
+  if (!cleanTitle || cleanTitle.length > 160) throw new Error('Le titre du chapitre est requis.')
+  if (files.length < 1 || files.length > 12) throw new Error('Choisissez entre 1 et 12 pages.')
+  if (files.some((file) => !['image/jpeg', 'image/png', 'image/webp', 'image/avif'].includes(file.type) || file.size > 15 * 1024 * 1024)) {
+    throw new Error('Chaque page doit être une image JPEG, PNG, WebP ou AVIF de 15 Mo maximum.')
+  }
+  const { data: work, error: workError } = await client.from('works').select('id,page_count').eq('id', workId).eq('creator_id', creator.id).maybeSingle()
+  if (workError || !work) throw workError ?? new Error('Œuvre introuvable.')
+  const { data: latest, error: latestError } = await client.from('work_chapters').select('chapter_number').eq('work_id', workId).order('chapter_number', { ascending: false }).limit(1)
+  if (latestError) throw latestError
+  const chapterNumber = (latest?.[0]?.chapter_number ?? 0) + 1
+  let chapterId = ''
+  const uploaded: string[] = []
+  try {
+    const { data: chapter, error: chapterError } = await client.from('work_chapters').insert({
+      work_id: workId,
+      chapter_number: chapterNumber,
+      title: cleanTitle,
+      status: 'draft',
+      is_free_preview: isFreePreview,
+      is_demo: false,
+    }).select('id').single()
+    if (chapterError) throw chapterError
+    chapterId = chapter.id
+    const pageRows = []
+    for (const [index, file] of files.entries()) {
+      const extension = file.type.split('/')[1].replace('jpeg', 'jpg')
+      const path = `${userId}/${workId}/${chapterId}/page-${String(index + 1).padStart(3, '0')}.${extension}`
+      const { error: uploadError } = await client.storage.from('work-pages').upload(path, file, { contentType: file.type, upsert: false })
+      if (uploadError) throw uploadError
+      uploaded.push(path)
+      pageRows.push({ chapter_id: chapterId, page_number: index + 1, storage_path: path, is_preview: isFreePreview && index < Math.min(3, files.length), is_demo: false })
+    }
+    const { error: pagesError } = await client.from('work_pages').insert(pageRows)
+    if (pagesError) throw pagesError
+    const { error: countError } = await client.from('works').update({ chapter_count: chapterNumber, page_count: (work.page_count ?? 0) + files.length }).eq('id', workId)
+    if (countError) throw countError
+    return { id: chapterId, chapter_number: chapterNumber, title: cleanTitle }
+  } catch (error) {
+    if (uploaded.length) await client.storage.from('work-pages').remove(uploaded)
+    if (chapterId) await client.from('work_chapters').delete().eq('id', chapterId)
+    throw error
+  }
 }
 
 export async function createDraftWithPages(
@@ -115,18 +179,30 @@ export async function createDraftWithPages(
   }
 }
 
-export async function publishCreatorWork(creator: CreatorAccount, workId: string) {
+export async function publishCreatorChapter(creator: CreatorAccount, workId: string, chapterId: string) {
   const client = requireClient()
-  const { data: work, error: fetchError } = await client.from('works').select('page_count').eq('id', workId).eq('creator_id', creator.id).maybeSingle()
+  const { data: work, error: fetchError } = await client.from('works').select('page_count,status').eq('id', workId).eq('creator_id', creator.id).maybeSingle()
   if (fetchError || !work) throw fetchError ?? new Error('Œuvre introuvable.')
   if (!work.page_count) throw new Error('Ajoutez au moins une page avant la publication.')
+  const { data: chapter, error: chapterFetchError } = await client.from('work_chapters').select('id').eq('id', chapterId).eq('work_id', workId).maybeSingle()
+  if (chapterFetchError || !chapter) throw chapterFetchError ?? new Error('Chapitre introuvable.')
 
   if (creator.status !== 'published') {
     const { error } = await client.from('creators').update({ status: 'published' }).eq('id', creator.id)
     if (error) throw error
   }
-  const { error: chapterError } = await client.from('work_chapters').update({ status: 'published', published_at: new Date().toISOString() }).eq('work_id', workId).eq('chapter_number', 1)
+  const publishedAt = new Date().toISOString()
+  const { error: chapterError } = await client.from('work_chapters').update({ status: 'published', published_at: publishedAt }).eq('id', chapterId)
   if (chapterError) throw chapterError
-  const { error: workError } = await client.from('works').update({ status: 'published', published_at: new Date().toISOString() }).eq('id', workId)
-  if (workError) throw workError
+  if (work.status !== 'published') {
+    const { error: workUpdateError } = await client.from('works').update({ status: 'published', published_at: publishedAt }).eq('id', workId)
+    if (workUpdateError) throw workUpdateError
+  }
+}
+
+export async function publishCreatorWork(creator: CreatorAccount, workId: string) {
+  const client = requireClient()
+  const { data: chapter, error } = await client.from('work_chapters').select('id').eq('work_id', workId).eq('chapter_number', 1).maybeSingle()
+  if (error || !chapter) throw error ?? new Error('Premier chapitre introuvable.')
+  await publishCreatorChapter(creator, workId, chapter.id)
 }

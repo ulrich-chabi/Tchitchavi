@@ -4,10 +4,10 @@ import {
   Heart, Menu, Moon, Search, SlidersHorizontal, Sun, X, ChevronLeft, ChevronRight as ChevronRightIcon,
 } from 'lucide-react'
 import { demoCreators, demoWorks, type Work } from './data/demoWorks'
-import { fetchPreviewPages, fetchWorks, type PreviewAccess, type PreviewPage, usesSupabase } from './lib/catalog'
+import { fetchPreviewPages, fetchWorkChapters, fetchWorks, type PreviewAccess, type PreviewPage, type WorkChapter, usesSupabase } from './lib/catalog'
 import { addWorkComment, addWorkToShelf, authClient, createReaderShelf, fetchFavorites, fetchLibrary, fetchReaderShelves, fetchWorkComments, isFavorite, isFollowingCreator, removeWorkFromShelf, saveReadingProgress, setCreatorFollow, setFavorite, signIn, signOut, signUp, type LibraryWork, type ReaderShelf, type WorkComment } from './lib/auth'
 import type { User } from '@supabase/supabase-js'
-import { createDraftWithPages, createMyCreator, fetchCreatorDashboardMetrics, fetchMyCreator, fetchMyWorks, publishCreatorWork, type CreatorAccount, type CreatorDashboardMetrics, type CreatorWorkSummary } from './lib/creator'
+import { appendChapterWithPages, createDraftWithPages, createMyCreator, fetchCreatorDashboardMetrics, fetchMyCreator, fetchMyWorks, publishCreatorChapter, type CreatorAccount, type CreatorDashboardMetrics, type CreatorWorkSummary } from './lib/creator'
 import { fetchWorkPrice, simulatePurchase, type WorkPrice } from './lib/checkout'
 import { WorkReviews } from './components/WorkReviews'
 import './App.css'
@@ -115,10 +115,18 @@ function App() {
   const [previewPages, setPreviewPages] = useState<PreviewPage[]>([])
   const [previewAccess, setPreviewAccess] = useState<PreviewAccess>('preview')
   const [previewWatermarkId, setPreviewWatermarkId] = useState<string | null>(null)
+  const [readerChapterTitle, setReaderChapterTitle] = useState('Chapitre 1')
+  const [readerChapterNumber, setReaderChapterNumber] = useState(1)
+  const [readerChapterId, setReaderChapterId] = useState<string | null>(null)
+  const [availableChapters, setAvailableChapters] = useState<WorkChapter[]>([])
+  const [chapterWorkId, setChapterWorkId] = useState('')
+  const [chapterError, setChapterError] = useState(false)
+  const [selectedChapterId, setSelectedChapterId] = useState('')
   const [previewState, setPreviewState] = useState<'demo' | 'loading' | 'ready' | 'error'>('demo')
   const [readerMode, setReaderMode] = useState<'vertical' | 'page'>('vertical')
   const [readerPageNumber, setReaderPageNumber] = useState(1)
   const [requestedReaderPage, setRequestedReaderPage] = useState(1)
+  const [requestedReaderChapterId, setRequestedReaderChapterId] = useState('')
   const [progressMessage, setProgressMessage] = useState('')
   const [user, setUser] = useState<User | null>(null)
   const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin')
@@ -168,6 +176,10 @@ function App() {
   const [newWorkDescription, setNewWorkDescription] = useState('')
   const [newWorkFiles, setNewWorkFiles] = useState<File[]>([])
   const [newWorkBusy, setNewWorkBusy] = useState(false)
+  const [newChapterWorkId, setNewChapterWorkId] = useState('')
+  const [newChapterTitle, setNewChapterTitle] = useState('')
+  const [newChapterIsPreview, setNewChapterIsPreview] = useState(false)
+  const [newChapterFiles, setNewChapterFiles] = useState<File[]>([])
   const [purchaseCurrency, setPurchaseCurrency] = useState('XOF')
   const [workPrice, setWorkPrice] = useState<WorkPrice | null>({ amount: selected.price, currency: 'XOF' })
   const [priceBusy, setPriceBusy] = useState(false)
@@ -192,6 +204,21 @@ function App() {
     }).finally(() => { if (!cancelled) setLibraryBusy(false) })
     return () => { cancelled = true }
   }, [user, page])
+
+  useEffect(() => {
+    if (page !== 'work' || selected.is_demo || !usesSupabase) return
+    let cancelled = false
+    void fetchWorkChapters(selected.id).then((chapters) => {
+      if (cancelled) return
+      setAvailableChapters(chapters)
+      setSelectedChapterId((current) => chapters.some((chapter) => chapter.id === current) ? current : (chapters[0]?.id ?? ''))
+      setChapterError(false)
+      setChapterWorkId(selected.id)
+    }).catch(() => {
+      if (!cancelled) { setChapterError(true); setChapterWorkId(selected.id) }
+    })
+    return () => { cancelled = true }
+  }, [page, selected])
 
   useEffect(() => {
     if (!user || page !== 'account') return
@@ -281,8 +308,8 @@ function App() {
   const countries = useMemo(() => Array.from(new Set(works.map((work) => work.country))).sort(), [works])
   const isDemoCatalog = works.length > 0 && works.every((work) => work.is_demo)
 
-  const openWork = (work: Work, resumePage = 1) => {
-    setSelected(work); setRequestedReaderPage(resumePage); setPurchaseCurrency('XOF'); setWorkPrice({ amount: work.price, currency: 'XOF' }); setPriceBusy(usesSupabase); setCheckoutMessage(''); setFavoriteState(false); setFavoriteMessage(''); setWorkComments([]); setCommentMessage(''); setCommentsBusy(usesSupabase && !work.is_demo); setCommentsError(false); setPage('work'); window.scrollTo({ top: 0, behavior: 'smooth' })
+  const openWork = (work: Work, resumePage = 1, resumeChapterId = '') => {
+    setSelected(work); setRequestedReaderPage(resumePage); setRequestedReaderChapterId(resumeChapterId); setSelectedChapterId(''); setPurchaseCurrency('XOF'); setWorkPrice({ amount: work.price, currency: 'XOF' }); setPriceBusy(usesSupabase); setCheckoutMessage(''); setFavoriteState(false); setFavoriteMessage(''); setWorkComments([]); setCommentMessage(''); setCommentsBusy(usesSupabase && !work.is_demo); setCommentsError(false); setPage('work'); window.scrollTo({ top: 0, behavior: 'smooth' })
   }
   const toggleFavorite = async () => {
     if (!user) { openAccount(); setAuthMessage('Connectez-vous pour enregistrer cette œuvre dans vos favoris.'); return }
@@ -377,10 +404,11 @@ function App() {
     if (!user || !myCreator) return
     setNewWorkBusy(true); setCreatorFormMessage('')
     try {
-      await createDraftWithPages(user.id, myCreator, {
+      const work = await createDraftWithPages(user.id, myCreator, {
         title: newWorkTitle, genre: newWorkGenre, format: newWorkFormat, language: newWorkLanguage,
         price: Number(newWorkPrice), description: newWorkDescription,
       }, newWorkFiles)
+      setNewChapterWorkId(work.id)
       setNewWorkTitle(''); setNewWorkDescription(''); setNewWorkFiles([])
       setCreatorWorkList(await fetchMyWorks(myCreator.id))
       const metrics = await fetchCreatorDashboardMetrics().catch(() => null)
@@ -389,37 +417,57 @@ function App() {
     } catch { setCreatorFormMessage('Le brouillon n’a pas pu être créé. Vérifiez les images (12 maximum, 15 Mo chacune) et réessayez.') }
     finally { setNewWorkBusy(false) }
   }
-  const publishWork = async (workId: string) => {
+  const submitCreatorChapter = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (!user || !myCreator || !newChapterWorkId) return
+    setNewWorkBusy(true); setCreatorFormMessage('')
+    try {
+      const chapter = await appendChapterWithPages(user.id, myCreator, newChapterWorkId, newChapterTitle, newChapterIsPreview, newChapterFiles)
+      setNewChapterTitle(''); setNewChapterFiles([]); setNewChapterIsPreview(false)
+      setCreatorWorkList(await fetchMyWorks(myCreator.id))
+      setCreatorFormMessage('Chapitre ' + chapter.chapter_number + ' enregistré comme brouillon. Vérifiez ses pages avant de le publier.')
+    } catch { setCreatorFormMessage('Le chapitre n’a pas pu être enregistré. Vérifiez le titre et les images puis réessayez.') }
+    finally { setNewWorkBusy(false) }
+  }
+
+  const publishChapter = async (workId: string, chapterId: string) => {
     if (!myCreator) return
     setNewWorkBusy(true); setCreatorFormMessage('')
     try {
-      await publishCreatorWork(myCreator, workId)
-      const updated = { ...myCreator, status: 'published' }
-      setMyCreator(updated); setCreatorWorkList(await fetchMyWorks(updated.id))
+      await publishCreatorChapter(myCreator, workId, chapterId)
+      const updatedCreator = myCreator.status === 'published' ? myCreator : { ...myCreator, status: 'published' }
+      setMyCreator(updatedCreator)
+      setCreatorWorkList(await fetchMyWorks(updatedCreator.id))
       const metrics = await fetchCreatorDashboardMetrics().catch(() => null)
       setCreatorMetrics(metrics); setCreatorMetricsError(!metrics)
-      setCreatorFormMessage('Œuvre publiée dans le catalogue.')
-    } catch { setCreatorFormMessage('La publication a échoué. Vérifiez le chapitre et les pages, puis réessayez.') }
+      setCreatorFormMessage('Chapitre publié. Il est maintenant visible aux lecteurs.')
+    } catch { setCreatorFormMessage('Le chapitre n’a pas pu être publié. Vérifiez ses pages et réessayez.') }
     finally { setNewWorkBusy(false) }
   }
-  const openPreview = async () => {
+  const openPreview = async (chapterId = selectedChapterId || requestedReaderChapterId) => {
     setPage('reader')
     setReaderPageNumber(requestedReaderPage)
     setProgressMessage('')
     setPreviewPages([])
     setPreviewAccess('preview')
     setPreviewWatermarkId(null)
+    setReaderChapterTitle(availableChapters.find((chapter) => chapter.id === chapterId)?.title ?? 'Chapitre 1')
+    setReaderChapterNumber(availableChapters.find((chapter) => chapter.id === chapterId)?.chapter_number ?? 1)
+    setReaderChapterId(chapterId || null)
     if (!usesSupabase) {
       setPreviewState('demo')
       return
     }
     setPreviewState('loading')
     try {
-      const result = await fetchPreviewPages(selected.id)
+      const result = await fetchPreviewPages(selected.id, chapterId || undefined)
       if (!result?.pages.length) throw new Error('Aucun aperçu chargé.')
       setPreviewPages(result.pages)
       setPreviewAccess(result.access)
       setPreviewWatermarkId(result.watermark_id)
+      setReaderChapterTitle(result.chapter_title ?? 'Chapitre 1')
+      setReaderChapterNumber(result.chapter_number ?? 1)
+      setReaderChapterId(result.chapter_id)
       setPreviewState('ready')
       if (result.access === 'purchased' && user) {
         const saved = library.find((entry) => entry.id === selected.id)
@@ -452,12 +500,12 @@ function App() {
   }, [page, previewState, readerMode, readerPageNumber])
 
   const resumeLibraryEntry = (entry: LibraryWork) => {
-    openWork(entry.work, entry.page_number ?? 1)
+    openWork(entry.work, entry.page_number ?? 1, entry.chapter_id ?? '')
   }
 
   const leaveReader = () => {
     if (previewState === 'ready' && previewAccess === 'purchased' && user) {
-      void saveReadingProgress(user.id, selected.id, readerPageNumber, readerPageNumber / Math.max(previewPages.length, 1) * 100)
+      void saveReadingProgress(user.id, selected.id, readerChapterId, readerPageNumber, readerPageNumber / Math.max(previewPages.length, 1) * 100)
     }
     setCommentsBusy(true)
     setCommentsError(false)
@@ -520,12 +568,12 @@ function App() {
     if (page !== 'reader' || previewState !== 'ready' || previewAccess !== 'purchased' || !user || !previewPages.length) return
     const progressPercent = readerPageNumber / previewPages.length * 100
     const timer = window.setTimeout(() => {
-      void saveReadingProgress(user.id, selected.id, readerPageNumber, progressPercent)
+      void saveReadingProgress(user.id, selected.id, readerChapterId, readerPageNumber, progressPercent)
         .then(() => setProgressMessage('Progression enregistrée.'))
         .catch(() => setProgressMessage('La progression n’a pas pu être enregistrée.'))
     }, 500)
     return () => window.clearTimeout(timer)
-  }, [page, previewState, previewAccess, user, selected.id, readerPageNumber, previewPages.length])
+  }, [page, previewState, previewAccess, user, selected.id, readerChapterId, readerPageNumber, previewPages.length])
 
   return (
     <div className={'site-shell ' + (dark ? 'theme-dark' : '')}>
@@ -592,6 +640,14 @@ function App() {
 
         {page === 'work' && <section className="work-detail-page"><button className="back-link" onClick={goDiscover}><ArrowLeft size={15} />{t.back}</button><div className="work-detail"><div className="detail-cover-wrap"><Cover work={selected} className="detail-cover" />{selected.is_demo && <span className="demo-stamp">{t.demoLabel}</span>}</div><div className="detail-copy"><span className="section-kicker">{selected.genre.toUpperCase()} <span className="muted-dot">·</span> {selected.format.toUpperCase()}</span><h1>{selected.title}</h1><p className="detail-byline">{t.by} <strong>{selected.creator}</strong> <span>·</span> {selected.country}</p><p className="detail-description">{selected.description}</p><div className="detail-tags"><span>{selected.language}</span><span>{selected.format}</span><span>{selected.country}</span></div><div className="detail-facts"><span><strong>{selected.chapters}</strong> {t.chapters}</span><span><strong>{selected.pages}</strong> {t.pages}</span><span><Heart size={16} /> Histoire originale</span></div><div className="detail-purchase"><div><label htmlFor="purchase-currency">Devise</label><select id="purchase-currency" value={purchaseCurrency} onChange={(event) => changePurchaseCurrency(event.target.value)}>{['XOF', 'NGN', 'KES', 'EUR', 'USD'].map((currency) => <option key={currency}>{currency}</option>)}</select><strong>{priceBusy ? '…' : workPrice ? new Intl.NumberFormat(language === 'fr' ? 'fr-FR' : 'en-US', { style: 'currency', currency: workPrice.currency }).format(workPrice.amount) : 'Prix indisponible'}</strong></div><button className="button-primary" onClick={() => void openPreview()}>{t.readPreview}<ArrowRight size={16} /></button><button className="button-outline purchase-test" onClick={() => void startSimulatedPurchase()} disabled={checkoutBusy || priceBusy || !usesSupabase || !workPrice}>{checkoutBusy ? 'Simulation…' : 'Tester l’achat simulé'} <ArrowRight size={16} /></button><p>Aucun débit réel n’est effectué. L’achat de test doit être activé sur Supabase. L’aperçu est gratuit; le reste nécessite un achat.</p></div>{checkoutMessage && <p className="auth-message" role="status">{checkoutMessage}</p>}<button className="favorite-action" onClick={() => void toggleFavorite()} disabled={favoriteBusy}><Heart size={16} fill={favorite ? 'currentColor' : 'none'} />{favoriteBusy ? 'Un instant…' : favorite ? 'Dans mes favoris' : 'Ajouter aux favoris'}</button>{favoriteMessage && <p className="auth-message" role="status">{favoriteMessage}</p>}<button className="creator-link" onClick={() => void openCreator(selected.creator)}><span className="creator-avatar">{selected.creator.slice(0, 1)}</span><span><small>CRÉÉ PAR · VOIR LE PROFIL</small><strong>{selected.creator}</strong></span><ChevronRight size={16} /></button></div></div><div className="detail-lower"><span>{t.about}</span><p>{selected.longDescription}</p></div><section className="work-comments"><div><span className="section-kicker">COMMUNAUTÉ</span><h2>La conversation</h2><p>Échangez avec respect autour de cette histoire.</p></div>{selected.is_demo ? <p className="auth-notice">Les commentaires de démonstration ne représentent pas de vrais lecteurs. La conversation sera ouverte sur le catalogue connecté.</p> : commentsBusy && !workComments.length ? <p aria-live="polite">Chargement des commentaires…</p> : commentsError ? <p className="auth-error" role="alert">Les commentaires n’ont pas pu être chargés.</p> : workComments.length ? <ul className="comment-list">{workComments.map((comment) => <li key={comment.id}><p>{comment.body}</p><time dateTime={comment.created_at}>{new Date(comment.created_at).toLocaleDateString(language === 'fr' ? 'fr-FR' : 'en-GB')}</time></li>)}</ul> : <p>Aucun commentaire pour le moment. Lancez la conversation.</p>}{!selected.is_demo && <form className="comment-form" onSubmit={(event) => void submitComment(event)}><label htmlFor="work-comment">Votre commentaire</label><textarea id="work-comment" required maxLength={4000} rows={4} value={commentDraft} onChange={(event) => setCommentDraft(event.target.value)} placeholder="Restez bienveillant et respectueux…" /><div><span>{commentDraft.length}/4000</span><button className="button-outline" type="submit" disabled={commentsBusy || !commentDraft.trim()}>{commentsBusy ? 'Publication…' : 'Publier'}</button></div>{commentMessage && <p className="auth-message" role="status">{commentMessage}</p>}</form>}</section></section>}
 
+        {page === 'work' && !selected.is_demo && usesSupabase && <section className="chapter-picker">
+          <div><span className="section-kicker">LECTURE</span><h2>Choisir un chapitre</h2></div>
+          {chapterWorkId !== selected.id ? <p className="account-intro" aria-live="polite">Chargement des chapitres publiés…</p>
+            : chapterError ? <div className="auth-error" role="alert">Les chapitres n’ont pas pu être chargés.<button className="filter-reset" onClick={() => { setChapterError(false); void fetchWorkChapters(selected.id).then((chapters) => { setAvailableChapters(chapters); setSelectedChapterId(chapters[0]?.id ?? ''); setChapterWorkId(selected.id) }).catch(() => { setChapterError(true); setChapterWorkId(selected.id) }) }}>Réessayer</button></div>
+              : availableChapters.length ? <label htmlFor="chapter-choice">Chapitre<select id="chapter-choice" value={selectedChapterId} onChange={(event) => setSelectedChapterId(event.target.value)}>{availableChapters.map((chapter) => <option key={chapter.id} value={chapter.id}>Chapitre {chapter.chapter_number} · {chapter.title}{chapter.is_free_preview ? ' · aperçu gratuit' : ''}</option>)}</select></label>
+                : <p className="auth-notice">Aucun chapitre publié pour l’instant.</p>}
+        </section>}
+
         {page === 'work' && <WorkReviews key={selected.id + ':' + (user?.id ?? 'anonymous')} work={selected} user={user} onSignIn={() => { openAccount(); setAuthMessage('Connectez-vous pour laisser un avis.')}} />}
 
         {page === 'creator' && <section className="discovery-page creator-page">
@@ -607,7 +663,7 @@ function App() {
           <section className="reader-page">
             <button className="back-link" onClick={leaveReader}><ArrowLeft size={15} />{selected.title}</button>
             <div className="reader-title">
-              <span className="section-kicker">{previewAccess === 'purchased' ? 'LECTURE ACHETÉE' : t.readerPreview} · {selected.title}</span>
+              <span className="section-kicker">{previewAccess === 'purchased' ? 'LECTURE ACHETÉE' : t.readerPreview} · CHAPITRE {readerChapterNumber} · {readerChapterTitle}</span>
               <h1>{selected.title}</h1>
               <p>{previewAccess === 'purchased' ? 'Lecture débloquée pour votre compte. Le lien de page expire rapidement.' : t.readerNote}</p>
             </div>
@@ -698,7 +754,7 @@ function App() {
                           {creatorMetrics.wallets.length ? <div className="creator-wallet-list">{creatorMetrics.wallets.map((wallet) => <article key={wallet.currency}><strong>{new Intl.NumberFormat(language === 'fr' ? 'fr-FR' : 'en-US', { style: 'currency', currency: wallet.currency }).format(Number(wallet.lifetime_earnings))}</strong><span>Revenus cumulés · {wallet.currency}</span><small>{new Intl.NumberFormat(language === 'fr' ? 'fr-FR' : 'en-US', { style: 'currency', currency: wallet.currency }).format(Number(wallet.pending_balance))} en attente · {new Intl.NumberFormat(language === 'fr' ? 'fr-FR' : 'en-US', { style: 'currency', currency: wallet.currency }).format(Number(wallet.available_balance))} disponibles</small></article>)}</div> : <p className="account-intro">Les ventes et revenus apparaîtront après les premiers achats.</p>}
                         </>}
                       </section>
-                      <div className="creator-work-list">{creatorWorkList.length ? creatorWorkList.map((work) => <article key={work.id}><div><strong>{work.title}</strong><span>{work.status === 'published' ? 'Publiée' : 'Brouillon'} · {work.chapter_count} chapitre · {work.page_count} pages</span></div>{work.status === 'draft' && <button className="button-outline" onClick={() => void publishWork(work.id)} disabled={newWorkBusy}>Publier</button>}</article>) : <p className="auth-notice">Aucune œuvre pour le moment. Préparez un premier chapitre ci-dessous.</p>}</div>
+                      <div className="creator-work-list">{creatorWorkList.length ? creatorWorkList.map((work) => <article key={work.id}><div><strong>{work.title}</strong><span>{work.status === 'published' ? 'Publiée' : 'Brouillon'} · {work.chapter_count} chapitres · {work.page_count} pages</span></div><ul className="creator-chapter-list">{work.chapters.map((chapter) => <li key={chapter.id}><span>Chapitre {chapter.chapter_number} · {chapter.title}{chapter.is_free_preview ? ' · aperçu gratuit' : ''}</span>{chapter.status === 'published' ? <small>Publié</small> : <button className="button-outline" onClick={() => void publishChapter(work.id, chapter.id)} disabled={newWorkBusy}>Publier le chapitre</button>}</li>)}</ul></article>) : <p className="auth-notice">Aucune œuvre pour le moment. Préparez un premier chapitre ci-dessous.</p>}</div>
                       <form className="auth-form creator-work-form" onSubmit={(event) => void submitCreatorWork(event)}>
                         <h3>Préparer une œuvre</h3>
                         <label>Titre<input required maxLength={160} value={newWorkTitle} onChange={(event) => setNewWorkTitle(event.target.value)} /></label>
@@ -708,6 +764,14 @@ function App() {
                         <label>Pages du premier chapitre (1 à 12 images)<input required type="file" accept="image/jpeg,image/png,image/webp,image/avif" multiple onChange={(event) => setNewWorkFiles(Array.from(event.target.files ?? []))} /><small>Les trois premières pages sont marquées comme aperçu gratuit. JPEG, PNG, WebP ou AVIF; 15 Mo maximum par page.</small></label>
                         <button className="button-primary" type="submit" disabled={newWorkBusy || newWorkFiles.length === 0}>{newWorkBusy ? 'Enregistrement…' : 'Créer le brouillon'} <ArrowRight size={16} /></button>
                       </form>
+                      {creatorWorkList.length > 0 && <form className="auth-form creator-work-form" onSubmit={(event) => void submitCreatorChapter(event)}>
+                        <h3>Ajouter un chapitre</h3>
+                        <label>Œuvre<select required value={newChapterWorkId} onChange={(event) => setNewChapterWorkId(event.target.value)}><option value="">Choisir une œuvre</option>{creatorWorkList.map((work) => <option key={work.id} value={work.id}>{work.title}</option>)}</select></label>
+                        <label>Titre du chapitre<input required maxLength={160} value={newChapterTitle} onChange={(event) => setNewChapterTitle(event.target.value)} placeholder="Ex. Le marché des vents" /></label>
+                        <label className="check-field"><input type="checkbox" checked={newChapterIsPreview} onChange={(event) => setNewChapterIsPreview(event.target.checked)} /><span>Rendre ce chapitre entièrement gratuit</span></label>
+                        <label>Pages (1 à 12 images)<input required type="file" accept="image/jpeg,image/png,image/webp,image/avif" multiple onChange={(event) => setNewChapterFiles(Array.from(event.target.files ?? []))} /><small>Si le chapitre est gratuit, toutes ses pages seront ouvertes en aperçu.</small></label>
+                        <button className="button-primary" type="submit" disabled={newWorkBusy || !newChapterWorkId || newChapterFiles.length === 0}>{newWorkBusy ? 'Enregistrement…' : 'Enregistrer le brouillon'} <ArrowRight size={16} /></button>
+                      </form>}
                     </>}
                 {creatorFormMessage && <p className="auth-message" role="status">{creatorFormMessage}</p>}
               </section>

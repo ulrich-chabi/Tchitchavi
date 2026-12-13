@@ -7,6 +7,7 @@ const supabase = supabaseUrl && publishableKey ? createClient(supabaseUrl, publi
 
 export type PreviewPage = { page_number: number; signed_url: string }
 export type PreviewAccess = 'preview' | 'purchased'
+export type WorkChapter = { id: string; chapter_number: number; title: string; is_free_preview: boolean }
 export const usesSupabase = supabase !== null
 
 export async function fetchWorks(): Promise<Work[]> {
@@ -36,12 +37,28 @@ export async function fetchWorks(): Promise<Work[]> {
   }))
 }
 
-export async function fetchPreviewPages(workId: string): Promise<{ pages: PreviewPage[]; access: PreviewAccess; watermark_id: string | null } | null> {
+export async function fetchWorkChapters(workId: string): Promise<WorkChapter[]> {
+  if (!supabase) return []
+  const { data, error } = await supabase.from('work_chapters')
+    .select('id,chapter_number,title,is_free_preview')
+    .eq('work_id', workId).eq('status', 'published').order('chapter_number', { ascending: true })
+  if (error) throw error
+  return (data ?? []) as WorkChapter[]
+}
+
+export async function fetchPreviewPages(workId: string, chapterId?: string): Promise<{ pages: PreviewPage[]; access: PreviewAccess; watermark_id: string | null; chapter_id: string | null; chapter_number: number | null; chapter_title: string | null } | null> {
   if (!supabase) return null
   const { data, error } = await supabase.functions.invoke('get-preview-pages', {
-    body: { work_id: workId },
+    body: { work_id: workId, ...(chapterId ? { chapter_id: chapterId } : {}) },
   })
   if (error) throw error
   if (!data || !Array.isArray(data.pages) || !['preview', 'purchased'].includes(data.access)) throw new Error('Réponse de lecture invalide.')
-  return { pages: data.pages as PreviewPage[], access: data.access as PreviewAccess, watermark_id: typeof data.watermark_id === 'string' ? data.watermark_id : null }
+  return {
+    pages: data.pages as PreviewPage[],
+    access: data.access as PreviewAccess,
+    watermark_id: typeof data.watermark_id === 'string' ? data.watermark_id : null,
+    chapter_id: typeof data.chapter_id === 'string' ? data.chapter_id : null,
+    chapter_number: typeof data.chapter_number === 'number' ? data.chapter_number : null,
+    chapter_title: typeof data.chapter_title === 'string' ? data.chapter_title : null,
+  }
 }
