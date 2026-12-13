@@ -17,6 +17,7 @@ Cette liste est un point de départ de recette; elle ne remplace ni une revue ju
 - [ ] Confirmer qu’un créateur ne modifie que ses œuvres et n’accède qu’à ses ventes et revenus.
 - [ ] Confirmer que les pages payantes restent dans `work-pages` privé et que les URLs signées expirent.
 - [ ] Vérifier les secrets Edge Functions, l’absence de `service_role`/secrets dans le bundle, les journaux et les variables `VITE_`.
+- [ ] Vérifier le fournisseur IA, l’URL HTTPS, le consentement à l’envoi, la rétention annoncée, les erreurs et la validation humaine des traductions avant publication.
 - [ ] Régler les limites de débit, alertes, journaux expurgés, sauvegardes et procédure de réponse aux incidents.
 - [ ] Régler les confirmations d’adresse, récupération de compte, modèles d’e-mail et domaine d’envoi Auth.
 - [ ] Tester les parcours d’accessibilité clavier, lecteur d’écran, contraste, zoom et réduction des animations.

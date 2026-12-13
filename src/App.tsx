@@ -4,7 +4,7 @@ import {
   Heart, Menu, Moon, Search, SlidersHorizontal, Sun, X, ChevronLeft, ChevronRight as ChevronRightIcon,
 } from 'lucide-react'
 import { demoCreators, demoWorks, type Work } from './data/demoWorks'
-import { fetchPreviewPages, fetchWorkChapters, fetchWorks, type PreviewAccess, type PreviewPage, type WorkChapter, usesSupabase } from './lib/catalog'
+import { fetchPreviewPages, fetchValidatedTranslation, fetchWorkChapters, fetchWorks, type PreviewAccess, type PreviewPage, type WorkChapter, usesSupabase } from './lib/catalog'
 import { addWorkComment, addWorkToShelf, authClient, createReaderShelf, fetchFavorites, fetchLibrary, fetchProfileRole, fetchReaderShelves, fetchWorkComments, isFavorite, isFollowingCreator, removeWorkFromShelf, requestPasswordReset, saveReadingProgress, setCreatorFollow, setFavorite, signIn, signOut, signUp, updateAccountPassword, type LibraryWork, type ReaderShelf, type WorkComment } from './lib/auth'
 import type { User } from '@supabase/supabase-js'
 import { appendChapterWithPages, createDraftWithPages, createMyCreator, fetchCreatorDashboardMetrics, fetchMyCreator, fetchMyWorks, publishCreatorChapter, type CreatorAccount, type CreatorDashboardMetrics, type CreatorWorkSummary } from './lib/creator'
@@ -13,6 +13,8 @@ import { WorkReviews } from './components/WorkReviews'
 import { ReportForm } from './components/ReportForm'
 import { AdminModeration } from './components/AdminModeration'
 import { CreatorWithdrawals } from './components/CreatorWithdrawals'
+import { CreatorAIStudio } from './components/CreatorAIStudio'
+import { SimilarStories } from './components/SimilarStories'
 import { CommentReportPicker } from './components/CommentReportPicker'
 import { TrustCenter, type TrustTopic } from './components/TrustCenter'
 import './App.css'
@@ -119,6 +121,7 @@ function App() {
   const [sort, setSort] = useState('newest')
   const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error'>('loading')
   const [previewPages, setPreviewPages] = useState<PreviewPage[]>([])
+  const [readerTranslation, setReaderTranslation] = useState<string[]>([])
   const [previewAccess, setPreviewAccess] = useState<PreviewAccess>('preview')
   const [previewWatermarkId, setPreviewWatermarkId] = useState<string | null>(null)
   const [readerChapterTitle, setReaderChapterTitle] = useState('Chapitre 1')
@@ -478,6 +481,7 @@ function App() {
     setReaderPageNumber(requestedReaderPage)
     setProgressMessage('')
     setPreviewPages([])
+    setReaderTranslation([])
     setPreviewAccess('preview')
     setPreviewWatermarkId(null)
     setReaderChapterTitle(availableChapters.find((chapter) => chapter.id === chapterId)?.title ?? 'Chapitre 1')
@@ -507,6 +511,15 @@ function App() {
       setPreviewState('error')
     }
   }
+
+  useEffect(() => {
+    if (page !== 'reader' || !readerChapterId || !usesSupabase) return
+    let current = true
+    void fetchValidatedTranslation(selected.id, readerChapterId, language)
+      .then((segments) => { if (current) setReaderTranslation(segments) })
+      .catch(() => { if (current) setReaderTranslation([]) })
+    return () => { current = false }
+  }, [page, selected.id, readerChapterId, language])
 
   useEffect(() => {
     if (page !== 'reader' || previewState !== 'ready' || readerMode !== 'vertical') return
@@ -682,6 +695,7 @@ function App() {
         {page === 'work' && !selected.is_demo && <CommentReportPicker comments={workComments} user={user} onSignIn={() => { openAccount(); setAuthMessage('Connectez-vous pour signaler un commentaire.')}} />}
 
         {page === 'work' && <WorkReviews key={selected.id + ':' + (user?.id ?? 'anonymous')} work={selected} user={user} onSignIn={() => { openAccount(); setAuthMessage('Connectez-vous pour laisser un avis.')}} />}
+        {page === 'work' && !selected.is_demo && usesSupabase && <SimilarStories key={selected.id} workId={selected.id} catalogue={works} onOpen={openWork} />}
 
         {page === 'creator' && <section className="discovery-page creator-page">
           <button className="back-link" onClick={() => { setCommentsBusy(true); setCommentsError(false); setPage('work') }}><ArrowLeft size={15} /> Retour à l’œuvre</button>
@@ -726,6 +740,7 @@ function App() {
                 </div>
               )}
             </div>
+            {readerTranslation.length > 0 && <section className="reader-translation"><span className="section-kicker">{language === 'fr' ? 'TRADUCTION VALIDÉE' : 'REVIEWED TRANSLATION'}</span><h2>{language === 'fr' ? 'Les bulles' : 'Speech bubbles'}</h2><ol>{readerTranslation.map((segment, index) => <li key={`${index}:${segment}`}>{segment}</li>)}</ol></section>}
             <div className="reader-controls">
               <span>{previewState === 'demo' ? 'APERÇU DE DÉMONSTRATION · 3 PLANCHES' : (previewAccess === 'purchased' ? 'ACHAT CONFIRMÉ' : 'APERÇU') + ' · ' + previewPages.length + ' PLANCHES'}{progressMessage && <small className="progress-status" role="status">{progressMessage}</small>}</span>
               {previewState === 'ready' && readerMode === 'page' && <div className="reader-pager"><button type="button" aria-label="Page précédente" onClick={() => setReaderPageNumber((number) => Math.max(1, number - 1))} disabled={readerPageNumber <= 1}><ChevronLeft size={17} /></button><span>Page {readerPageNumber} / {previewPages.length}</span><button type="button" aria-label="Page suivante" onClick={() => setReaderPageNumber((number) => Math.min(previewPages.length, number + 1))} disabled={readerPageNumber >= previewPages.length}><ChevronRightIcon size={17} /></button></div>}
@@ -820,6 +835,7 @@ function App() {
                         <label>Pages (1 à 12 images)<input required type="file" accept="image/jpeg,image/png,image/webp,image/avif" multiple onChange={(event) => setNewChapterFiles(Array.from(event.target.files ?? []))} /><small>Si le chapitre est gratuit, toutes ses pages seront ouvertes en aperçu.</small></label>
                         <button className="button-primary" type="submit" disabled={newWorkBusy || !newChapterWorkId || newChapterFiles.length === 0}>{newWorkBusy ? 'Enregistrement…' : 'Enregistrer le brouillon'} <ArrowRight size={16} /></button>
                       </form>}
+                      <CreatorAIStudio works={creatorWorkList} language={language} />
                     </>}
                 {creatorFormMessage && <p className="auth-message" role="status">{creatorFormMessage}</p>}
               </section>

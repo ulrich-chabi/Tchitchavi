@@ -46,6 +46,18 @@ export async function fetchWorkChapters(workId: string): Promise<WorkChapter[]> 
   return (data ?? []) as WorkChapter[]
 }
 
+export async function fetchValidatedTranslation(workId: string, chapterId: string, targetLanguage: 'fr' | 'en'): Promise<string[]> {
+  if (!supabase) return []
+  const { data, error } = await supabase.from('translations')
+    .select('content').eq('work_id', workId).eq('chapter_id', chapterId)
+    .eq('target_language', targetLanguage).eq('status', 'validated').eq('is_demo', false)
+    .order('updated_at', { ascending: false }).limit(1).maybeSingle()
+  if (error) throw error
+  const segments = data?.content && typeof data.content === 'object' && 'segments' in data.content
+    ? (data.content as { segments?: unknown }).segments : null
+  return Array.isArray(segments) ? segments.filter((segment): segment is string => typeof segment === 'string') : []
+}
+
 export async function fetchPreviewPages(workId: string, chapterId?: string): Promise<{ pages: PreviewPage[]; access: PreviewAccess; watermark_id: string | null; chapter_id: string | null; chapter_number: number | null; chapter_title: string | null } | null> {
   if (!supabase) return null
   const { data, error } = await supabase.functions.invoke('get-preview-pages', {

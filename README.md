@@ -17,6 +17,7 @@ Plateforme de démonstration de mangas, BD, comics et webtoons créés par des t
 - Notes et avis des lecteurs vérifiés après achat; les avis de démonstration ne sont pas affichés comme preuve sociale.
 - Signalement d’une œuvre depuis sa fiche et file de modération admin pour archiver/réactiver une œuvre ou traiter/clore le dossier; politiques RLS requièrent le rôle admin côté base.
 - Centre de confiance en français et anglais : conditions, remboursements, confidentialité, règles de contenu, droits d’auteur et repères créateurs. Chaque page porte un avis de brouillon et les points à valider; elles ne sont pas des conditions juridiques prêtes à publier.
+- Assistance IA facultative derrière l’Edge Function : suggestions de lecture, aide à la description/mots-clés et brouillons de traduction FR/EN à corriger par le créateur. Sans clés IA, les exemples sont signalés et aucune traduction fictive n’est enregistrée.
 - Schéma Supabase versionné avec RLS pour le catalogue et les principaux domaines lecteur/créateur; stockage des couvertures/avatars public et des pages privé.
 - La migration 009 limite les modifications de contenu publié et impose à la base la présence de pages avant publication; un créateur peut préparer un nouveau chapitre brouillon pour une œuvre déjà publiée.
 - Les achats sont simulés côté serveur quand ils sont explicitement activés; aucune transaction réelle n’est effectuée. La bibliothèque affiche les œuvres acquises.
@@ -44,8 +45,8 @@ Sans variables Supabase, le site utilise le catalogue local de démonstration. A
 2. Copier l’URL du projet et la clé **publishable** dans **.env.local**, à partir de **.env.example**.
 3. Installer la CLI Supabase selon la documentation officielle, puis lier le dépôt avec **supabase login** et **supabase link --project-ref <reference-du-projet>**.
 4. Appliquer les migrations versionnées : **supabase db push**.
-5. Déployer les fonctions : **supabase functions deploy get-preview-pages** et **supabase functions deploy create-checkout**.
-6. Dans les secrets de l’environnement Edge Functions, configurer **PAYMENT_PROVIDER=simulated**, **ALLOW_SIMULATED_PAYMENTS=true** et **PREVIEW_RPM_LIMIT=60**, puis ajuster les limites avant une mise en ligne. Supabase fournit la clé de service à l’environnement Edge; ne jamais la mettre dans une variable VITE_, le dépôt ou le navigateur.
+5. Déployer les fonctions : **supabase functions deploy get-preview-pages**, **supabase functions deploy create-checkout** et **supabase functions deploy ai-assistant**.
+6. Dans les secrets de l’environnement Edge Functions, configurer **PAYMENT_PROVIDER=simulated**, **ALLOW_SIMULATED_PAYMENTS=true** et **PREVIEW_RPM_LIMIT=60**, puis ajuster les limites. Pour activer l’IA, ajouter **AI_API_KEY**, **AI_MODEL** et l’URL complète **AI_API_URL** (par défaut OpenAI Chat Completions) avec un fournisseur compatible, par exemple via **supabase secrets set AI_API_KEY=… AI_MODEL=… AI_API_URL=…**. Le fournisseur reçoit seulement les textes ou métadonnées acceptés dans l’interface. Sans les deux premiers secrets, les descriptions et traductions sont des exemples clairement marqués; les suggestions utilisent le genre et le format. Supabase fournit la clé de service à l’environnement Edge; ne jamais la mettre dans une variable VITE_, le dépôt ou le navigateur.
 7. Démarrer le front avec **npm run dev**.
 
 Les buckets sont créés par la migration : **work-covers** et **avatars** sont publics; **work-pages** est privé. La fonction get-preview-pages vérifie le statut de l’œuvre, le chapitre, l’aperçu gratuit ou l’achat avant de fournir une URL signée valable 90 secondes. Aucune politique client n’accorde de lecture directe du bucket privé.
@@ -53,6 +54,8 @@ Les buckets sont créés par la migration : **work-covers** et **avatars** sont 
 La fonction limite les demandes à **60 par minute et par compte ou adresse réseau** par défaut (valeur provisoire), et borne le corps reçu à 2 Ko et la réponse à 12 pages. Le compteur conserve une empreinte HMAC de l’identité, pas l’adresse réseau en clair. Pour changer la limite, régler le secret Edge Function **PREVIEW_RPM_LIMIT** (entier de 1 à 10000) avant déploiement. Après un achat simulé, la fonction renvoie un indicateur d’accès et le lecteur affiche un filigrane avec l’ID de l’acheteur.
 
 Pour activer les comptes, régler dans Supabase Auth les URL de site et de redirection correspondant à l’hébergement, ainsi que la confirmation d’adresse selon la politique souhaitée. Le formulaire prend en charge l’inscription, la connexion par courriel et la récupération de mot de passe. Google OAuth n’est pas configuré.
+
+L’assistance créateur peut proposer une description et des mots-clés; les auteurs peuvent envoyer des lignes de bulles pour une traduction FR/EN, puis corriger, valider ou refuser le brouillon. Seule une traduction validée peut apparaître au lecteur. Avant l’envoi de notes ou de bulles au fournisseur configuré, l’interface demande un consentement. Les suggestions de lecture n’utilisent que les métadonnées publiques de l’œuvre sélectionnée et demandent aussi le consentement avant un appel IA. Les textes envoyés, le fournisseur et les transferts doivent être approuvés dans la politique de confidentialité avant toute ouverture publique.
 
 ## Charger et nettoyer les données fictives
 
