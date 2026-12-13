@@ -6,8 +6,13 @@ const labels: Record<string, string> = {
   withdrawal_minimum_XOF: 'Seuil de retrait XOF', withdrawal_minimum_NGN: 'Seuil de retrait NGN',
   withdrawal_minimum_KES: 'Seuil de retrait KES', withdrawal_minimum_EUR: 'Seuil de retrait EUR',
   withdrawal_minimum_USD: 'Seuil de retrait USD',
+  pass_monthly_price_XOF: 'Pass · 30 jours · XOF', pass_monthly_price_NGN: 'Pass · 30 jours · NGN',
+  pass_monthly_price_KES: 'Pass · 30 jours · KES', pass_monthly_price_EUR: 'Pass · 30 jours · EUR',
+  pass_monthly_price_USD: 'Pass · 30 jours · USD',
 }
-const currencies: Record<string, string> = { withdrawal_minimum_XOF: 'XOF', withdrawal_minimum_NGN: 'NGN', withdrawal_minimum_KES: 'KES', withdrawal_minimum_EUR: 'EUR', withdrawal_minimum_USD: 'USD' }
+const currencies: Record<string, string> = Object.fromEntries(['XOF', 'NGN', 'KES', 'EUR', 'USD'].flatMap((currency) => [
+  [`withdrawal_minimum_${currency}`, currency], [`pass_monthly_price_${currency}`, currency],
+]))
 
 export function AdminPlatformSettings() {
   const [values, setValues] = useState<Record<string, number>>({})

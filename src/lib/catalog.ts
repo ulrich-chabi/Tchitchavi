@@ -6,7 +6,7 @@ const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
 const supabase = supabaseUrl && publishableKey ? createClient(supabaseUrl, publishableKey) : null
 
 export type PreviewPage = { page_number: number; signed_url: string }
-export type PreviewAccess = 'preview' | 'purchased'
+export type PreviewAccess = 'preview' | 'purchased' | 'pass'
 export type WorkChapter = { id: string; chapter_number: number; title: string; is_free_preview: boolean }
 export const usesSupabase = supabase !== null
 
@@ -14,7 +14,7 @@ export async function fetchWorks(): Promise<Work[]> {
   if (!supabase) return demoWorks
   const { data, error } = await supabase
     .from('works')
-    .select('id,title,creator_name,country,genre,format,language,price,chapter_count,page_count,description,long_description,cover_style,cover_mark,is_demo')
+    .select('id,title,creator_name,country,genre,format,language,price,chapter_count,page_count,description,long_description,cover_style,cover_mark,is_demo,pass_eligible')
     .eq('status', 'published')
     .order('published_at', { ascending: false })
   if (error) throw error
@@ -34,6 +34,7 @@ export async function fetchWorks(): Promise<Work[]> {
     art: item.cover_style,
     mark: item.cover_mark,
     is_demo: item.is_demo,
+    pass_eligible: item.pass_eligible,
   }))
 }
 
@@ -64,7 +65,7 @@ export async function fetchPreviewPages(workId: string, chapterId?: string): Pro
     body: { work_id: workId, ...(chapterId ? { chapter_id: chapterId } : {}) },
   })
   if (error) throw error
-  if (!data || !Array.isArray(data.pages) || !['preview', 'purchased'].includes(data.access)) throw new Error('Réponse de lecture invalide.')
+  if (!data || !Array.isArray(data.pages) || !['preview', 'purchased', 'pass'].includes(data.access)) throw new Error('Réponse de lecture invalide.')
   return {
     pages: data.pages as PreviewPage[],
     access: data.access as PreviewAccess,

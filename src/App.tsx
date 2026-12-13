@@ -15,6 +15,7 @@ import { AdminModeration } from './components/AdminModeration'
 import { CreatorWithdrawals } from './components/CreatorWithdrawals'
 import { CreatorAIStudio } from './components/CreatorAIStudio'
 import { SimilarStories } from './components/SimilarStories'
+import { ReadingPass } from './components/ReadingPass'
 import { CommentReportPicker } from './components/CommentReportPicker'
 import { TrustCenter, type TrustTopic } from './components/TrustCenter'
 import './App.css'
@@ -93,6 +94,7 @@ function WorkCard({ work, onOpen }: { work: Work; onOpen: (work: Work) => void }
       <span className="card-cover-wrap">
         <Cover work={work} className="card-cover" />
         {work.is_demo && <span className="demo-stamp">DÉMO</span>}
+        {work.pass_eligible && <span className="pass-badge">PASS</span>}
         <span className="card-format">{work.format}</span>
       </span>
       <span className="work-card-info">
@@ -669,6 +671,8 @@ function App() {
 
           <section className="curated-section" id="selections"><div className="section-heading"><div><span className="section-kicker">UNE PORTE D’ENTRÉE</span><h2>{t.pick}</h2><p>{t.pickSub}</p></div></div><div className="curated-layout">{works.slice(4, 7).map((work, index) => <button key={work.id} className={'curated-card curated-' + (index + 1)} onClick={() => openWork(work)}><Cover work={work} className="curated-cover" /><span className="curated-meta"><span>{work.genre} · {work.country}</span><strong>{work.title}</strong><span>{work.creator}<ArrowRight size={14} /></span></span></button>)}</div></section>
 
+          {works.some((work) => work.pass_eligible) && <section className="catalog-section pass-catalog-section"><div className="section-heading"><div><span className="section-kicker">LECTURE TEMPORAIRE · 30 JOURS</span><h2>À découvrir avec le Pass</h2><p>Les œuvres du catalogue tournant, proposées par leurs créateurs et choisies par l’administration.</p></div><button className="button-outline" onClick={() => openAccount()}>Voir mon Pass</button></div><div className="work-grid">{works.filter((work) => work.pass_eligible).slice(0, 4).map((work) => <WorkCard key={work.id} work={work} onOpen={openWork} />)}</div></section>}
+
           <section className="signup-section" id="signup-note"><div><span className="section-kicker">TCHITCHAVI, C’EST AUSSI VOUS</span><h2>{t.makers}</h2><p>Vos prochaines histoires préférées sont peut-être déjà en train de s’écrire.</p></div><button className="button-primary" onClick={goDiscover}>Explorer les œuvres<ArrowRight size={16} /></button><span className="signup-decoration">T.</span></section>
         </>}
 
@@ -681,6 +685,7 @@ function App() {
         </section>}
 
         {page === 'work' && <section className="work-detail-page"><button className="back-link" onClick={goDiscover}><ArrowLeft size={15} />{t.back}</button><div className="work-detail"><div className="detail-cover-wrap"><Cover work={selected} className="detail-cover" />{selected.is_demo && <span className="demo-stamp">{t.demoLabel}</span>}</div><div className="detail-copy"><span className="section-kicker">{selected.genre.toUpperCase()} <span className="muted-dot">·</span> {selected.format.toUpperCase()}</span><h1>{selected.title}</h1><p className="detail-byline">{t.by} <strong>{selected.creator}</strong> <span>·</span> {selected.country}</p><p className="detail-description">{selected.description}</p><div className="detail-tags"><span>{selected.language}</span><span>{selected.format}</span><span>{selected.country}</span></div><div className="detail-facts"><span><strong>{selected.chapters}</strong> {t.chapters}</span><span><strong>{selected.pages}</strong> {t.pages}</span><span><Heart size={16} /> Histoire originale</span></div><div className="detail-purchase"><div><label htmlFor="purchase-currency">Devise</label><select id="purchase-currency" value={purchaseCurrency} onChange={(event) => changePurchaseCurrency(event.target.value)}>{['XOF', 'NGN', 'KES', 'EUR', 'USD'].map((currency) => <option key={currency}>{currency}</option>)}</select><strong>{priceBusy ? '…' : workPrice ? new Intl.NumberFormat(language === 'fr' ? 'fr-FR' : 'en-US', { style: 'currency', currency: workPrice.currency }).format(workPrice.amount) : 'Prix indisponible'}</strong></div><button className="button-primary" onClick={() => void openPreview()}>{t.readPreview}<ArrowRight size={16} /></button><button className="button-outline purchase-test" onClick={() => void startSimulatedPurchase()} disabled={checkoutBusy || priceBusy || !usesSupabase || !workPrice}>{checkoutBusy ? 'Simulation…' : 'Tester l’achat simulé'} <ArrowRight size={16} /></button><p>Aucun débit réel n’est effectué. L’achat de test doit être activé sur Supabase. L’aperçu est gratuit; le reste nécessite un achat.</p></div>{checkoutMessage && <p className="auth-message" role="status">{checkoutMessage}</p>}<button className="favorite-action" onClick={() => void toggleFavorite()} disabled={favoriteBusy}><Heart size={16} fill={favorite ? 'currentColor' : 'none'} />{favoriteBusy ? 'Un instant…' : favorite ? 'Dans mes favoris' : 'Ajouter aux favoris'}</button>{favoriteMessage && <p className="auth-message" role="status">{favoriteMessage}</p>}<button className="creator-link" onClick={() => void openCreator(selected.creator)}><span className="creator-avatar">{selected.creator.slice(0, 1)}</span><span><small>CRÉÉ PAR · VOIR LE PROFIL</small><strong>{selected.creator}</strong></span><ChevronRight size={16} /></button></div></div><div className="detail-lower"><span>{t.about}</span><p>{selected.longDescription}</p></div><section className="work-comments"><div><span className="section-kicker">COMMUNAUTÉ</span><h2>La conversation</h2><p>Échangez avec respect autour de cette histoire.</p></div>{selected.is_demo ? <p className="auth-notice">Les commentaires de démonstration ne représentent pas de vrais lecteurs. La conversation sera ouverte sur le catalogue connecté.</p> : commentsBusy && !workComments.length ? <p aria-live="polite">Chargement des commentaires…</p> : commentsError ? <p className="auth-error" role="alert">Les commentaires n’ont pas pu être chargés.</p> : workComments.length ? <ul className="comment-list">{workComments.map((comment) => <li key={comment.id}><p>{comment.body}</p><time dateTime={comment.created_at}>{new Date(comment.created_at).toLocaleDateString(language === 'fr' ? 'fr-FR' : 'en-GB')}</time></li>)}</ul> : <p>Aucun commentaire pour le moment. Lancez la conversation.</p>}{!selected.is_demo && <form className="comment-form" onSubmit={(event) => void submitComment(event)}><label htmlFor="work-comment">Votre commentaire</label><textarea id="work-comment" required maxLength={4000} rows={4} value={commentDraft} onChange={(event) => setCommentDraft(event.target.value)} placeholder="Restez bienveillant et respectueux…" /><div><span>{commentDraft.length}/4000</span><button className="button-outline" type="submit" disabled={commentsBusy || !commentDraft.trim()}>{commentsBusy ? 'Publication…' : 'Publier'}</button></div>{commentMessage && <p className="auth-message" role="status">{commentMessage}</p>}</form>}</section></section>}
+        {page === 'work' && selected.pass_eligible && <p className="pass-eligibility">Cette œuvre fait partie du catalogue Pass. <button className="filter-reset" onClick={() => { openAccount(); setAuthMessage(user ? 'Consultez votre Pass lecture.' : 'Connectez-vous pour activer le Pass de démonstration.') }}>Voir le Pass</button></p>}
 
         {page === 'work' && !selected.is_demo && usesSupabase && <section className="chapter-picker">
           <div><span className="section-kicker">LECTURE</span><h2>Choisir un chapitre</h2></div>
@@ -710,9 +715,9 @@ function App() {
           <section className="reader-page">
             <button className="back-link" onClick={leaveReader}><ArrowLeft size={15} />{selected.title}</button>
             <div className="reader-title">
-              <span className="section-kicker">{previewAccess === 'purchased' ? 'LECTURE ACHETÉE' : t.readerPreview} · CHAPITRE {readerChapterNumber} · {readerChapterTitle}</span>
+              <span className="section-kicker">{previewAccess === 'purchased' ? 'LECTURE ACHETÉE' : previewAccess === 'pass' ? 'LECTURE PASS' : t.readerPreview} · CHAPITRE {readerChapterNumber} · {readerChapterTitle}</span>
               <h1>{selected.title}</h1>
-              <p>{previewAccess === 'purchased' ? 'Lecture débloquée pour votre compte. Le lien de page expire rapidement.' : t.readerNote}</p>
+              <p>{previewAccess === 'purchased' ? 'Lecture débloquée pour votre compte. Le lien de page expire rapidement.' : previewAccess === 'pass' ? 'Accès temporaire inclus dans votre Pass actif. Le lien de page expire rapidement.' : t.readerNote}</p>
             </div>
             {previewState === 'ready' && <div className="reader-mode-switch" role="group" aria-label="Mode de lecture">
               <button type="button" className={readerMode === 'vertical' ? 'active' : ''} aria-pressed={readerMode === 'vertical'} onClick={() => setReaderMode('vertical')}>Défilement vertical</button>
@@ -729,7 +734,7 @@ function App() {
               {previewState === 'ready' && previewPages.filter((page) => readerMode === 'vertical' || page.page_number === readerPageNumber).map((page) => (
                 <div className="signed-preview-wrap" key={page.page_number}>
                   <img data-reader-page={page.page_number} className="signed-preview-page" src={page.signed_url} alt={selected.title + ', page ' + page.page_number} loading={readerMode === 'page' ? 'eager' : 'lazy'} referrerPolicy="no-referrer" />
-                  {previewAccess === 'purchased' && previewWatermarkId && <span className="signed-page-watermark" aria-hidden="true">{previewWatermarkId}</span>}
+                  {(previewAccess === 'purchased' || previewAccess === 'pass') && previewWatermarkId && <span className="signed-page-watermark" aria-hidden="true">{previewWatermarkId}</span>}
                 </div>
               ))}
               {previewState === 'demo' && (
@@ -742,7 +747,7 @@ function App() {
             </div>
             {readerTranslation.length > 0 && <section className="reader-translation"><span className="section-kicker">{language === 'fr' ? 'TRADUCTION VALIDÉE' : 'REVIEWED TRANSLATION'}</span><h2>{language === 'fr' ? 'Les bulles' : 'Speech bubbles'}</h2><ol>{readerTranslation.map((segment, index) => <li key={`${index}:${segment}`}>{segment}</li>)}</ol></section>}
             <div className="reader-controls">
-              <span>{previewState === 'demo' ? 'APERÇU DE DÉMONSTRATION · 3 PLANCHES' : (previewAccess === 'purchased' ? 'ACHAT CONFIRMÉ' : 'APERÇU') + ' · ' + previewPages.length + ' PLANCHES'}{progressMessage && <small className="progress-status" role="status">{progressMessage}</small>}</span>
+              <span>{previewState === 'demo' ? 'APERÇU DE DÉMONSTRATION · 3 PLANCHES' : (previewAccess === 'purchased' ? 'ACHAT CONFIRMÉ' : previewAccess === 'pass' ? 'PASS ACTIF' : 'APERÇU') + ' · ' + previewPages.length + ' PLANCHES'}{progressMessage && <small className="progress-status" role="status">{progressMessage}</small>}</span>
               {previewState === 'ready' && readerMode === 'page' && <div className="reader-pager"><button type="button" aria-label="Page précédente" onClick={() => setReaderPageNumber((number) => Math.max(1, number - 1))} disabled={readerPageNumber <= 1}><ChevronLeft size={17} /></button><span>Page {readerPageNumber} / {previewPages.length}</span><button type="button" aria-label="Page suivante" onClick={() => setReaderPageNumber((number) => Math.min(previewPages.length, number + 1))} disabled={readerPageNumber >= previewPages.length}><ChevronRightIcon size={17} /></button></div>}
               {previewState !== 'loading' && previewState !== 'error' && <button className="button-primary" onClick={leaveReader}>{t.previewEnd}<ArrowRight size={16} /></button>}
             </div>
@@ -766,6 +771,7 @@ function App() {
             </> : user ? <>
               <h1>Ravi de vous retrouver.</h1>
               <p className="account-intro">Connecté avec <strong>{user.email}</strong>. Vos achats restent rattachés à ce compte.</p>
+              <ReadingPass userId={user.id} />
               {authMessage && <p className="auth-message" role="status">{authMessage}</p>}
               <div className="library-block">
                 <h2>Ma bibliothèque</h2>
@@ -866,7 +872,3 @@ function App() {
 }
 
 export default App
-
-
-
-

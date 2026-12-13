@@ -90,7 +90,7 @@ Deno.serve(async (request) => {
 
   const { data: work, error: workError } = await admin
     .from('works')
-    .select('id,status')
+    .select('id,status,pass_eligible')
     .eq('id', body.work_id)
     .maybeSingle()
   if (workError || !work) return reply({ error: 'Œuvre introuvable.' }, 404)
@@ -108,6 +108,7 @@ Deno.serve(async (request) => {
   if (chapterError || !chapter) return reply({ error: 'Aucun aperçu disponible.' }, 404)
 
   let hasPurchase = false
+  let hasPass = false
   if (userId) {
     const [workPurchase, chapterPurchase] = await Promise.all([
       admin.from('purchases').select('id').eq('user_id', userId).eq('work_id', work.id).is('chapter_id', null).eq('status', 'paid').limit(1),
@@ -115,6 +116,13 @@ Deno.serve(async (request) => {
     ])
     if (workPurchase.error || chapterPurchase.error) return reply({ error: 'Vérification des droits impossible.' }, 503)
     hasPurchase = Boolean(workPurchase.data?.length || chapterPurchase.data?.length)
+    if (work.pass_eligible && work.status === 'published') {
+      const { data: subscriptions, error: passError } = await admin.from('pass_subscriptions').select('id')
+        .eq('user_id', userId).eq('status', 'active').eq('is_demo', false).gt('period_end', new Date().toISOString())
+        .order('period_end', { ascending: false }).limit(1)
+      if (passError) return reply({ error: 'Vérification du Pass impossible.' }, 503)
+      hasPass = Boolean(subscriptions?.length)
+    }
   }
   if (work.status !== 'published' && !hasPurchase) return reply({ error: 'Œuvre introuvable.' }, 404)
 
@@ -126,7 +134,8 @@ Deno.serve(async (request) => {
     .limit(12)
   if (pagesError) return reply({ error: 'Lecture indisponible.' }, 503)
 
-  const accessiblePages = (pages ?? []).filter((page) => page.is_preview || chapter.is_free_preview || hasPurchase)
+  const hasFullAccess = hasPurchase || hasPass
+  const accessiblePages = (pages ?? []).filter((page) => page.is_preview || chapter.is_free_preview || hasFullAccess)
   if (!accessiblePages.length) return reply({ error: 'Aucun aperçu gratuit disponible.' }, 404)
 
   const signedPages = await Promise.all(accessiblePages.map(async (page) => {
@@ -137,5 +146,5 @@ Deno.serve(async (request) => {
   const result = signedPages.filter((page): page is { page_number: number; signed_url: string } => page !== null)
   if (!result.length) return reply({ error: 'Lecture indisponible.' }, 503)
 
-  return reply({ pages: result, expires_in: 90, access: hasPurchase ? 'purchased' : 'preview', watermark_id: hasPurchase ? userId : null, chapter_id: chapter.id, chapter_number: chapter.chapter_number, chapter_title: chapter.title })
+  return reply({ pages: result, expires_in: 90, access: hasPurchase ? 'purchased' : hasPass ? 'pass' : 'preview', watermark_id: hasFullAccess ? userId : null, chapter_id: chapter.id, chapter_number: chapter.chapter_number, chapter_title: chapter.title })
 })

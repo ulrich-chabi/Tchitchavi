@@ -3,6 +3,7 @@ import type { ContentReport } from '../lib/auth'
 import { authClient, fetchAdminReports, moderateContent, updateAdminReportStatus } from '../lib/auth'
 import { AdminPayouts } from './AdminPayouts'
 import { AdminPlatformSettings } from './AdminPlatformSettings'
+import { AdminPassCatalog } from './AdminPassCatalog'
 
 type ReportWithContext = ContentReport & { work_title: string | null; work_status: string | null; comment_body: string | null; comment_status: string | null }
 
@@ -72,6 +73,7 @@ export function AdminModeration() {
 
   return <>
   <AdminPlatformSettings />
+  <AdminPassCatalog />
   <AdminPayouts />
   <section className="admin-moderation">
     <span className="section-kicker">ADMINISTRATION</span><h2>Signalements à examiner</h2>

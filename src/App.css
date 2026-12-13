@@ -86,6 +86,7 @@
 .work-card:hover .card-cover {transform:scale(1.025)}
 .work-card .cover-title {font-size:clamp(15px,1.6vw,22px)}
 .demo-stamp {position:absolute;top:11px;right:10px;z-index:2;padding:5px 7px;color:var(--ink);background:var(--lime);font-size:8px;font-weight:800;letter-spacing:.1em}
+.pass-badge {position:absolute;right:10px;bottom:10px;z-index:2;padding:5px 7px;color:#fff;background:var(--deep);font-size:8px;font-weight:800;letter-spacing:.1em}
 .card-format {position:absolute;left:10px;top:10px;padding:5px 7px;color:#fff;background:#18211cd9;font-size:8px;letter-spacing:.05em}
 .work-card-info {display:grid;gap:5px;padding:13px 1px 0}
 .work-card-title {overflow:hidden;color:var(--ink);font-family:var(--serif);font-size:16px;white-space:nowrap;text-overflow:ellipsis}
@@ -304,6 +305,17 @@
 .creator-wallet-list {display:grid;gap:7px;margin-top:8px}
 .withdrawals-panel,.admin-payouts {padding:22px 0;border-top:1px solid var(--line)}
 .admin-platform-settings {padding:22px 0;border-top:1px solid var(--line)}
+.admin-pass-catalog {padding:22px 0;border-top:1px solid var(--line)}
+.admin-pass-catalog h2 {margin:8px 0 12px;font-family:var(--serif);font-size:24px;font-weight:400}
+.admin-pass-catalog ul {display:grid;gap:7px;margin:0;padding:0;list-style:none}
+.admin-pass-catalog li {display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;background:var(--paper2)}
+.admin-pass-catalog li>div {display:grid;gap:4px}.admin-pass-catalog li>div span {color:var(--soft);font-size:10px}
+.reading-pass-panel {padding:22px 0;border-bottom:1px solid var(--line)}
+.reading-pass-panel h2 {margin:8px 0 10px;font-family:var(--serif);font-size:24px;font-weight:400}
+.pass-action-row {display:flex;align-items:end;gap:15px;flex-wrap:wrap}
+.pass-action-row label {display:grid;gap:5px;color:var(--soft);font-size:10px}
+.pass-action-row select {min-height:39px;padding:0 10px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+.pass-eligibility {padding:12px;background:var(--paper2);color:var(--soft);font-size:11px}
 .admin-platform-settings h2 {margin:8px 0 12px;font-family:var(--serif);font-size:24px;font-weight:400}
 .admin-setting-list {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .admin-setting-list form {display:flex;align-items:end;gap:9px;padding:12px;background:var(--paper2)}
@@ -409,6 +421,7 @@
   .account-page {padding:25px 6% 55px}.account-card {margin:35px auto;padding:25px 20px}.creator-form-row {grid-template-columns:1fr}.price-grid {grid-template-columns:1fr}.collection-form>div {flex-direction:column}.shelf-card li {align-items:flex-start}.creator-metrics-grid {grid-template-columns:1fr}.chapter-picker {padding-right:6%;padding-left:6%}.creator-chapter-list li {align-items:flex-start;flex-direction:column}
   .similar-stories {padding-top:32px;padding-bottom:36px}.similar-stories .section-heading {flex-direction:column;align-items:start}.similar-list {grid-template-columns:1fr 1fr}.creator-ai-studio .auth-form {padding-left:0;padding-right:0}
   .admin-setting-list {grid-template-columns:1fr}.admin-setting-list form {align-items:stretch;flex-direction:column}.admin-setting-list .button-outline {align-self:start}
+  .admin-pass-catalog li {align-items:flex-start;flex-direction:column}.pass-action-row {align-items:flex-start;flex-direction:column}
   .detail-facts {gap:12px}.detail-purchase {grid-template-columns:1fr}.detail-purchase .button-primary {grid-row:auto;justify-self:start;margin:8px 0}
   .detail-purchase>p {grid-column:auto}.detail-lower {grid-template-columns:1fr;gap:12px;margin-top:24px}
   .reader-title h1 {font-size:34px}.reader-title p {font-size:10px;line-height:1.5}.reader-mode-switch button {padding:0 10px;font-size:10px}

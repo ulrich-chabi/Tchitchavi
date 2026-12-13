@@ -22,6 +22,7 @@ export type Work = {
   art: string
   mark: string
   is_demo: true
+  pass_eligible?: boolean
 }
 
 export const demoCreators: Creator[] = [
