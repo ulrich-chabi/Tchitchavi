@@ -32,34 +32,43 @@ export async function signOut() {
 }
 
 export type LibraryWork = { id: string; title: string; creator_name: string; added_at: string; page_number: number | null; progress_percent: number | null; work: Work }
+export type ReaderShelf = { id: string; name: string; is_public: boolean; works: Work[] }
+
+function mapCatalogWork(row: any): Work {
+  return {
+    id: row.id,
+    title: row.title,
+    creator: row.creator_name,
+    country: row.country,
+    genre: row.genre,
+    format: row.format,
+    language: row.language,
+    price: row.price,
+    chapters: row.chapter_count,
+    pages: row.page_count,
+    description: row.description,
+    longDescription: row.long_description,
+    art: row.cover_style,
+    mark: row.cover_mark,
+    is_demo: row.is_demo,
+  }
+}
+
+const workSelection = 'id,title,creator_name,country,genre,format,language,price,chapter_count,page_count,description,long_description,cover_style,cover_mark,is_demo'
+type CatalogWorkRow = { id: string; title: string; creator_name: string; country: string; genre: string; format: string; language: string; price: number; chapter_count: number; page_count: number; description: string; long_description: string; cover_style: string; cover_mark: string; is_demo: boolean }
 
 export async function fetchLibrary(): Promise<LibraryWork[]> {
   if (!authClient) return []
   const { data, error } = await authClient
     .from('library_entries')
-    .select('work_id, added_at, works(id,title,creator_name,country,genre,format,language,price,chapter_count,page_count,description,long_description,cover_style,cover_mark,is_demo)')
+    .select('work_id, added_at, works(' + workSelection + ')')
     .order('added_at', { ascending: false })
   if (error) throw error
-  const entries = (data ?? []).flatMap((entry) => {
+  const rows = (data ?? []) as unknown as Array<{ work_id: string; added_at: string; works: CatalogWorkRow | CatalogWorkRow[] | null }>
+  const entries = rows.flatMap((entry) => {
     const work = Array.isArray(entry.works) ? entry.works[0] : entry.works
     if (!work) return []
-    const libraryWork: Work = {
-      id: work.id,
-      title: work.title,
-      creator: work.creator_name,
-      country: work.country,
-      genre: work.genre,
-      format: work.format,
-      language: work.language,
-      price: work.price,
-      chapters: work.chapter_count,
-      pages: work.page_count,
-      description: work.description,
-      longDescription: work.long_description,
-      art: work.cover_style,
-      mark: work.cover_mark,
-      is_demo: work.is_demo,
-    }
+    const libraryWork = mapCatalogWork(work)
     return [{ id: libraryWork.id, title: libraryWork.title, creator_name: libraryWork.creator, added_at: entry.added_at, page_number: null as number | null, progress_percent: null as number | null, work: libraryWork }]
   })
   if (!entries.length) return entries
@@ -74,6 +83,59 @@ export async function fetchLibrary(): Promise<LibraryWork[]> {
     page_number: progressByWork.get(entry.id)?.page_number ?? null,
     progress_percent: progressByWork.get(entry.id)?.progress_percent ?? null,
   }))
+}
+
+export async function fetchFavorites(): Promise<Work[]> {
+  if (!authClient) return []
+  const { data, error } = await authClient.from('favorites').select('work_id,works(' + workSelection + ')').order('created_at', { ascending: false })
+  if (error) throw error
+  const rows = (data ?? []) as unknown as Array<{ work_id: string; works: CatalogWorkRow | CatalogWorkRow[] | null }>
+  return rows.flatMap((entry) => {
+    const work = Array.isArray(entry.works) ? entry.works[0] : entry.works
+    return work ? [mapCatalogWork(work)] : []
+  })
+}
+
+export async function fetchReaderShelves(): Promise<ReaderShelf[]> {
+  if (!authClient) return []
+  const { data: shelves, error: shelfError } = await authClient.from('shelves').select('id,name,is_public').order('created_at', { ascending: false })
+  if (shelfError) throw shelfError
+  if (!shelves?.length) return []
+  const { data: items, error: itemsError } = await authClient.from('shelf_items')
+    .select('shelf_id,position,works(' + workSelection + ')')
+    .in('shelf_id', shelves.map((shelf) => shelf.id))
+    .order('position', { ascending: true })
+  if (itemsError) throw itemsError
+  const shelfItems = (items ?? []) as unknown as Array<{ shelf_id: string; works: CatalogWorkRow | CatalogWorkRow[] | null }>
+  return shelves.map((shelf) => ({
+    id: shelf.id,
+    name: shelf.name,
+    is_public: shelf.is_public,
+    works: shelfItems.filter((item) => item.shelf_id === shelf.id).flatMap((item) => {
+      const work = Array.isArray(item.works) ? item.works[0] : item.works
+      return work ? [mapCatalogWork(work)] : []
+    }),
+  }))
+}
+
+export async function createReaderShelf(userId: string, name: string) {
+  if (!authClient) throw new Error('Les étagères nécessitent Supabase.')
+  const cleanName = name.trim()
+  if (cleanName.length < 1 || cleanName.length > 80) throw new Error('Le nom doit contenir de 1 à 80 caractères.')
+  const { error } = await authClient.from('shelves').insert({ user_id: userId, name: cleanName })
+  if (error) throw error
+}
+
+export async function addWorkToShelf(shelfId: string, workId: string) {
+  if (!authClient) throw new Error('Les étagères nécessitent Supabase.')
+  const { error } = await authClient.from('shelf_items').insert({ shelf_id: shelfId, work_id: workId })
+  if (error) throw error
+}
+
+export async function removeWorkFromShelf(shelfId: string, workId: string) {
+  if (!authClient) throw new Error('Les étagères nécessitent Supabase.')
+  const { error } = await authClient.from('shelf_items').delete().eq('shelf_id', shelfId).eq('work_id', workId)
+  if (error) throw error
 }
 
 export async function saveReadingProgress(userId: string, workId: string, pageNumber: number, progressPercent: number) {

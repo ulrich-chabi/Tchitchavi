@@ -5,7 +5,7 @@ import {
 } from 'lucide-react'
 import { demoCreators, demoWorks, type Work } from './data/demoWorks'
 import { fetchPreviewPages, fetchWorks, type PreviewAccess, type PreviewPage, usesSupabase } from './lib/catalog'
-import { addWorkComment, authClient, fetchLibrary, fetchWorkComments, isFavorite, isFollowingCreator, saveReadingProgress, setCreatorFollow, setFavorite, signIn, signOut, signUp, type LibraryWork, type WorkComment } from './lib/auth'
+import { addWorkComment, addWorkToShelf, authClient, createReaderShelf, fetchFavorites, fetchLibrary, fetchReaderShelves, fetchWorkComments, isFavorite, isFollowingCreator, removeWorkFromShelf, saveReadingProgress, setCreatorFollow, setFavorite, signIn, signOut, signUp, type LibraryWork, type ReaderShelf, type WorkComment } from './lib/auth'
 import type { User } from '@supabase/supabase-js'
 import { createDraftWithPages, createMyCreator, fetchMyCreator, fetchMyWorks, publishCreatorWork, type CreatorAccount, type CreatorWorkSummary } from './lib/creator'
 import { fetchWorkPrice, simulatePurchase, type WorkPrice } from './lib/checkout'
@@ -128,6 +128,13 @@ function App() {
   const [authError, setAuthError] = useState('')
   const [authBusy, setAuthBusy] = useState(false)
   const [library, setLibrary] = useState<LibraryWork[]>([])
+  const [favoriteWorks, setFavoriteWorks] = useState<Work[]>([])
+  const [readerShelves, setReaderShelves] = useState<ReaderShelf[]>([])
+  const [newShelfName, setNewShelfName] = useState('')
+  const [shelfTarget, setShelfTarget] = useState('')
+  const [shelfWorkTarget, setShelfWorkTarget] = useState('')
+  const [collectionBusy, setCollectionBusy] = useState(false)
+  const [collectionMessage, setCollectionMessage] = useState('')
   const [libraryError, setLibraryError] = useState(false)
   const [libraryBusy, setLibraryBusy] = useState(false)
   const [creatorName, setCreatorName] = useState('')
@@ -175,8 +182,8 @@ function App() {
   useEffect(() => {
     if (!user || page !== 'account') return
     let cancelled = false
-    void fetchLibrary().then((entries) => {
-      if (!cancelled) setLibrary(entries)
+    void Promise.all([fetchLibrary(), fetchFavorites(), fetchReaderShelves()]).then(([entries, favorites, shelves]) => {
+      if (!cancelled) { setLibrary(entries); setFavoriteWorks(favorites); setReaderShelves(shelves) }
     }).catch(() => {
       if (!cancelled) setLibraryError(true)
     }).finally(() => { if (!cancelled) setLibraryBusy(false) })
@@ -445,6 +452,58 @@ function App() {
     setPage('work')
   }
 
+  const refreshReaderCollections = async () => {
+    if (!user) return
+    const [entries, favorites, shelves] = await Promise.all([fetchLibrary(), fetchFavorites(), fetchReaderShelves()])
+    setLibrary(entries); setFavoriteWorks(favorites); setReaderShelves(shelves)
+  }
+
+  const submitShelf = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (!user) return
+    setCollectionBusy(true); setCollectionMessage('')
+    try {
+      await createReaderShelf(user.id, newShelfName)
+      setNewShelfName('')
+      await refreshReaderCollections()
+      setCollectionMessage('Étagère créée.')
+    } catch { setCollectionMessage('L’étagère n’a pas pu être créée. Vérifiez son nom et réessayez.') }
+    finally { setCollectionBusy(false) }
+  }
+
+  const submitShelfWork = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (!shelfTarget || !shelfWorkTarget) return
+    setCollectionBusy(true); setCollectionMessage('')
+    try {
+      await addWorkToShelf(shelfTarget, shelfWorkTarget)
+      await refreshReaderCollections()
+      setCollectionMessage('Œuvre ajoutée à l’étagère.')
+    } catch { setCollectionMessage('Cette œuvre n’a pas pu être ajoutée. Elle est peut-être déjà dans l’étagère.') }
+    finally { setCollectionBusy(false) }
+  }
+
+  const deleteShelfWork = async (shelfId: string, workId: string) => {
+    setCollectionBusy(true); setCollectionMessage('')
+    try {
+      await removeWorkFromShelf(shelfId, workId)
+      await refreshReaderCollections()
+      setCollectionMessage('Œuvre retirée de l’étagère.')
+    } catch { setCollectionMessage('L’œuvre n’a pas pu être retirée. Réessayez.') }
+    finally { setCollectionBusy(false) }
+  }
+
+  const deleteFavorite = async (workId: string) => {
+    if (!user) return
+    setCollectionBusy(true); setCollectionMessage('')
+    try {
+      await setFavorite(user.id, workId, false)
+      await refreshReaderCollections()
+      setCollectionMessage('Œuvre retirée des favoris.')
+    } catch { setCollectionMessage('Le favori n’a pas pu être retiré. Réessayez.') }
+    finally { setCollectionBusy(false) }
+  }
+
   useEffect(() => {
     if (page !== 'reader' || previewState !== 'ready' || previewAccess !== 'purchased' || !user || !previewPages.length) return
     const progressPercent = readerPageNumber / previewPages.length * 100
@@ -583,10 +642,29 @@ function App() {
               <div className="library-block">
                 <h2>Ma bibliothèque</h2>
                 {libraryBusy ? <p className="account-intro" aria-live="polite">Chargement de votre bibliothèque…</p>
-                  : libraryError ? <p className="auth-error" role="alert">Votre bibliothèque n’a pas pu être chargée. Réouvrez votre espace pour réessayer.</p>
+                  : libraryError ? <p className="auth-error" role="alert">Votre espace lecteur n’a pas pu être chargé. Réouvrez votre compte pour réessayer.</p>
                     : library.length ? <ul>{library.map((entry) => <li key={entry.id}><strong>{entry.title}</strong><span>Par {entry.creator_name}</span>{entry.progress_percent !== null && <span>Progression · page {entry.page_number} · {Math.round(entry.progress_percent)} %</span>}<button className="library-open" onClick={() => resumeLibraryEntry(entry)}>{entry.progress_percent ? 'Reprendre la lecture' : 'Ouvrir l’œuvre'} <ArrowRight size={14} /></button></li>)}</ul>
                       : <div className="auth-notice">Votre bibliothèque est encore vide. Les œuvres achetées apparaîtront ici.</div>}
               </div>
+              <section className="reader-collections">
+                <div className="library-block">
+                  <h2>Mes favoris</h2>
+                  {libraryBusy ? <p className="account-intro" aria-live="polite">Chargement des favoris…</p>
+                    : favoriteWorks.length ? <ul>{favoriteWorks.map((work) => <li key={work.id}><strong>{work.title}</strong><span>Par {work.creator} · {work.country}</span><div className="collection-actions"><button className="library-open" onClick={() => openWork(work)}>Ouvrir l’œuvre <ArrowRight size={14} /></button><button className="collection-remove" onClick={() => void deleteFavorite(work.id)} disabled={collectionBusy}>Retirer des favoris</button></div></li>)}</ul>
+                      : <div className="auth-notice">Aucun favori pour le moment. Enregistrez une œuvre depuis sa fiche.</div>}
+                </div>
+                <div className="library-block">
+                  <h2>Mes étagères</h2>
+                  <form className="collection-form" onSubmit={(event) => void submitShelf(event)}>
+                    <label htmlFor="new-shelf-name">Nom de la nouvelle étagère</label><div><input id="new-shelf-name" required minLength={1} maxLength={80} value={newShelfName} onChange={(event) => setNewShelfName(event.target.value)} placeholder="À lire, mes coups de cœur…" /><button className="button-outline" type="submit" disabled={collectionBusy || !newShelfName.trim()}>{collectionBusy ? 'Enregistrement…' : 'Créer'}</button></div>
+                  </form>
+                  {readerShelves.length > 0 && <form className="collection-form" onSubmit={(event) => void submitShelfWork(event)}>
+                    <label htmlFor="shelf-target">Ajouter une œuvre à une étagère</label><div className="creator-form-row"><select id="shelf-target" required value={shelfTarget} onChange={(event) => setShelfTarget(event.target.value)}><option value="">Choisir une étagère</option>{readerShelves.map((shelf) => <option key={shelf.id} value={shelf.id}>{shelf.name}</option>)}</select><select aria-label="Choisir une œuvre" required value={shelfWorkTarget} onChange={(event) => setShelfWorkTarget(event.target.value)}><option value="">Choisir une œuvre</option>{works.map((work) => <option key={work.id} value={work.id}>{work.title}</option>)}</select></div><button className="button-outline" type="submit" disabled={collectionBusy || !shelfTarget || !shelfWorkTarget}>Ajouter à l’étagère</button>
+                  </form>}
+                  {readerShelves.map((shelf) => <section className="shelf-card" key={shelf.id}><h3>{shelf.name}</h3>{shelf.works.length ? <ul>{shelf.works.map((work) => <li key={work.id}><span>{work.title} · {work.creator}</span><button className="collection-remove" onClick={() => void deleteShelfWork(shelf.id, work.id)} disabled={collectionBusy}>Retirer</button></li>)}</ul> : <p className="account-intro">Cette étagère est encore vide.</p>}</section>)}
+                </div>
+                {collectionMessage && <p className="auth-message" role="status">{collectionMessage}</p>}
+              </section>
               <section className="creator-studio">
                 <span className="section-kicker">POUR LES CRÉATEURS</span><h2>Votre espace créateur</h2>
                 {creatorLoadState === 'loading' ? <p className="account-intro" aria-live="polite">Chargement de votre espace…</p>

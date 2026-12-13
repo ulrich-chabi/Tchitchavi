@@ -233,6 +233,20 @@
 .library-block li {display:grid;gap:5px;padding:12px;border:1px solid var(--line);font-size:12px}
 .library-block li span {color:var(--soft);font-size:10px}
 .library-open {display:flex;align-items:center;justify-content:space-between;min-height:38px;margin-top:5px;padding:0 10px;border:1px solid var(--line);background:var(--paper2);color:var(--deep);font:inherit;font-size:10px;text-align:left;cursor:pointer}
+.collection-actions {display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.collection-remove {min-height:38px;padding:0 8px;border:0;background:transparent;color:var(--accentDark);font:inherit;font-size:10px;text-decoration:underline;cursor:pointer}
+.collection-remove:disabled {opacity:.55;cursor:wait}
+.collection-form {display:grid;gap:8px;margin:16px 0;padding:13px;border:1px solid var(--line);background:var(--card)}
+.collection-form>label {color:var(--moss);font-size:10px;font-weight:700}
+.collection-form>div {display:flex;gap:8px}
+.collection-form input,.collection-form select {width:100%;min-height:40px;padding:0 10px;border:1px solid var(--line);background:var(--paper2);color:var(--ink);font:inherit;font-size:11px}
+.collection-form .button-outline {min-height:40px;padding-inline:12px}
+.shelf-card {padding:13px 0;border-bottom:1px solid var(--line)}
+.shelf-card h3 {margin:0 0 8px;font-family:var(--serif);font-size:18px;font-weight:400}
+.shelf-card ul {display:grid;gap:6px;padding:0;margin:0;list-style:none}
+.shelf-card li {display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border:0;font-size:10px}
+.shelf-card li span {color:var(--soft)}
+.shelf-card .collection-remove {min-height:30px}
 .creator-studio {padding:24px 0 28px;margin-bottom:24px;border-bottom:1px solid var(--line)}
 .creator-studio h2 {margin:9px 0 12px;font-family:var(--serif);font-size:28px;font-weight:400}
 .creator-studio h3 {margin:0;font-family:var(--serif);font-size:20px;font-weight:400}
@@ -293,7 +307,7 @@
   .results-line {gap:8px;font-size:8px}.demo-catalog-badge {font-size:8px}
   .work-detail {grid-template-columns:minmax(0,1fr);gap:27px;margin-top:23px}.detail-cover-wrap {width:min(78%,330px);margin:0 auto}
   .detail-copy {padding-top:0}.detail-copy h1 {font-size:48px}.detail-description {margin:20px 0 15px;font-size:18px}
-  .account-page {padding:25px 6% 55px}.account-card {margin:35px auto;padding:25px 20px}.creator-form-row {grid-template-columns:1fr}
+  .account-page {padding:25px 6% 55px}.account-card {margin:35px auto;padding:25px 20px}.creator-form-row {grid-template-columns:1fr}.collection-form>div {flex-direction:column}.shelf-card li {align-items:flex-start}
   .detail-facts {gap:12px}.detail-purchase {grid-template-columns:1fr}.detail-purchase .button-primary {grid-row:auto;justify-self:start;margin:8px 0}
   .detail-purchase>p {grid-column:auto}.detail-lower {grid-template-columns:1fr;gap:12px;margin-top:24px}
   .reader-title h1 {font-size:34px}.reader-title p {font-size:10px;line-height:1.5}.reader-mode-switch button {padding:0 10px;font-size:10px}
