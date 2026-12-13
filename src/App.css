@@ -291,6 +291,11 @@
 .chapter-picker select {min-height:44px;padding:0 11px;border:1px solid var(--line);background:var(--paper);color:var(--ink);font:inherit;font-size:12px}
 .creator-form-row {display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .creator-form-row select {min-height:42px;padding:0 10px;border:1px solid var(--line);background:var(--paper2);color:var(--ink);font:inherit;font-size:12px}
+.price-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:12px;border:1px solid var(--line)}
+.price-grid legend {padding:0 5px;color:var(--moss);font-size:10px;font-weight:700}
+.price-grid p {grid-column:1/-1;margin:0;color:var(--soft);font-size:9px;line-height:1.5}
+.price-grid label {display:grid;gap:5px;color:var(--moss);font-size:10px;font-weight:700}
+.price-grid input {min-height:40px;padding:0 9px;border:1px solid var(--line);background:var(--paper2);color:var(--ink);font:inherit;font-size:11px}
 .creator-work-form {padding-top:20px;border-top:1px solid var(--line)}
 @media(min-width:1450px) {.hero-section,.catalog-section,.curated-section,.statement-section,.signup-section,.site-footer,.discovery-page,.work-detail-page {padding-right:max(8.35%,calc((100vw - 1200px)/2));padding-left:max(8.35%,calc((100vw - 1200px)/2))}}
 @media(max-width:900px) {
@@ -340,7 +345,7 @@
   .results-line {gap:8px;font-size:8px}.demo-catalog-badge {font-size:8px}
   .work-detail {grid-template-columns:minmax(0,1fr);gap:27px;margin-top:23px}.detail-cover-wrap {width:min(78%,330px);margin:0 auto}
   .detail-copy {padding-top:0}.detail-copy h1 {font-size:48px}.detail-description {margin:20px 0 15px;font-size:18px}
-  .account-page {padding:25px 6% 55px}.account-card {margin:35px auto;padding:25px 20px}.creator-form-row {grid-template-columns:1fr}.collection-form>div {flex-direction:column}.shelf-card li {align-items:flex-start}.creator-metrics-grid {grid-template-columns:1fr}.chapter-picker {padding-right:6%;padding-left:6%}.creator-chapter-list li {align-items:flex-start;flex-direction:column}
+  .account-page {padding:25px 6% 55px}.account-card {margin:35px auto;padding:25px 20px}.creator-form-row {grid-template-columns:1fr}.price-grid {grid-template-columns:1fr}.collection-form>div {flex-direction:column}.shelf-card li {align-items:flex-start}.creator-metrics-grid {grid-template-columns:1fr}.chapter-picker {padding-right:6%;padding-left:6%}.creator-chapter-list li {align-items:flex-start;flex-direction:column}
   .detail-facts {gap:12px}.detail-purchase {grid-template-columns:1fr}.detail-purchase .button-primary {grid-row:auto;justify-self:start;margin:8px 0}
   .detail-purchase>p {grid-column:auto}.detail-lower {grid-template-columns:1fr;gap:12px;margin-top:24px}
   .reader-title h1 {font-size:34px}.reader-title p {font-size:10px;line-height:1.5}.reader-mode-switch button {padding:0 10px;font-size:10px}

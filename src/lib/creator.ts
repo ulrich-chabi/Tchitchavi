@@ -117,7 +117,7 @@ export async function appendChapterWithPages(
 export async function createDraftWithPages(
   userId: string,
   creator: CreatorAccount,
-  input: { title: string; genre: string; format: string; language: string; price: number; description: string },
+  input: { title: string; genre: string; format: string; language: string; price: number; prices: Record<string, number | null>; description: string },
   files: File[],
 ) {
   const client = requireClient()
@@ -146,6 +146,13 @@ export async function createDraftWithPages(
     }).select('id').single()
     if (workError) throw workError
     workId = work.id
+
+    const additionalPrices = Object.entries(input.prices)
+      .filter(([, amount]) => amount !== null)
+      .map(([currency, amount]) => ({ work_id: workId, currency, amount, is_demo: false }))
+    if (!additionalPrices.some((price) => price.currency === 'XOF')) additionalPrices.push({ work_id: workId, currency: 'XOF', amount: input.price, is_demo: false })
+    const { error: priceError } = await client.from('work_prices').insert(additionalPrices)
+    if (priceError) throw priceError
 
     const { data: chapter, error: chapterError } = await client.from('work_chapters').insert({
       work_id: workId,

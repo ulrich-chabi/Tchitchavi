@@ -65,6 +65,7 @@ Proposition de valeur de départ : « Découvrez des mangas, BD et comics créé
 - La bibliothèque permet de consulter et reprendre les œuvres achetées, de gérer ses favoris et de créer des étagères privées. Le premier tableau créateur agrège ses œuvres, ventes et soldes sans exposer les achats individuels des lecteurs; retraits, graphe de conversion et administration restent à faire.
 - Les fiches d’œuvres du catalogue connecté affichent les notes et avis visibles et proposent une note/modification. RLS exige un achat confirmé pour publier un premier avis; le site ne présente pas de note ou témoignage fictif comme preuve sociale.
 - L’espace créateur peut ajouter et publier plusieurs chapitres avec pages privées; les lecteurs peuvent sélectionner un chapitre publié, les chapitres gratuits sont explicitement marqués, et l’achat simulé de l’œuvre débloque ses chapitres payants. La reprise enregistre le chapitre et la page.
+- La création d’œuvre permet de saisir explicitement des prix en XOF, NGN, KES, EUR et USD; les devises régionales sont facultatives et indépendantes, sans taux de change inventé. Une politique RLS dédiée protège ces tarifs.
 
 ## Définition de terminé
 

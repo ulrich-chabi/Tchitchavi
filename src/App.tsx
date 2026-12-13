@@ -173,6 +173,7 @@ function App() {
   const [newWorkFormat, setNewWorkFormat] = useState('Webtoon')
   const [newWorkLanguage, setNewWorkLanguage] = useState('Français')
   const [newWorkPrice, setNewWorkPrice] = useState(1500)
+  const [newWorkRegionalPrices, setNewWorkRegionalPrices] = useState<Record<string, string>>({ NGN: '', KES: '', EUR: '', USD: '' })
   const [newWorkDescription, setNewWorkDescription] = useState('')
   const [newWorkFiles, setNewWorkFiles] = useState<File[]>([])
   const [newWorkBusy, setNewWorkBusy] = useState(false)
@@ -406,10 +407,10 @@ function App() {
     try {
       const work = await createDraftWithPages(user.id, myCreator, {
         title: newWorkTitle, genre: newWorkGenre, format: newWorkFormat, language: newWorkLanguage,
-        price: Number(newWorkPrice), description: newWorkDescription,
+        price: Number(newWorkPrice), prices: { XOF: Number(newWorkPrice), ...Object.fromEntries(Object.entries(newWorkRegionalPrices).map(([currency, amount]) => [currency, amount.trim() ? Number(amount) : null])) }, description: newWorkDescription,
       }, newWorkFiles)
       setNewChapterWorkId(work.id)
-      setNewWorkTitle(''); setNewWorkDescription(''); setNewWorkFiles([])
+      setNewWorkTitle(''); setNewWorkDescription(''); setNewWorkFiles([]); setNewWorkRegionalPrices({ NGN: '', KES: '', EUR: '', USD: '' })
       setCreatorWorkList(await fetchMyWorks(myCreator.id))
       const metrics = await fetchCreatorDashboardMetrics().catch(() => null)
       setCreatorMetrics(metrics); setCreatorMetricsError(!metrics)
@@ -759,7 +760,8 @@ function App() {
                         <h3>Préparer une œuvre</h3>
                         <label>Titre<input required maxLength={160} value={newWorkTitle} onChange={(event) => setNewWorkTitle(event.target.value)} /></label>
                         <div className="creator-form-row"><label>Genre<select value={newWorkGenre} onChange={(event) => setNewWorkGenre(event.target.value)}>{genres.map((item) => <option key={item}>{item}</option>)}</select></label><label>Format<select value={newWorkFormat} onChange={(event) => setNewWorkFormat(event.target.value)}>{formats.map((item) => <option key={item}>{item}</option>)}</select></label></div>
-                        <div className="creator-form-row"><label>Langue<select value={newWorkLanguage} onChange={(event) => setNewWorkLanguage(event.target.value)}><option>Français</option><option>English</option><option>Français · English</option></select></label><label>Prix (XOF)<input required type="number" min={0} max={1000000} step={1} value={newWorkPrice} onChange={(event) => setNewWorkPrice(Number(event.target.value))} /></label></div>
+                        <div className="creator-form-row"><label>Langue<select value={newWorkLanguage} onChange={(event) => setNewWorkLanguage(event.target.value)}><option>Français</option><option>English</option><option>Français · English</option></select></label><label>Prix principal (XOF)<input required type="number" min={0} max={1000000} step={1} value={newWorkPrice} onChange={(event) => setNewWorkPrice(Number(event.target.value))} /></label></div>
+                        <fieldset className="price-grid"><legend>Prix régionaux facultatifs</legend><p>Entrez un montant par devise. Aucune conversion automatique n’est appliquée.</p>{Object.keys(newWorkRegionalPrices).map((currency) => <label key={currency}>{currency}<input type="number" min={0} max={1000000} step={1} value={newWorkRegionalPrices[currency]} onChange={(event) => setNewWorkRegionalPrices((current) => ({ ...current, [currency]: event.target.value }))} placeholder="Montant" /></label>)}</fieldset>
                         <label>Résumé<textarea required maxLength={2000} rows={3} value={newWorkDescription} onChange={(event) => setNewWorkDescription(event.target.value)} /></label>
                         <label>Pages du premier chapitre (1 à 12 images)<input required type="file" accept="image/jpeg,image/png,image/webp,image/avif" multiple onChange={(event) => setNewWorkFiles(Array.from(event.target.files ?? []))} /><small>Les trois premières pages sont marquées comme aperçu gratuit. JPEG, PNG, WebP ou AVIF; 15 Mo maximum par page.</small></label>
                         <button className="button-primary" type="submit" disabled={newWorkBusy || newWorkFiles.length === 0}>{newWorkBusy ? 'Enregistrement…' : 'Créer le brouillon'} <ArrowRight size={16} /></button>
