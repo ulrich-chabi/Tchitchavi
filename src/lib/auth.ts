@@ -1,4 +1,5 @@
 import { createClient, type User } from '@supabase/supabase-js'
+import type { Work } from '../data/demoWorks'
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
 const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
@@ -30,20 +31,63 @@ export async function signOut() {
   if (error) throw error
 }
 
-export type LibraryWork = { id: string; title: string; creator_name: string; added_at: string }
+export type LibraryWork = { id: string; title: string; creator_name: string; added_at: string; page_number: number | null; progress_percent: number | null; work: Work }
 
 export async function fetchLibrary(): Promise<LibraryWork[]> {
   if (!authClient) return []
   const { data, error } = await authClient
     .from('library_entries')
-    .select('work_id, added_at, works(id, title, creator_name)')
+    .select('work_id, added_at, works(id,title,creator_name,country,genre,format,language,price,chapter_count,page_count,description,long_description,cover_style,cover_mark,is_demo)')
     .order('added_at', { ascending: false })
   if (error) throw error
-  return (data ?? []).flatMap((entry) => {
+  const entries = (data ?? []).flatMap((entry) => {
     const work = Array.isArray(entry.works) ? entry.works[0] : entry.works
     if (!work) return []
-    return [{ id: work.id, title: work.title, creator_name: work.creator_name, added_at: entry.added_at }]
+    const libraryWork: Work = {
+      id: work.id,
+      title: work.title,
+      creator: work.creator_name,
+      country: work.country,
+      genre: work.genre,
+      format: work.format,
+      language: work.language,
+      price: work.price,
+      chapters: work.chapter_count,
+      pages: work.page_count,
+      description: work.description,
+      longDescription: work.long_description,
+      art: work.cover_style,
+      mark: work.cover_mark,
+      is_demo: work.is_demo,
+    }
+    return [{ id: libraryWork.id, title: libraryWork.title, creator_name: libraryWork.creator, added_at: entry.added_at, page_number: null as number | null, progress_percent: null as number | null, work: libraryWork }]
   })
+  if (!entries.length) return entries
+  const { data: progress, error: progressError } = await authClient
+    .from('reading_progress')
+    .select('work_id,page_number,progress_percent')
+    .in('work_id', entries.map((entry) => entry.id))
+  if (progressError) throw progressError
+  const progressByWork = new Map((progress ?? []).map((item) => [item.work_id, item]))
+  return entries.map((entry) => ({
+    ...entry,
+    page_number: progressByWork.get(entry.id)?.page_number ?? null,
+    progress_percent: progressByWork.get(entry.id)?.progress_percent ?? null,
+  }))
+}
+
+export async function saveReadingProgress(userId: string, workId: string, pageNumber: number, progressPercent: number) {
+  if (!authClient) throw new Error('La reprise de lecture nécessite Supabase.')
+  const { error } = await authClient.from('reading_progress').upsert({
+    user_id: userId,
+    work_id: workId,
+    chapter_id: null,
+    page_number: Math.max(1, Math.floor(pageNumber)),
+    progress_percent: Math.max(0, Math.min(100, Math.round(progressPercent * 100) / 100)),
+    is_demo: false,
+    updated_at: new Date().toISOString(),
+  }, { onConflict: 'user_id,work_id' })
+  if (error) throw error
 }
 
 export async function setCreatorFollow(userId: string, creatorName: string, following: boolean) {

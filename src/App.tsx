@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import {
   ArrowDown, ArrowLeft, ArrowRight, ChevronDown, ChevronRight, Globe2,
-  Heart, Menu, Moon, Search, SlidersHorizontal, Sun, X,
+  Heart, Menu, Moon, Search, SlidersHorizontal, Sun, X, ChevronLeft, ChevronRight as ChevronRightIcon,
 } from 'lucide-react'
 import { demoCreators, demoWorks, type Work } from './data/demoWorks'
 import { fetchPreviewPages, fetchWorks, type PreviewAccess, type PreviewPage, usesSupabase } from './lib/catalog'
-import { addWorkComment, authClient, fetchLibrary, fetchWorkComments, isFavorite, isFollowingCreator, setCreatorFollow, setFavorite, signIn, signOut, signUp, type LibraryWork, type WorkComment } from './lib/auth'
+import { addWorkComment, authClient, fetchLibrary, fetchWorkComments, isFavorite, isFollowingCreator, saveReadingProgress, setCreatorFollow, setFavorite, signIn, signOut, signUp, type LibraryWork, type WorkComment } from './lib/auth'
 import type { User } from '@supabase/supabase-js'
 import { createDraftWithPages, createMyCreator, fetchMyCreator, fetchMyWorks, publishCreatorWork, type CreatorAccount, type CreatorWorkSummary } from './lib/creator'
 import { fetchWorkPrice, simulatePurchase, type WorkPrice } from './lib/checkout'
@@ -115,6 +115,10 @@ function App() {
   const [previewAccess, setPreviewAccess] = useState<PreviewAccess>('preview')
   const [previewWatermarkId, setPreviewWatermarkId] = useState<string | null>(null)
   const [previewState, setPreviewState] = useState<'demo' | 'loading' | 'ready' | 'error'>('demo')
+  const [readerMode, setReaderMode] = useState<'vertical' | 'page'>('vertical')
+  const [readerPageNumber, setReaderPageNumber] = useState(1)
+  const [requestedReaderPage, setRequestedReaderPage] = useState(1)
+  const [progressMessage, setProgressMessage] = useState('')
   const [user, setUser] = useState<User | null>(null)
   const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin')
   const [authEmail, setAuthEmail] = useState('')
@@ -264,8 +268,8 @@ function App() {
   const countries = useMemo(() => Array.from(new Set(works.map((work) => work.country))).sort(), [works])
   const isDemoCatalog = works.length > 0 && works.every((work) => work.is_demo)
 
-  const openWork = (work: Work) => {
-    setSelected(work); setPurchaseCurrency('XOF'); setWorkPrice({ amount: work.price, currency: 'XOF' }); setPriceBusy(usesSupabase); setCheckoutMessage(''); setFavoriteState(false); setFavoriteMessage(''); setWorkComments([]); setCommentMessage(''); setCommentsBusy(usesSupabase && !work.is_demo); setCommentsError(false); setPage('work'); window.scrollTo({ top: 0, behavior: 'smooth' })
+  const openWork = (work: Work, resumePage = 1) => {
+    setSelected(work); setRequestedReaderPage(resumePage); setPurchaseCurrency('XOF'); setWorkPrice({ amount: work.price, currency: 'XOF' }); setPriceBusy(usesSupabase); setCheckoutMessage(''); setFavoriteState(false); setFavoriteMessage(''); setWorkComments([]); setCommentMessage(''); setCommentsBusy(usesSupabase && !work.is_demo); setCommentsError(false); setPage('work'); window.scrollTo({ top: 0, behavior: 'smooth' })
   }
   const toggleFavorite = async () => {
     if (!user) { openAccount(); setAuthMessage('Connectez-vous pour enregistrer cette œuvre dans vos favoris.'); return }
@@ -285,6 +289,7 @@ function App() {
     try {
       const result = await simulatePurchase(selected.id, purchaseCurrency)
       setCheckoutMessage(result.already_owned ? 'Cette œuvre est déjà dans votre bibliothèque.' : result.simulation_notice + ' L’œuvre a été ajoutée à votre bibliothèque.')
+      setLibrary(await fetchLibrary())
     } catch { setCheckoutMessage('Le paiement simulé n’a pas abouti. Aucun débit réel n’a été effectué; réessayez ou consultez la configuration Supabase.') }
     finally { setCheckoutBusy(false) }
   }
@@ -380,6 +385,8 @@ function App() {
   }
   const openPreview = async () => {
     setPage('reader')
+    setReaderPageNumber(requestedReaderPage)
+    setProgressMessage('')
     setPreviewPages([])
     setPreviewAccess('preview')
     setPreviewWatermarkId(null)
@@ -395,10 +402,59 @@ function App() {
       setPreviewAccess(result.access)
       setPreviewWatermarkId(result.watermark_id)
       setPreviewState('ready')
+      if (result.access === 'purchased' && user) {
+        const saved = library.find((entry) => entry.id === selected.id)
+        if (saved?.page_number) setReaderPageNumber(Math.min(saved.page_number, result.pages.length))
+        else setReaderPageNumber(Math.min(requestedReaderPage, result.pages.length))
+      }
     } catch {
       setPreviewState('error')
     }
   }
+
+  useEffect(() => {
+    if (page !== 'reader' || previewState !== 'ready' || readerMode !== 'vertical') return
+    const nodes = Array.from(document.querySelectorAll<HTMLElement>('[data-reader-page]'))
+    if (!nodes.length) return
+    const observer = new IntersectionObserver((entries) => {
+      const visible = entries.filter((entry) => entry.isIntersecting)
+        .sort((left, right) => right.intersectionRatio - left.intersectionRatio)[0]
+      const pageNumber = Number((visible?.target as HTMLElement | undefined)?.dataset.readerPage)
+      if (Number.isFinite(pageNumber) && pageNumber > 0) setReaderPageNumber(pageNumber)
+    }, { threshold: [0.35, 0.6, 0.85] })
+    nodes.forEach((node) => observer.observe(node))
+    return () => observer.disconnect()
+  }, [page, previewState, readerMode, previewPages.length])
+
+  useEffect(() => {
+    if (page !== 'reader' || previewState !== 'ready' || readerMode !== 'page') return
+    const node = document.querySelector<HTMLElement>('[data-reader-page="' + readerPageNumber + '"]')
+    node?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  }, [page, previewState, readerMode, readerPageNumber])
+
+  const resumeLibraryEntry = (entry: LibraryWork) => {
+    openWork(entry.work, entry.page_number ?? 1)
+  }
+
+  const leaveReader = () => {
+    if (previewState === 'ready' && previewAccess === 'purchased' && user) {
+      void saveReadingProgress(user.id, selected.id, readerPageNumber, readerPageNumber / Math.max(previewPages.length, 1) * 100)
+    }
+    setCommentsBusy(true)
+    setCommentsError(false)
+    setPage('work')
+  }
+
+  useEffect(() => {
+    if (page !== 'reader' || previewState !== 'ready' || previewAccess !== 'purchased' || !user || !previewPages.length) return
+    const progressPercent = readerPageNumber / previewPages.length * 100
+    const timer = window.setTimeout(() => {
+      void saveReadingProgress(user.id, selected.id, readerPageNumber, progressPercent)
+        .then(() => setProgressMessage('Progression enregistrée.'))
+        .catch(() => setProgressMessage('La progression n’a pas pu être enregistrée.'))
+    }, 500)
+    return () => window.clearTimeout(timer)
+  }, [page, previewState, previewAccess, user, selected.id, readerPageNumber, previewPages.length])
 
   return (
     <div className={'site-shell ' + (dark ? 'theme-dark' : '')}>
@@ -476,12 +532,16 @@ function App() {
 
         {page === 'reader' && (
           <section className="reader-page">
-            <button className="back-link" onClick={() => { setCommentsBusy(true); setCommentsError(false); setPage('work') }}><ArrowLeft size={15} />{selected.title}</button>
+            <button className="back-link" onClick={leaveReader}><ArrowLeft size={15} />{selected.title}</button>
             <div className="reader-title">
               <span className="section-kicker">{previewAccess === 'purchased' ? 'LECTURE ACHETÉE' : t.readerPreview} · {selected.title}</span>
               <h1>{selected.title}</h1>
               <p>{previewAccess === 'purchased' ? 'Lecture débloquée pour votre compte. Le lien de page expire rapidement.' : t.readerNote}</p>
             </div>
+            {previewState === 'ready' && <div className="reader-mode-switch" role="group" aria-label="Mode de lecture">
+              <button type="button" className={readerMode === 'vertical' ? 'active' : ''} aria-pressed={readerMode === 'vertical'} onClick={() => setReaderMode('vertical')}>Défilement vertical</button>
+              <button type="button" className={readerMode === 'page' ? 'active' : ''} aria-pressed={readerMode === 'page'} onClick={() => setReaderMode('page')}>Page par page</button>
+            </div>}
             <div className="reader-page-art" aria-live="polite">
               {previewState === 'loading' && <div className="preview-message">{t.loading}</div>}
               {previewState === 'error' && (
@@ -490,9 +550,9 @@ function App() {
                   <button className="button-outline" onClick={() => void openPreview()}>{t.retry}</button>
                 </div>
               )}
-              {previewState === 'ready' && previewPages.map((page) => (
+              {previewState === 'ready' && previewPages.filter((page) => readerMode === 'vertical' || page.page_number === readerPageNumber).map((page) => (
                 <div className="signed-preview-wrap" key={page.page_number}>
-                  <img className="signed-preview-page" src={page.signed_url} alt={selected.title + ', page ' + page.page_number} loading="lazy" referrerPolicy="no-referrer" />
+                  <img data-reader-page={page.page_number} className="signed-preview-page" src={page.signed_url} alt={selected.title + ', page ' + page.page_number} loading={readerMode === 'page' ? 'eager' : 'lazy'} referrerPolicy="no-referrer" />
                   {previewAccess === 'purchased' && previewWatermarkId && <span className="signed-page-watermark" aria-hidden="true">{previewWatermarkId}</span>}
                 </div>
               ))}
@@ -505,8 +565,9 @@ function App() {
               )}
             </div>
             <div className="reader-controls">
-              <span>{previewState === 'demo' ? 'APERÇU DE DÉMONSTRATION · 3 PLANCHES' : (previewAccess === 'purchased' ? 'ACHAT CONFIRMÉ' : 'APERÇU') + ' · ' + previewPages.length + ' PLANCHES'}</span>
-              {previewState !== 'loading' && previewState !== 'error' && <button className="button-primary" onClick={() => { setCommentsBusy(true); setCommentsError(false); setPage('work') }}>{t.previewEnd}<ArrowRight size={16} /></button>}
+              <span>{previewState === 'demo' ? 'APERÇU DE DÉMONSTRATION · 3 PLANCHES' : (previewAccess === 'purchased' ? 'ACHAT CONFIRMÉ' : 'APERÇU') + ' · ' + previewPages.length + ' PLANCHES'}{progressMessage && <small className="progress-status" role="status">{progressMessage}</small>}</span>
+              {previewState === 'ready' && readerMode === 'page' && <div className="reader-pager"><button type="button" aria-label="Page précédente" onClick={() => setReaderPageNumber((number) => Math.max(1, number - 1))} disabled={readerPageNumber <= 1}><ChevronLeft size={17} /></button><span>Page {readerPageNumber} / {previewPages.length}</span><button type="button" aria-label="Page suivante" onClick={() => setReaderPageNumber((number) => Math.min(previewPages.length, number + 1))} disabled={readerPageNumber >= previewPages.length}><ChevronRightIcon size={17} /></button></div>}
+              {previewState !== 'loading' && previewState !== 'error' && <button className="button-primary" onClick={leaveReader}>{t.previewEnd}<ArrowRight size={16} /></button>}
             </div>
           </section>
         )}
@@ -523,7 +584,7 @@ function App() {
                 <h2>Ma bibliothèque</h2>
                 {libraryBusy ? <p className="account-intro" aria-live="polite">Chargement de votre bibliothèque…</p>
                   : libraryError ? <p className="auth-error" role="alert">Votre bibliothèque n’a pas pu être chargée. Réouvrez votre espace pour réessayer.</p>
-                    : library.length ? <ul>{library.map((entry) => <li key={entry.id}><strong>{entry.title}</strong><span>Par {entry.creator_name}</span></li>)}</ul>
+                    : library.length ? <ul>{library.map((entry) => <li key={entry.id}><strong>{entry.title}</strong><span>Par {entry.creator_name}</span>{entry.progress_percent !== null && <span>Progression · page {entry.page_number} · {Math.round(entry.progress_percent)} %</span>}<button className="library-open" onClick={() => resumeLibraryEntry(entry)}>{entry.progress_percent ? 'Reprendre la lecture' : 'Ouvrir l’œuvre'} <ArrowRight size={14} /></button></li>)}</ul>
                       : <div className="auth-notice">Votre bibliothèque est encore vide. Les œuvres achetées apparaîtront ici.</div>}
               </div>
               <section className="creator-studio">
@@ -554,7 +615,7 @@ function App() {
               <button className="button-primary" onClick={async () => { await signOut(); setUser(null); setAuthMessage('Vous êtes déconnecté.') }}>Se déconnecter <ArrowRight size={16} /></button>
             </> : <>
               <h1>{authMode === 'signin' ? 'Retrouvez vos histoires.' : 'Créez votre espace lecteur.'}</h1>
-              <p className="account-intro">{authClient ? 'Connectez-vous pour retrouver bientôt vos achats et votre progression.' : 'La création de compte sera activée dès que le projet Supabase sera configuré.'}</p>
+              <p className="account-intro">{authClient ? 'Connectez-vous pour retrouver vos achats et votre progression de lecture.' : 'La création de compte sera activée dès que le projet Supabase sera configuré.'}</p>
               {!authClient ? <div className="auth-notice" role="status">Les comptes sont indisponibles dans la démo locale. Le catalogue et les aperçus de démonstration restent accessibles.</div> : <form className="auth-form" onSubmit={(event) => void submitAuth(event)}>
                 {authMode === 'signup' && <label>Nom affiché<input required maxLength={80} value={displayName} onChange={(event) => setDisplayName(event.target.value)} autoComplete="name" /></label>}
                 <label>Adresse courriel<input required type="email" maxLength={254} value={authEmail} onChange={(event) => setAuthEmail(event.target.value)} autoComplete="email" /></label>

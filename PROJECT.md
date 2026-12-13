@@ -61,6 +61,7 @@ Proposition de valeur de départ : « Découvrez des mangas, BD et comics créé
 - Espace créateur initial : création du profil, envoi de 1 à 12 pages image dans son espace privé, création de brouillon puis publication. Migration 004 ajoute les politiques propriétaires nécessaires pour chapitres, métadonnées et fichiers. Aucun essai de transfert ou de lecture de fichiers avec Supabase n’a encore été exécuté.
 - `seed` couvre désormais les 25 œuvres/12 créateurs, genres, cinq devises indicatives fictives, deux achats et entrées de bibliothèque, favoris, avis, commentaires, revenus d’exemple et trois comptes temporaires au mot de passe aléatoire. Le seed et le nettoyage exigent l’opt-in `TCHITCHAVI_DEMO_MUTATIONS=approved`, vérifient les IDs, et ne doivent être lancés que sur le projet de démonstration choisi.
 - Le paiement reste en mode simulé à la demande de l’utilisateur. L’Edge Function create-checkout vérifie le JWT et appelle une fonction SQL transactionnelle réservée à service_role; un achat simulé crée l’achat, l’entrée de bibliothèque et le montant créateur en attente sans débiter. Il faut explicitement activer `ALLOW_SIMULATED_PAYMENTS=true`; aucun paiement réel ni webhook fournisseur n’est branché.
+- Le lecteur Supabase propose maintenant un mode vertical et un mode page par page. La progression d’une œuvre achetée est sauvegardée dans `reading_progress`, présentée dans la bibliothèque et persistée au retour à la fiche.
 
 ## Définition de terminé
 
