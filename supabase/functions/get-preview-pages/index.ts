@@ -1,0 +1,93 @@
+import { corsHeaders } from 'npm:@supabase/supabase-js/cors'
+import { createClient } from 'npm:@supabase/supabase-js@2'
+
+const headers = { ...corsHeaders, 'Cache-Control': 'no-store' }
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+
+function reply(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...headers, 'Content-Type': 'application/json' },
+  })
+}
+
+Deno.serve(async (request) => {
+  if (request.method === 'OPTIONS') return new Response('ok', { headers })
+  if (request.method !== 'POST') return reply({ error: 'Méthode non autorisée.' }, 405)
+
+  let body: { work_id?: unknown; chapter_id?: unknown }
+  try {
+    body = await request.json()
+  } catch {
+    return reply({ error: 'Requête invalide.' }, 400)
+  }
+  if (typeof body.work_id !== 'string' || !uuidPattern.test(body.work_id)) {
+    return reply({ error: 'Œuvre introuvable.' }, 404)
+  }
+  if (body.chapter_id !== undefined && (typeof body.chapter_id !== 'string' || !uuidPattern.test(body.chapter_id))) {
+    return reply({ error: 'Chapitre invalide.' }, 400)
+  }
+
+  const supabaseUrl = Deno.env.get('SUPABASE_URL')
+  const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
+  if (!supabaseUrl || !serviceKey) return reply({ error: 'Service de lecture indisponible.' }, 503)
+
+  const admin = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } })
+  const { data: work, error: workError } = await admin
+    .from('works')
+    .select('id,status')
+    .eq('id', body.work_id)
+    .maybeSingle()
+  if (workError || !work || work.status !== 'published') return reply({ error: 'Œuvre introuvable.' }, 404)
+
+  let chapterQuery = admin
+    .from('work_chapters')
+    .select('id,chapter_number,title,is_free_preview')
+    .eq('work_id', work.id)
+    .eq('status', 'published')
+    .order('chapter_number', { ascending: true })
+    .limit(1)
+  if (typeof body.chapter_id === 'string') chapterQuery = chapterQuery.eq('id', body.chapter_id).limit(1)
+  const { data: chapters, error: chapterError } = await chapterQuery
+  const chapter = chapters?.[0]
+  if (chapterError || !chapter) return reply({ error: 'Aucun aperçu disponible.' }, 404)
+
+  let userId: string | null = null
+  const authorization = request.headers.get('Authorization')
+  const bearer = authorization?.match(/^Bearer\s+(.+)$/i)?.[1]
+  if (bearer && !bearer.startsWith('sb_publishable_')) {
+    const { data: userData, error: userError } = await admin.auth.getUser(bearer)
+    if (!userError) userId = userData.user?.id ?? null
+  }
+
+  let hasPurchase = false
+  if (userId) {
+    const [workPurchase, chapterPurchase] = await Promise.all([
+      admin.from('purchases').select('id').eq('user_id', userId).eq('work_id', work.id).is('chapter_id', null).eq('status', 'paid').limit(1),
+      admin.from('purchases').select('id').eq('user_id', userId).eq('chapter_id', chapter.id).eq('status', 'paid').limit(1),
+    ])
+    if (workPurchase.error || chapterPurchase.error) return reply({ error: 'Vérification des droits impossible.' }, 503)
+    hasPurchase = Boolean(workPurchase.data?.length || chapterPurchase.data?.length)
+  }
+
+  const { data: pages, error: pagesError } = await admin
+    .from('work_pages')
+    .select('page_number,storage_path,is_preview')
+    .eq('chapter_id', chapter.id)
+    .order('page_number', { ascending: true })
+    .limit(12)
+  if (pagesError) return reply({ error: 'Lecture indisponible.' }, 503)
+
+  const accessiblePages = (pages ?? []).filter((page) => page.is_preview || chapter.is_free_preview || hasPurchase)
+  if (!accessiblePages.length) return reply({ error: 'Aucun aperçu gratuit disponible.' }, 404)
+
+  const signedPages = await Promise.all(accessiblePages.map(async (page) => {
+    const { data, error } = await admin.storage.from('work-pages').createSignedUrl(page.storage_path, 90)
+    if (error || !data?.signedUrl) return null
+    return { page_number: page.page_number, signed_url: data.signedUrl }
+  }))
+  const result = signedPages.filter((page): page is { page_number: number; signed_url: string } => page !== null)
+  if (!result.length) return reply({ error: 'Lecture indisponible.' }, 503)
+
+  return reply({ pages: result, expires_in: 90 })
+})

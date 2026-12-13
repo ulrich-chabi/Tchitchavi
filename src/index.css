@@ -1,0 +1,18 @@
+@import "tailwindcss";
+
+:root {
+  font-family: system-ui, 'Segoe UI', sans-serif;
+  color: #171c1a;
+  background: #f6f5ef;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-optical-sizing: auto;
+}
+* { box-sizing: border-box; }
+html { min-width: 320px; scroll-behavior: smooth; }
+body { min-width: 320px; margin: 0; }
+button { font: inherit; }
+::selection { color: #fffdf6; background: #315747; }
+
