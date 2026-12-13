@@ -250,6 +250,13 @@
 .creator-studio {padding:24px 0 28px;margin-bottom:24px;border-bottom:1px solid var(--line)}
 .creator-studio h2 {margin:9px 0 12px;font-family:var(--serif);font-size:28px;font-weight:400}
 .creator-studio h3 {margin:0;font-family:var(--serif);font-size:20px;font-weight:400}
+.creator-dashboard {margin:18px 0 22px;padding:16px;border:1px solid var(--line);background:var(--card)}
+.creator-dashboard h3 {margin:0 0 13px;color:var(--deep);font-family:var(--sans);font-size:11px;font-weight:700}
+.creator-metrics-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.creator-metrics-grid article,.creator-wallet-list article {display:grid;gap:5px;min-width:0;padding:12px;background:var(--paper2)}
+.creator-metrics-grid strong,.creator-wallet-list strong {color:var(--deep);font-size:18px;font-weight:600;letter-spacing:-.03em}
+.creator-metrics-grid span,.creator-wallet-list span,.creator-wallet-list small {color:var(--soft);font-size:9px;line-height:1.5}
+.creator-wallet-list {display:grid;gap:7px;margin-top:8px}
 .creator-studio textarea {width:100%;padding:10px;border:1px solid var(--line);border-radius:3px;background:var(--paper2);color:var(--ink);font:inherit;font-size:12px;line-height:1.6;resize:vertical}
 .creator-studio input[type=file] {padding:11px;border:1px dashed var(--line);background:var(--paper2);color:var(--soft);font-size:10px}
 .creator-studio label small {color:var(--soft);font-size:9px;font-weight:400;line-height:1.5}
@@ -307,7 +314,7 @@
   .results-line {gap:8px;font-size:8px}.demo-catalog-badge {font-size:8px}
   .work-detail {grid-template-columns:minmax(0,1fr);gap:27px;margin-top:23px}.detail-cover-wrap {width:min(78%,330px);margin:0 auto}
   .detail-copy {padding-top:0}.detail-copy h1 {font-size:48px}.detail-description {margin:20px 0 15px;font-size:18px}
-  .account-page {padding:25px 6% 55px}.account-card {margin:35px auto;padding:25px 20px}.creator-form-row {grid-template-columns:1fr}.collection-form>div {flex-direction:column}.shelf-card li {align-items:flex-start}
+  .account-page {padding:25px 6% 55px}.account-card {margin:35px auto;padding:25px 20px}.creator-form-row {grid-template-columns:1fr}.collection-form>div {flex-direction:column}.shelf-card li {align-items:flex-start}.creator-metrics-grid {grid-template-columns:1fr}
   .detail-facts {gap:12px}.detail-purchase {grid-template-columns:1fr}.detail-purchase .button-primary {grid-row:auto;justify-self:start;margin:8px 0}
   .detail-purchase>p {grid-column:auto}.detail-lower {grid-template-columns:1fr;gap:12px;margin-top:24px}
   .reader-title h1 {font-size:34px}.reader-title p {font-size:10px;line-height:1.5}.reader-mode-switch button {padding:0 10px;font-size:10px}

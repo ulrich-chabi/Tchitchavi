@@ -7,7 +7,7 @@ import { demoCreators, demoWorks, type Work } from './data/demoWorks'
 import { fetchPreviewPages, fetchWorks, type PreviewAccess, type PreviewPage, usesSupabase } from './lib/catalog'
 import { addWorkComment, addWorkToShelf, authClient, createReaderShelf, fetchFavorites, fetchLibrary, fetchReaderShelves, fetchWorkComments, isFavorite, isFollowingCreator, removeWorkFromShelf, saveReadingProgress, setCreatorFollow, setFavorite, signIn, signOut, signUp, type LibraryWork, type ReaderShelf, type WorkComment } from './lib/auth'
 import type { User } from '@supabase/supabase-js'
-import { createDraftWithPages, createMyCreator, fetchMyCreator, fetchMyWorks, publishCreatorWork, type CreatorAccount, type CreatorWorkSummary } from './lib/creator'
+import { createDraftWithPages, createMyCreator, fetchCreatorDashboardMetrics, fetchMyCreator, fetchMyWorks, publishCreatorWork, type CreatorAccount, type CreatorDashboardMetrics, type CreatorWorkSummary } from './lib/creator'
 import { fetchWorkPrice, simulatePurchase, type WorkPrice } from './lib/checkout'
 import './App.css'
 
@@ -151,6 +151,8 @@ function App() {
   const [commentMessage, setCommentMessage] = useState('')
   const [myCreator, setMyCreator] = useState<CreatorAccount | null>(null)
   const [creatorWorkList, setCreatorWorkList] = useState<CreatorWorkSummary[]>([])
+  const [creatorMetrics, setCreatorMetrics] = useState<CreatorDashboardMetrics | null>(null)
+  const [creatorMetricsError, setCreatorMetricsError] = useState(false)
   const [creatorLoadState, setCreatorLoadState] = useState<'loading' | 'none' | 'ready' | 'error'>('loading')
   const [creatorFormName, setCreatorFormName] = useState('')
   const [creatorFormCountry, setCreatorFormCountry] = useState('')
@@ -198,8 +200,11 @@ function App() {
         if (!cancelled) { setMyCreator(null); setCreatorLoadState('none') }
         return
       }
-      const items = await fetchMyWorks(creator.id)
-      if (!cancelled) { setMyCreator(creator); setCreatorWorkList(items); setCreatorLoadState('ready') }
+      const [items, metrics] = await Promise.all([
+        fetchMyWorks(creator.id),
+        fetchCreatorDashboardMetrics().catch(() => null),
+      ])
+      if (!cancelled) { setMyCreator(creator); setCreatorWorkList(items); setCreatorMetrics(metrics); setCreatorMetricsError(!metrics); setCreatorLoadState('ready') }
     }).catch(() => { if (!cancelled) setCreatorLoadState('error') })
     return () => { cancelled = true }
   }, [user, page])
@@ -359,7 +364,9 @@ function App() {
     setCreatorFormBusy(true); setCreatorFormMessage('')
     try {
       const creator = await createMyCreator(user.id, creatorFormName, creatorFormCountry, creatorFormBio)
-      setMyCreator(creator); setCreatorWorkList([]); setCreatorLoadState('ready')
+      const metrics = await fetchCreatorDashboardMetrics().catch(() => null)
+      setMyCreator(creator); setCreatorWorkList([]); setCreatorMetrics(null); setCreatorMetricsError(false); setCreatorLoadState('ready')
+      setCreatorMetrics(metrics); setCreatorMetricsError(!metrics)
       setCreatorFormMessage('Votre profil créateur est prêt. Vous pouvez préparer un premier brouillon.')
     } catch { setCreatorFormMessage('Le profil n’a pas pu être créé. Vérifiez les champs et réessayez.') }
     finally { setCreatorFormBusy(false) }
@@ -375,6 +382,8 @@ function App() {
       }, newWorkFiles)
       setNewWorkTitle(''); setNewWorkDescription(''); setNewWorkFiles([])
       setCreatorWorkList(await fetchMyWorks(myCreator.id))
+      const metrics = await fetchCreatorDashboardMetrics().catch(() => null)
+      setCreatorMetrics(metrics); setCreatorMetricsError(!metrics)
       setCreatorFormMessage('Brouillon créé avec ses pages. Vous pouvez le publier après vérification.')
     } catch { setCreatorFormMessage('Le brouillon n’a pas pu être créé. Vérifiez les images (12 maximum, 15 Mo chacune) et réessayez.') }
     finally { setNewWorkBusy(false) }
@@ -386,6 +395,8 @@ function App() {
       await publishCreatorWork(myCreator, workId)
       const updated = { ...myCreator, status: 'published' }
       setMyCreator(updated); setCreatorWorkList(await fetchMyWorks(updated.id))
+      const metrics = await fetchCreatorDashboardMetrics().catch(() => null)
+      setCreatorMetrics(metrics); setCreatorMetricsError(!metrics)
       setCreatorFormMessage('Œuvre publiée dans le catalogue.')
     } catch { setCreatorFormMessage('La publication a échoué. Vérifiez le chapitre et les pages, puis réessayez.') }
     finally { setNewWorkBusy(false) }
@@ -677,6 +688,13 @@ function App() {
                       <button className="button-primary" type="submit" disabled={creatorFormBusy}>{creatorFormBusy ? 'Création…' : 'Créer mon profil créateur'} <ArrowRight size={16} /></button>
                     </form> : myCreator && <>
                       <p className="account-intro"><strong>{myCreator.display_name}</strong> · {myCreator.country} · Profil {myCreator.status === 'published' ? 'public' : 'brouillon'}</p>
+                      <section className="creator-dashboard">
+                        <h3>Votre activité</h3>
+                        {creatorMetricsError ? <p className="auth-notice">Les chiffres de vente sont indisponibles. Vos œuvres restent accessibles.</p> : creatorMetrics && <>
+                          <div className="creator-metrics-grid"><article><strong>{creatorMetrics.works_published} / {creatorMetrics.works_total}</strong><span>Œuvres publiées</span></article><article><strong>{creatorMetrics.paid_sales}</strong><span>Ventes confirmées</span></article><article><strong>{creatorMetrics.unique_readers}</strong><span>Lecteurs acheteurs</span></article></div>
+                          {creatorMetrics.wallets.length ? <div className="creator-wallet-list">{creatorMetrics.wallets.map((wallet) => <article key={wallet.currency}><strong>{new Intl.NumberFormat(language === 'fr' ? 'fr-FR' : 'en-US', { style: 'currency', currency: wallet.currency }).format(Number(wallet.lifetime_earnings))}</strong><span>Revenus cumulés · {wallet.currency}</span><small>{new Intl.NumberFormat(language === 'fr' ? 'fr-FR' : 'en-US', { style: 'currency', currency: wallet.currency }).format(Number(wallet.pending_balance))} en attente · {new Intl.NumberFormat(language === 'fr' ? 'fr-FR' : 'en-US', { style: 'currency', currency: wallet.currency }).format(Number(wallet.available_balance))} disponibles</small></article>)}</div> : <p className="account-intro">Les ventes et revenus apparaîtront après les premiers achats.</p>}
+                        </>}
+                      </section>
                       <div className="creator-work-list">{creatorWorkList.length ? creatorWorkList.map((work) => <article key={work.id}><div><strong>{work.title}</strong><span>{work.status === 'published' ? 'Publiée' : 'Brouillon'} · {work.chapter_count} chapitre · {work.page_count} pages</span></div>{work.status === 'draft' && <button className="button-outline" onClick={() => void publishWork(work.id)} disabled={newWorkBusy}>Publier</button>}</article>) : <p className="auth-notice">Aucune œuvre pour le moment. Préparez un premier chapitre ci-dessous.</p>}</div>
                       <form className="auth-form creator-work-form" onSubmit={(event) => void submitCreatorWork(event)}>
                         <h3>Préparer une œuvre</h3>

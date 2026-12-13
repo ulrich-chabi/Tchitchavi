@@ -2,10 +2,24 @@ import { authClient } from './auth'
 
 export type CreatorAccount = { id: string; display_name: string; country: string; biography: string; status: string }
 export type CreatorWorkSummary = { id: string; title: string; status: 'draft' | 'published' | 'archived'; chapter_count: number; page_count: number }
+export type CreatorDashboardMetrics = {
+  works_total: number
+  works_published: number
+  paid_sales: number
+  unique_readers: number
+  wallets: Array<{ currency: string; available_balance: number; pending_balance: number; lifetime_earnings: number }>
+}
 
 function requireClient() {
   if (!authClient) throw new Error('Les outils créateur nécessitent Supabase.')
   return authClient
+}
+
+export async function fetchCreatorDashboardMetrics(): Promise<CreatorDashboardMetrics> {
+  const client = requireClient()
+  const { data, error } = await client.rpc('get_creator_dashboard_metrics')
+  if (error) throw error
+  return data as CreatorDashboardMetrics
 }
 
 export async function fetchMyCreator(userId: string): Promise<CreatorAccount | null> {

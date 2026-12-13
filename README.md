@@ -16,7 +16,7 @@ Plateforme de démonstration de mangas, BD, comics et webtoons créés par des t
 - Commentaires modérés par statut sur les fiches connectées; les œuvres retirées du catalogue restent accessibles à leurs acheteurs confirmés.
 - Schéma Supabase versionné avec RLS pour le catalogue et les principaux domaines lecteur/créateur; stockage des couvertures/avatars public et des pages privé.
 - Les achats sont simulés côté serveur quand ils sont explicitement activés; aucune transaction réelle n’est effectuée. La bibliothèque affiche les œuvres acquises.
-- L’espace créateur permet de préparer et publier un premier chapitre; le tableau de bord commercial, retraits et outils d’administration restent à construire.
+- L’espace créateur permet de préparer et publier un premier chapitre; un tableau de bord résume les ventes confirmées et les revenus. Les retraits et outils d’administration restent à construire.
 - Les services d’IA et les documents légaux détaillés restent à construire.
 - Le sélecteur français/anglais existe, mais certaines légendes et informations du catalogue restent en français.
 
