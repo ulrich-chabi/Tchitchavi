@@ -43,3 +43,6 @@ enable_confirmations = true
 
 [functions.get-preview-pages]
 verify_jwt = false
+
+[functions.create-checkout]
+verify_jwt = true

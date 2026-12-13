@@ -4,10 +4,11 @@ import {
   Heart, Menu, Moon, Search, SlidersHorizontal, Sun, X,
 } from 'lucide-react'
 import { demoCreators, demoWorks, type Work } from './data/demoWorks'
-import { fetchPreviewPages, fetchWorks, type PreviewPage, usesSupabase } from './lib/catalog'
+import { fetchPreviewPages, fetchWorks, type PreviewAccess, type PreviewPage, usesSupabase } from './lib/catalog'
 import { addWorkComment, authClient, fetchLibrary, fetchWorkComments, isFavorite, isFollowingCreator, setCreatorFollow, setFavorite, signIn, signOut, signUp, type LibraryWork, type WorkComment } from './lib/auth'
 import type { User } from '@supabase/supabase-js'
 import { createDraftWithPages, createMyCreator, fetchMyCreator, fetchMyWorks, publishCreatorWork, type CreatorAccount, type CreatorWorkSummary } from './lib/creator'
+import { fetchWorkPrice, simulatePurchase, type WorkPrice } from './lib/checkout'
 import './App.css'
 
 type Page = 'home' | 'discover' | 'work' | 'reader' | 'account' | 'creator'
@@ -111,6 +112,8 @@ function App() {
   const [sort, setSort] = useState('newest')
   const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error'>('loading')
   const [previewPages, setPreviewPages] = useState<PreviewPage[]>([])
+  const [previewAccess, setPreviewAccess] = useState<PreviewAccess>('preview')
+  const [previewWatermarkId, setPreviewWatermarkId] = useState<string | null>(null)
   const [previewState, setPreviewState] = useState<'demo' | 'loading' | 'ready' | 'error'>('demo')
   const [user, setUser] = useState<User | null>(null)
   const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin')
@@ -151,6 +154,11 @@ function App() {
   const [newWorkDescription, setNewWorkDescription] = useState('')
   const [newWorkFiles, setNewWorkFiles] = useState<File[]>([])
   const [newWorkBusy, setNewWorkBusy] = useState(false)
+  const [purchaseCurrency, setPurchaseCurrency] = useState('XOF')
+  const [workPrice, setWorkPrice] = useState<WorkPrice | null>({ amount: selected.price, currency: 'XOF' })
+  const [priceBusy, setPriceBusy] = useState(false)
+  const [checkoutBusy, setCheckoutBusy] = useState(false)
+  const [checkoutMessage, setCheckoutMessage] = useState('')
   const t = copy[language]
 
   useEffect(() => {
@@ -195,6 +203,17 @@ function App() {
     })
     return () => { cancelled = true }
   }, [user, page, selected])
+
+  useEffect(() => {
+    if (page !== 'work' || !usesSupabase) return
+    let cancelled = false
+    void fetchWorkPrice(selected.id, purchaseCurrency, selected.price).then((price) => {
+      if (!cancelled) setWorkPrice(price)
+    }).catch(() => { if (!cancelled) setWorkPrice(null) }).finally(() => {
+      if (!cancelled) setPriceBusy(false)
+    })
+    return () => { cancelled = true }
+  }, [page, selected, purchaseCurrency])
 
   useEffect(() => {
     if (!user || !authClient || page !== 'creator') return
@@ -246,7 +265,7 @@ function App() {
   const isDemoCatalog = works.length > 0 && works.every((work) => work.is_demo)
 
   const openWork = (work: Work) => {
-    setSelected(work); setFavoriteState(false); setFavoriteMessage(''); setWorkComments([]); setCommentMessage(''); setCommentsBusy(usesSupabase && !work.is_demo); setCommentsError(false); setPage('work'); window.scrollTo({ top: 0, behavior: 'smooth' })
+    setSelected(work); setPurchaseCurrency('XOF'); setWorkPrice({ amount: work.price, currency: 'XOF' }); setPriceBusy(usesSupabase); setCheckoutMessage(''); setFavoriteState(false); setFavoriteMessage(''); setWorkComments([]); setCommentMessage(''); setCommentsBusy(usesSupabase && !work.is_demo); setCommentsError(false); setPage('work'); window.scrollTo({ top: 0, behavior: 'smooth' })
   }
   const toggleFavorite = async () => {
     if (!user) { openAccount(); setAuthMessage('Connectez-vous pour enregistrer cette œuvre dans vos favoris.'); return }
@@ -258,6 +277,16 @@ function App() {
       setFavoriteMessage(!favorite ? 'Œuvre ajoutée à vos favoris.' : 'Œuvre retirée de vos favoris.')
     } catch { setFavoriteMessage('Le favori n’a pas pu être mis à jour. Réessayez.') }
     finally { setFavoriteBusy(false) }
+  }
+  const startSimulatedPurchase = async () => {
+    if (!user) { openAccount(); setAuthMessage('Connectez-vous pour tester cet achat simulé.'); return }
+    if (!usesSupabase || !workPrice) { setCheckoutMessage('Aucun prix disponible dans cette devise sur le catalogue connecté.'); return }
+    setCheckoutBusy(true); setCheckoutMessage('')
+    try {
+      const result = await simulatePurchase(selected.id, purchaseCurrency)
+      setCheckoutMessage(result.already_owned ? 'Cette œuvre est déjà dans votre bibliothèque.' : result.simulation_notice + ' L’œuvre a été ajoutée à votre bibliothèque.')
+    } catch { setCheckoutMessage('Le paiement simulé n’a pas abouti. Aucun débit réel n’a été effectué; réessayez ou consultez la configuration Supabase.') }
+    finally { setCheckoutBusy(false) }
   }
   const submitComment = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -275,6 +304,11 @@ function App() {
   const openCreator = async (name: string) => {
     setCreatorName(name); setCreatorMessage(''); setPage('creator'); window.scrollTo({ top: 0, behavior: 'smooth' })
     setCreatorFollowed(false)
+  }
+  const changePurchaseCurrency = (currency: string) => {
+    setPurchaseCurrency(currency)
+    setPriceBusy(usesSupabase)
+    if (!usesSupabase) setWorkPrice(currency === 'XOF' ? { amount: selected.price, currency: 'XOF' } : null)
   }
   const toggleCreatorFollow = async () => {
     if (!user) { openAccount(); setAuthMessage('Connectez-vous pour suivre ce créateur.'); return }
@@ -347,15 +381,19 @@ function App() {
   const openPreview = async () => {
     setPage('reader')
     setPreviewPages([])
+    setPreviewAccess('preview')
+    setPreviewWatermarkId(null)
     if (!usesSupabase) {
       setPreviewState('demo')
       return
     }
     setPreviewState('loading')
     try {
-      const pages = await fetchPreviewPages(selected.id)
-      if (!pages?.length) throw new Error('Aucun aperçu chargé.')
-      setPreviewPages(pages)
+      const result = await fetchPreviewPages(selected.id)
+      if (!result?.pages.length) throw new Error('Aucun aperçu chargé.')
+      setPreviewPages(result.pages)
+      setPreviewAccess(result.access)
+      setPreviewWatermarkId(result.watermark_id)
       setPreviewState('ready')
     } catch {
       setPreviewState('error')
@@ -425,7 +463,7 @@ function App() {
           {loadState === 'loading' ? <div className="loading-row">{t.loading}<span className="loading-line" /></div> : loadState === 'error' ? <div className="empty-state"><span className="empty-symbol">!</span><h2>{t.network}</h2><button className="button-outline" onClick={() => window.location.reload()}>{t.retry}</button></div> : filtered.length ? <div className="work-grid discovery-grid">{filtered.map((work) => <WorkCard key={work.id} work={work} onOpen={openWork} />)}</div> : <div className="empty-state"><span className="empty-symbol">⌕</span><h2>{t.emptyTitle}</h2><p>{t.emptyBody}</p><button className="button-outline" onClick={() => { setQuery(''); setGenre(''); setFormat(''); setCountry(''); setWorkLanguage(''); setPriceBand(''); setSort('newest') }}>{t.reset}</button></div>}
         </section>}
 
-        {page === 'work' && <section className="work-detail-page"><button className="back-link" onClick={goDiscover}><ArrowLeft size={15} />{t.back}</button><div className="work-detail"><div className="detail-cover-wrap"><Cover work={selected} className="detail-cover" />{selected.is_demo && <span className="demo-stamp">{t.demoLabel}</span>}</div><div className="detail-copy"><span className="section-kicker">{selected.genre.toUpperCase()} <span className="muted-dot">·</span> {selected.format.toUpperCase()}</span><h1>{selected.title}</h1><p className="detail-byline">{t.by} <strong>{selected.creator}</strong> <span>·</span> {selected.country}</p><p className="detail-description">{selected.description}</p><div className="detail-tags"><span>{selected.language}</span><span>{selected.format}</span><span>{selected.country}</span></div><div className="detail-facts"><span><strong>{selected.chapters}</strong> {t.chapters}</span><span><strong>{selected.pages}</strong> {t.pages}</span><span><Heart size={16} /> Histoire originale</span></div><div className="detail-purchase"><div><span>Prix de l’œuvre</span><strong>{selected.price.toLocaleString('fr-FR')} <small>FCFA</small></strong></div><button className="button-primary" onClick={() => void openPreview()}>{t.readPreview}<ArrowRight size={16} /></button><p>Aperçu accessible sans achat. Le reste se débloque après achat.</p></div><button className="favorite-action" onClick={() => void toggleFavorite()} disabled={favoriteBusy}><Heart size={16} fill={favorite ? 'currentColor' : 'none'} />{favoriteBusy ? 'Un instant…' : favorite ? 'Dans mes favoris' : 'Ajouter aux favoris'}</button>{favoriteMessage && <p className="auth-message" role="status">{favoriteMessage}</p>}<button className="creator-link" onClick={() => void openCreator(selected.creator)}><span className="creator-avatar">{selected.creator.slice(0, 1)}</span><span><small>CRÉÉ PAR · VOIR LE PROFIL</small><strong>{selected.creator}</strong></span><ChevronRight size={16} /></button></div></div><div className="detail-lower"><span>{t.about}</span><p>{selected.longDescription}</p></div><section className="work-comments"><div><span className="section-kicker">COMMUNAUTÉ</span><h2>La conversation</h2><p>Échangez avec respect autour de cette histoire.</p></div>{selected.is_demo ? <p className="auth-notice">Les commentaires de démonstration ne représentent pas de vrais lecteurs. La conversation sera ouverte sur le catalogue connecté.</p> : commentsBusy && !workComments.length ? <p aria-live="polite">Chargement des commentaires…</p> : commentsError ? <p className="auth-error" role="alert">Les commentaires n’ont pas pu être chargés.</p> : workComments.length ? <ul className="comment-list">{workComments.map((comment) => <li key={comment.id}><p>{comment.body}</p><time dateTime={comment.created_at}>{new Date(comment.created_at).toLocaleDateString(language === 'fr' ? 'fr-FR' : 'en-GB')}</time></li>)}</ul> : <p>Aucun commentaire pour le moment. Lancez la conversation.</p>}{!selected.is_demo && <form className="comment-form" onSubmit={(event) => void submitComment(event)}><label htmlFor="work-comment">Votre commentaire</label><textarea id="work-comment" required maxLength={4000} rows={4} value={commentDraft} onChange={(event) => setCommentDraft(event.target.value)} placeholder="Restez bienveillant et respectueux…" /><div><span>{commentDraft.length}/4000</span><button className="button-outline" type="submit" disabled={commentsBusy || !commentDraft.trim()}>{commentsBusy ? 'Publication…' : 'Publier'}</button></div>{commentMessage && <p className="auth-message" role="status">{commentMessage}</p>}</form>}</section></section>}
+        {page === 'work' && <section className="work-detail-page"><button className="back-link" onClick={goDiscover}><ArrowLeft size={15} />{t.back}</button><div className="work-detail"><div className="detail-cover-wrap"><Cover work={selected} className="detail-cover" />{selected.is_demo && <span className="demo-stamp">{t.demoLabel}</span>}</div><div className="detail-copy"><span className="section-kicker">{selected.genre.toUpperCase()} <span className="muted-dot">·</span> {selected.format.toUpperCase()}</span><h1>{selected.title}</h1><p className="detail-byline">{t.by} <strong>{selected.creator}</strong> <span>·</span> {selected.country}</p><p className="detail-description">{selected.description}</p><div className="detail-tags"><span>{selected.language}</span><span>{selected.format}</span><span>{selected.country}</span></div><div className="detail-facts"><span><strong>{selected.chapters}</strong> {t.chapters}</span><span><strong>{selected.pages}</strong> {t.pages}</span><span><Heart size={16} /> Histoire originale</span></div><div className="detail-purchase"><div><label htmlFor="purchase-currency">Devise</label><select id="purchase-currency" value={purchaseCurrency} onChange={(event) => changePurchaseCurrency(event.target.value)}>{['XOF', 'NGN', 'KES', 'EUR', 'USD'].map((currency) => <option key={currency}>{currency}</option>)}</select><strong>{priceBusy ? '…' : workPrice ? new Intl.NumberFormat(language === 'fr' ? 'fr-FR' : 'en-US', { style: 'currency', currency: workPrice.currency }).format(workPrice.amount) : 'Prix indisponible'}</strong></div><button className="button-primary" onClick={() => void openPreview()}>{t.readPreview}<ArrowRight size={16} /></button><button className="button-outline purchase-test" onClick={() => void startSimulatedPurchase()} disabled={checkoutBusy || priceBusy || !usesSupabase || !workPrice}>{checkoutBusy ? 'Simulation…' : 'Tester l’achat simulé'} <ArrowRight size={16} /></button><p>Aucun débit réel n’est effectué. L’achat de test doit être activé sur Supabase. L’aperçu est gratuit; le reste nécessite un achat.</p></div>{checkoutMessage && <p className="auth-message" role="status">{checkoutMessage}</p>}<button className="favorite-action" onClick={() => void toggleFavorite()} disabled={favoriteBusy}><Heart size={16} fill={favorite ? 'currentColor' : 'none'} />{favoriteBusy ? 'Un instant…' : favorite ? 'Dans mes favoris' : 'Ajouter aux favoris'}</button>{favoriteMessage && <p className="auth-message" role="status">{favoriteMessage}</p>}<button className="creator-link" onClick={() => void openCreator(selected.creator)}><span className="creator-avatar">{selected.creator.slice(0, 1)}</span><span><small>CRÉÉ PAR · VOIR LE PROFIL</small><strong>{selected.creator}</strong></span><ChevronRight size={16} /></button></div></div><div className="detail-lower"><span>{t.about}</span><p>{selected.longDescription}</p></div><section className="work-comments"><div><span className="section-kicker">COMMUNAUTÉ</span><h2>La conversation</h2><p>Échangez avec respect autour de cette histoire.</p></div>{selected.is_demo ? <p className="auth-notice">Les commentaires de démonstration ne représentent pas de vrais lecteurs. La conversation sera ouverte sur le catalogue connecté.</p> : commentsBusy && !workComments.length ? <p aria-live="polite">Chargement des commentaires…</p> : commentsError ? <p className="auth-error" role="alert">Les commentaires n’ont pas pu être chargés.</p> : workComments.length ? <ul className="comment-list">{workComments.map((comment) => <li key={comment.id}><p>{comment.body}</p><time dateTime={comment.created_at}>{new Date(comment.created_at).toLocaleDateString(language === 'fr' ? 'fr-FR' : 'en-GB')}</time></li>)}</ul> : <p>Aucun commentaire pour le moment. Lancez la conversation.</p>}{!selected.is_demo && <form className="comment-form" onSubmit={(event) => void submitComment(event)}><label htmlFor="work-comment">Votre commentaire</label><textarea id="work-comment" required maxLength={4000} rows={4} value={commentDraft} onChange={(event) => setCommentDraft(event.target.value)} placeholder="Restez bienveillant et respectueux…" /><div><span>{commentDraft.length}/4000</span><button className="button-outline" type="submit" disabled={commentsBusy || !commentDraft.trim()}>{commentsBusy ? 'Publication…' : 'Publier'}</button></div>{commentMessage && <p className="auth-message" role="status">{commentMessage}</p>}</form>}</section></section>}
 
         {page === 'creator' && <section className="discovery-page creator-page">
           <button className="back-link" onClick={() => { setCommentsBusy(true); setCommentsError(false); setPage('work') }}><ArrowLeft size={15} /> Retour à l’œuvre</button>
@@ -440,9 +478,9 @@ function App() {
           <section className="reader-page">
             <button className="back-link" onClick={() => { setCommentsBusy(true); setCommentsError(false); setPage('work') }}><ArrowLeft size={15} />{selected.title}</button>
             <div className="reader-title">
-              <span className="section-kicker">{t.readerPreview} · {selected.title}</span>
+              <span className="section-kicker">{previewAccess === 'purchased' ? 'LECTURE ACHETÉE' : t.readerPreview} · {selected.title}</span>
               <h1>{selected.title}</h1>
-              <p>{t.readerNote}</p>
+              <p>{previewAccess === 'purchased' ? 'Lecture débloquée pour votre compte. Le lien de page expire rapidement.' : t.readerNote}</p>
             </div>
             <div className="reader-page-art" aria-live="polite">
               {previewState === 'loading' && <div className="preview-message">{t.loading}</div>}
@@ -453,14 +491,10 @@ function App() {
                 </div>
               )}
               {previewState === 'ready' && previewPages.map((page) => (
-                <img
-                  className="signed-preview-page"
-                  key={page.page_number}
-                  src={page.signed_url}
-                  alt={selected.title + ', page ' + page.page_number}
-                  loading="lazy"
-                  referrerPolicy="no-referrer"
-                />
+                <div className="signed-preview-wrap" key={page.page_number}>
+                  <img className="signed-preview-page" src={page.signed_url} alt={selected.title + ', page ' + page.page_number} loading="lazy" referrerPolicy="no-referrer" />
+                  {previewAccess === 'purchased' && previewWatermarkId && <span className="signed-page-watermark" aria-hidden="true">{previewWatermarkId}</span>}
+                </div>
               ))}
               {previewState === 'demo' && (
                 <div className="preview-panels">
@@ -471,7 +505,7 @@ function App() {
               )}
             </div>
             <div className="reader-controls">
-              <span>{previewState === 'demo' ? 'APERÇU DE DÉMONSTRATION · 3 PLANCHES' : 'APERÇU · ' + previewPages.length + ' PLANCHES'}</span>
+              <span>{previewState === 'demo' ? 'APERÇU DE DÉMONSTRATION · 3 PLANCHES' : (previewAccess === 'purchased' ? 'ACHAT CONFIRMÉ' : 'APERÇU') + ' · ' + previewPages.length + ' PLANCHES'}</span>
               {previewState !== 'loading' && previewState !== 'error' && <button className="button-primary" onClick={() => { setCommentsBusy(true); setCommentsError(false); setPage('work') }}>{t.previewEnd}<ArrowRight size={16} /></button>}
             </div>
           </section>

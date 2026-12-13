@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { deflateSync } from 'node:zlib'
 import { createClient } from '@supabase/supabase-js'
@@ -107,18 +107,68 @@ if (!url || !serviceKey) {
   console.error('Renseigne VITE_SUPABASE_URL et SUPABASE_SERVICE_ROLE_KEY dans .env.local ou dans l’environnement.')
   process.exit(1)
 }
+if (env.TCHITCHAVI_DEMO_MUTATIONS !== 'approved') {
+  console.error('Pour éviter tout chargement accidentel dans un projet réel, règle TCHITCHAVI_DEMO_MUTATIONS=approved uniquement pour le projet de démonstration choisi.')
+  process.exit(1)
+}
 
 const { demoCreators, demoWorks } = await import('../src/data/demoWorks.ts')
 const supabase = createClient(url, serviceKey, { auth: { persistSession: false } })
 
+const demoAccounts = [
+  { email: 'tchitchavi.demo.reader@example.com', name: 'Lecteur Démo', role: 'reader' },
+  { email: 'tchitchavi.demo.creator@example.com', name: 'Créateur Démo', role: 'creator' },
+  { email: 'tchitchavi.demo.admin@example.com', name: 'Admin Démo', role: 'admin' },
+]
+const assertDemoIds = async (table, ids) => {
+  if (!ids.length) return
+  const { data, error } = await supabase.from(table).select('id, is_demo').in('id', ids)
+  if (error) throw new Error('Vérification des IDs de démonstration impossible (' + table + ') : ' + error.message)
+  if ((data ?? []).some((row) => row.is_demo !== true)) throw new Error('ID fictif déjà utilisé par une ligne non fictive dans ' + table + '; arrêt sans remplacement.')
+}
+const { data: listed, error: usersError } = await supabase.auth.admin.listUsers({ page: 1, perPage: 1000 })
+if (usersError) throw new Error('Lecture des comptes de test impossible : ' + usersError.message)
+const demoUsers = new Map()
+const credentials = []
+for (const account of demoAccounts) {
+  const password = randomBytes(24).toString('base64url')
+  const existing = listed.users.find((user) => user.email?.toLowerCase() === account.email)
+  let user
+  if (existing) {
+    if (existing.user_metadata?.is_demo !== true) throw new Error('Adresse de démonstration déjà utilisée par un compte non fictif : ' + account.email)
+    const { data, error } = await supabase.auth.admin.updateUserById(existing.id, {
+      password,
+      email_confirm: true,
+      user_metadata: { ...existing.user_metadata, display_name: account.name, preferred_language: 'fr', is_demo: true },
+    })
+    if (error) throw new Error('Mise à jour du compte de test impossible : ' + error.message)
+    user = data.user
+  } else {
+    const { data, error } = await supabase.auth.admin.createUser({
+      email: account.email,
+      password,
+      email_confirm: true,
+      user_metadata: { display_name: account.name, preferred_language: 'fr', is_demo: true },
+    })
+    if (error) throw new Error('Création du compte de test impossible : ' + error.message)
+    user = data.user
+  }
+  demoUsers.set(account.role, user.id)
+  credentials.push({ email: account.email, password })
+  const { error: roleError } = await supabase.from('profiles').update({ role: account.role, is_demo: true }).eq('id', user.id)
+  if (roleError) throw new Error('Configuration du rôle de test impossible : ' + roleError.message)
+}
+
 const creators = demoCreators.map((creator) => ({
   id: stableId(creator.id),
+  profile_id: null,
   display_name: creator.name,
   country: creator.country,
   biography: creator.bio,
   status: 'published',
   is_demo: true,
 }))
+await assertDemoIds('creators', creators.map((creator) => creator.id))
 const { error: creatorError } = await supabase.from('creators').upsert(creators, { onConflict: 'id' })
 if (creatorError) throw new Error('Chargement des créateurs impossible : ' + creatorError.message)
 
@@ -143,8 +193,39 @@ const works = demoWorks.map((work) => ({
   is_demo: true,
   published_at: '2026-12-13T00:00:00.000Z',
 }))
+await assertDemoIds('works', works.map((work) => work.id))
 const { error: workError } = await supabase.from('works').upsert(works, { onConflict: 'id' })
 if (workError) throw new Error('Chargement des œuvres impossible : ' + workError.message)
+
+const genreNames = [...new Set(demoWorks.map((work) => work.genre))]
+const genres = genreNames.map((name) => ({
+  id: stableId('genre:' + name),
+  slug: 'demo-' + name.toLowerCase().replaceAll(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''),
+  name_fr: name,
+  name_en: name,
+  is_active: true,
+  is_demo: true,
+}))
+const { data: existingGenres, error: existingGenresError } = await supabase.from('genres').select('slug, is_demo').in('slug', genres.map((genre) => genre.slug))
+if (existingGenresError) throw new Error('Vérification des genres fictifs impossible : ' + existingGenresError.message)
+if ((existingGenres ?? []).some((genre) => genre.is_demo !== true)) throw new Error('Un slug de genre réservé à la démo appartient à une ligne réelle; arrêt sans remplacement.')
+const { error: genresError } = await supabase.from('genres').upsert(genres, { onConflict: 'slug' })
+if (genresError) throw new Error('Chargement des genres fictifs impossible : ' + genresError.message)
+const genreIdByName = new Map(genres.map((genre) => [genre.name_fr, genre.id]))
+const workGenres = demoWorks.map((work) => ({ work_id: stableId(work.id), genre_id: genreIdByName.get(work.genre), is_demo: true }))
+const { error: workGenresError } = await supabase.from('work_genres').upsert(workGenres, { onConflict: 'work_id,genre_id' })
+if (workGenresError) throw new Error('Association des genres impossible : ' + workGenresError.message)
+
+// Valeurs indépendantes pour démonstration, non calculées à partir d'un taux de change.
+const workPrices = demoWorks.flatMap((work, index) => [
+  { work_id: stableId(work.id), currency: 'XOF', amount: work.price, is_demo: true },
+  { work_id: stableId(work.id), currency: 'NGN', amount: 1800 + index * 125, is_demo: true },
+  { work_id: stableId(work.id), currency: 'KES', amount: 350 + index * 25, is_demo: true },
+  { work_id: stableId(work.id), currency: 'EUR', amount: 3 + index % 5, is_demo: true },
+  { work_id: stableId(work.id), currency: 'USD', amount: 4 + index % 5, is_demo: true },
+])
+const { error: pricesError } = await supabase.from('work_prices').upsert(workPrices, { onConflict: 'work_id,currency' })
+if (pricesError) throw new Error('Chargement des prix fictifs impossible : ' + pricesError.message)
 
 const chapters = demoWorks.flatMap((work) => Array.from({ length: work.chapters }, (_, index) => ({
   id: stableId(work.id + ':chapter:' + (index + 1)),
@@ -156,6 +237,7 @@ const chapters = demoWorks.flatMap((work) => Array.from({ length: work.chapters 
   is_demo: true,
   published_at: '2026-12-13T00:00:00.000Z',
 })))
+await assertDemoIds('work_chapters', chapters.map((chapter) => chapter.id))
 const { error: chaptersError } = await supabase.from('work_chapters').upsert(chapters, { onConflict: 'id' })
 if (chaptersError) throw new Error('Chargement des chapitres impossible : ' + chaptersError.message)
 
@@ -180,7 +262,63 @@ for (const work of demoWorks) {
     })
   }
 }
+await assertDemoIds('work_pages', pages.map((page) => page.id))
 const { error: pagesError } = await supabase.from('work_pages').upsert(pages, { onConflict: 'id' })
 if (pagesError) throw new Error('Enregistrement des pages fictives impossible : ' + pagesError.message)
 
-console.log('Données de démonstration chargées : ' + creators.length + ' créateurs, ' + works.length + ' œuvres, ' + chapters.length + ' chapitres et ' + pages.length + ' pages d’aperçu privées.')
+const readerId = demoUsers.get('reader')
+const sampleWorks = demoWorks.slice(0, 2)
+const demoPurchases = sampleWorks.map((work) => ({
+  id: stableId('purchase:reader:' + work.id),
+  user_id: readerId,
+  work_id: stableId(work.id),
+  status: 'paid',
+  amount: work.price,
+  currency: 'XOF',
+  provider: 'simulated',
+  provider_reference: 'demo:' + stableId('purchase:reader:' + work.id),
+  is_demo: true,
+  paid_at: '2026-12-13T00:00:00.000Z',
+}))
+await assertDemoIds('purchases', demoPurchases.map((purchase) => purchase.id))
+const { error: purchasesError } = await supabase.from('purchases').upsert(demoPurchases, { onConflict: 'id' })
+if (purchasesError) throw new Error('Chargement des achats de démonstration impossible : ' + purchasesError.message)
+const libraryRows = demoPurchases.map((purchase) => ({
+  id: stableId('library:' + purchase.id),
+  user_id: readerId,
+  work_id: purchase.work_id,
+  purchase_id: purchase.id,
+  is_demo: true,
+}))
+const { error: libraryError } = await supabase.from('library_entries').upsert(libraryRows, { onConflict: 'purchase_id' })
+if (libraryError) throw new Error('Chargement de la bibliothèque fictive impossible : ' + libraryError.message)
+
+const demoFavorites = [{ user_id: readerId, work_id: stableId(demoWorks[2].id), is_demo: true }]
+const { error: favoritesError } = await supabase.from('favorites').upsert(demoFavorites, { onConflict: 'user_id,work_id' })
+if (favoritesError) throw new Error('Chargement des favoris fictifs impossible : ' + favoritesError.message)
+
+const demoReviews = sampleWorks.map((work, index) => ({
+  id: stableId('review:reader:' + work.id), user_id: readerId, work_id: stableId(work.id), rating: index ? 4 : 5,
+  body: index ? 'Une aventure pleine de douceur.' : 'Un univers inventif et lumineux.', status: 'visible', is_demo: true,
+}))
+await assertDemoIds('reviews', demoReviews.map((review) => review.id))
+const { error: reviewsError } = await supabase.from('reviews').upsert(demoReviews, { onConflict: 'id' })
+if (reviewsError) throw new Error('Chargement des avis fictifs impossible : ' + reviewsError.message)
+const demoComments = sampleWorks.map((work, index) => ({
+  id: stableId('comment:reader:' + work.id), user_id: readerId, work_id: stableId(work.id),
+  body: index ? 'J’ai hâte de lire la suite !' : 'Le décor est magnifique.', status: 'visible', is_demo: true,
+}))
+await assertDemoIds('comments', demoComments.map((comment) => comment.id))
+const { error: commentsError } = await supabase.from('comments').upsert(demoComments, { onConflict: 'id' })
+if (commentsError) throw new Error('Chargement des commentaires fictifs impossible : ' + commentsError.message)
+
+const demoWallets = demoCreators.map((creator, index) => ({
+  creator_id: stableId(creator.id), currency: 'XOF', available_balance: 2500 + index * 500,
+  pending_balance: index * 150, lifetime_earnings: 8000 + index * 2200, is_demo: true,
+}))
+const { error: walletsError } = await supabase.from('creator_wallets').upsert(demoWallets, { onConflict: 'creator_id,currency', ignoreDuplicates: true })
+if (walletsError) throw new Error('Chargement des revenus fictifs impossible : ' + walletsError.message)
+
+console.log('Données de démonstration chargées : ' + creators.length + ' créateurs, ' + works.length + ' œuvres, ' + chapters.length + ' chapitres, ' + pages.length + ' pages privées, ' + demoPurchases.length + ' achats, ' + genres.length + ' genres et ' + demoWallets.length + ' portefeuilles fictifs.')
+console.log('Comptes temporaires (copier maintenant; les mots de passe ne seront pas conservés) :')
+for (const item of credentials) console.log(item.email + ' | ' + item.password)

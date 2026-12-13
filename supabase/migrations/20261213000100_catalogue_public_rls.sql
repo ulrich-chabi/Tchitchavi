@@ -87,11 +87,11 @@ create policy "creators_insert_own"
   with check (profile_id = (select auth.uid()) and not is_demo);
 create policy "creators_update_own"
   on public.creators for update to authenticated
-  using (profile_id = (select auth.uid()) or (select public.is_platform_admin()))
-  with check (profile_id = (select auth.uid()) or (select public.is_platform_admin()));
+  using ((profile_id = (select auth.uid()) and not is_demo) or (select public.is_platform_admin()))
+  with check ((profile_id = (select auth.uid()) and not is_demo) or (select public.is_platform_admin()));
 create policy "creators_delete_own"
   on public.creators for delete to authenticated
-  using (profile_id = (select auth.uid()) or (select public.is_platform_admin()));
+  using ((profile_id = (select auth.uid()) and not is_demo) or (select public.is_platform_admin()));
 
 create table public.works (
   id uuid primary key default extensions.gen_random_uuid(),
@@ -128,10 +128,6 @@ create policy "works_read_published"
   on public.works for select to anon, authenticated
   using (
     status = 'published'
-    or exists (
-      select 1 from public.purchases p
-      where p.work_id = works.id and p.user_id = (select auth.uid()) and p.status = 'paid'
-    )
     or (creator_id is not null and exists (
       select 1 from public.creators c
       where c.id = works.creator_id and c.profile_id = (select auth.uid())
@@ -169,7 +165,7 @@ create policy "works_update_creator_owned"
 create policy "works_delete_creator_owned"
   on public.works for delete to authenticated
   using (
-    (creator_id is not null and exists (
+    (not is_demo and creator_id is not null and exists (
       select 1 from public.creators c
       where c.id = works.creator_id and c.profile_id = (select auth.uid())
     ))

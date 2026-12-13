@@ -61,6 +61,22 @@ create policy "purchases_read_own"
   on public.purchases for select to authenticated
   using (user_id = (select auth.uid()) or (select public.is_platform_admin()));
 
+drop policy "works_read_published" on public.works;
+create policy "works_read_published"
+  on public.works for select to anon, authenticated
+  using (
+    status = 'published'
+    or exists (
+      select 1 from public.purchases p
+      where p.work_id = works.id and p.user_id = (select auth.uid()) and p.status = 'paid'
+    )
+    or (creator_id is not null and exists (
+      select 1 from public.creators c
+      where c.id = works.creator_id and c.profile_id = (select auth.uid())
+    ))
+    or (select public.is_platform_admin())
+  );
+
 create policy "private_page_objects_have_no_client_access"
   on storage.objects for select to authenticated
   using (bucket_id = 'work-pages' and false);

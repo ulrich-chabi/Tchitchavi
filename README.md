@@ -15,7 +15,9 @@ Plateforme de démonstration de mangas, BD, comics et webtoons créés par des t
 - Favoris accessibles aux lecteurs connectés sur les œuvres du catalogue Supabase.
 - Commentaires modérés par statut sur les fiches connectées; les œuvres retirées du catalogue restent accessibles à leurs acheteurs confirmés.
 - Schéma Supabase versionné avec RLS pour le catalogue et les principaux domaines lecteur/créateur; stockage des couvertures/avatars public et des pages privé.
-- Le paiement, la bibliothèque interactive, les espaces créateur/admin, les fonctions IA et les documents de confiance détaillés restent à construire.
+- Les achats sont simulés côté serveur quand ils sont explicitement activés; aucune transaction réelle n’est effectuée. La bibliothèque affiche les œuvres acquises.
+- L’espace créateur permet de préparer et publier un premier chapitre; le tableau de bord commercial, retraits et outils d’administration restent à construire.
+- Les services d’IA et les documents légaux détaillés restent à construire.
 - Le sélecteur français/anglais existe, mais certaines légendes et informations du catalogue restent en français.
 
 ## Prérequis
@@ -38,14 +40,13 @@ Sans variables Supabase, le site utilise le catalogue local de démonstration. A
 2. Copier l’URL du projet et la clé **publishable** dans **.env.local**, à partir de **.env.example**.
 3. Installer la CLI Supabase selon la documentation officielle, puis lier le dépôt avec **supabase login** et **supabase link --project-ref <reference-du-projet>**.
 4. Appliquer les migrations versionnées : **supabase db push**.
-5. Déployer la fonction de lecture : **supabase functions deploy get-preview-pages**.
-6. Dans les secrets de l’environnement Edge Functions, configurer **SUPABASE_SERVICE_ROLE_KEY**. Ne jamais mettre cette clé dans une variable VITE_, le dépôt ou le navigateur.
-   Configurer aussi **PREVIEW_RPM_LIMIT=60** comme secret Edge Function, puis ajuster cette limite avant une mise en ligne.
+5. Déployer les fonctions : **supabase functions deploy get-preview-pages** et **supabase functions deploy create-checkout**.
+6. Dans les secrets de l’environnement Edge Functions, configurer **PAYMENT_PROVIDER=simulated**, **ALLOW_SIMULATED_PAYMENTS=true** et **PREVIEW_RPM_LIMIT=60**, puis ajuster les limites avant une mise en ligne. Supabase fournit la clé de service à l’environnement Edge; ne jamais la mettre dans une variable VITE_, le dépôt ou le navigateur.
 7. Démarrer le front avec **npm run dev**.
 
 Les buckets sont créés par la migration : **work-covers** et **avatars** sont publics; **work-pages** est privé. La fonction get-preview-pages vérifie le statut de l’œuvre, le chapitre, l’aperçu gratuit ou l’achat avant de fournir une URL signée valable 90 secondes. Aucune politique client n’accorde de lecture directe du bucket privé.
 
-La fonction limite les demandes à **60 par minute et par compte ou adresse réseau** par défaut (valeur provisoire), et borne le corps reçu à 2 Ko et la réponse à 12 pages. Le compteur conserve une empreinte HMAC de l’identité, pas l’adresse réseau en clair. Pour changer la limite, régler le secret Edge Function **PREVIEW_RPM_LIMIT** (entier de 1 à 10000) avant déploiement.
+La fonction limite les demandes à **60 par minute et par compte ou adresse réseau** par défaut (valeur provisoire), et borne le corps reçu à 2 Ko et la réponse à 12 pages. Le compteur conserve une empreinte HMAC de l’identité, pas l’adresse réseau en clair. Pour changer la limite, régler le secret Edge Function **PREVIEW_RPM_LIMIT** (entier de 1 à 10000) avant déploiement. Après un achat simulé, la fonction renvoie un indicateur d’accès et le lecteur affiche un filigrane avec l’ID de l’acheteur.
 
 Pour activer les comptes, régler dans Supabase Auth les URL de site et de redirection correspondant à l’hébergement, ainsi que la confirmation d’adresse selon la politique souhaitée. Le formulaire prend en charge l’inscription et la connexion par courriel; Google, récupération de mot de passe et espace bibliothèque ne sont pas encore intégrés.
 
@@ -53,10 +54,10 @@ Pour activer les comptes, régler dans Supabase Auth les URL de site et de redir
 
 1. Renseigner **.env.local** avec **VITE_SUPABASE_URL**, **SUPABASE_SERVICE_ROLE_KEY** et, si souhaité, **VITE_SUPABASE_PUBLISHABLE_KEY**.
 2. Appliquer d’abord les migrations Supabase.
-3. Charger les œuvres, chapitres et pages d’aperçu : **npm run seed**.
-4. Supprimer uniquement les œuvres, créateurs et fichiers de démonstration balisés : **npm run seed:clean**.
+3. Choisir explicitement ce projet de démonstration en ajoutant **TCHITCHAVI_DEMO_MUTATIONS=approved** à `.env.local`, puis charger les œuvres, comptes, achats, genres et pages fictives : **npm run seed**.
+4. Supprimer les enregistrements et fichiers fictifs du script ainsi que ses trois comptes temporaires : **npm run seed:clean**. Garder le même opt-in uniquement le temps de l’opération.
 
-Le script nécessite une clé serveur uniquement dans le processus local qui charge/nettoie les données. Il ne crée pas encore les trois comptes de test demandés dans le brief. Ne lancer seed:clean que sur le projet voulu.
+Le script nécessite une clé serveur uniquement dans le processus local qui charge/nettoie les données. Il crée **tchitchavi.demo.reader@example.com**, **tchitchavi.demo.creator@example.com** et **tchitchavi.demo.admin@example.com**, avec des mots de passe aléatoires imprimés une fois dans le terminal après le seed. Copier ces identifiants avant de fermer le terminal; un nouveau seed régénère les mots de passe. Le compte créateur reçoit le rôle, puis peut créer son profil public; l’admin de démonstration ne doit exister que sur un projet de test isolé. Les prix NGN/KES/EUR/USD sont des valeurs fictives indépendantes, pas des conversions ni des tarifs commerciaux.
 
 ## Déploiement statique
 
@@ -70,7 +71,7 @@ Le script nécessite une clé serveur uniquement dans le processus local qui cha
 
 ## Paiements, IA et lancement réel
 
-Le parcours paiement et son webhook ne sont pas encore implémentés. Le mode **PAYMENT_PROVIDER=simulated** est réservé à une prochaine tranche; ne configure pas de paiement réel avec ce prototype. Les services d’IA, comptes de démonstration, gestion complète des données fictives dans toutes les tables, politiques de remboursement, conditions d’utilisation, checklist préproduction et liste complète des travaux de lancement sont également à compléter.
+Le parcours d’achat simulé passe par une Edge Function; la base crée l’achat, la bibliothèque et le crédit créateur dans une transaction, sans débit externe. Il est désactivé tant que **ALLOW_SIMULATED_PAYMENTS=true** n’a pas été posé explicitement dans les secrets Edge. Ce n’est pas un paiement réel et aucun fournisseur ou webhook marchand n’est encore intégré. Les services d’IA, certaines fonctions de compte, politiques de remboursement, conditions de confiance détaillées et la recette complète de lancement restent à compléter.
 
 Avant un lancement réel : suivre **AVANT_LANCEMENT.md** et **LANCEMENT_REEL.md**, sélectionner les pays d’ouverture, vérifier les fournisseurs disponibles dans chaque pays, valider le contrat créateur et les obligations fiscales, préciser les transferts de données et les durées de conservation, puis effectuer la recette sécurité, accessibilité, paiement test, sauvegarde/restauration et appareils.
 

@@ -6,6 +6,7 @@ const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
 const supabase = supabaseUrl && publishableKey ? createClient(supabaseUrl, publishableKey) : null
 
 export type PreviewPage = { page_number: number; signed_url: string }
+export type PreviewAccess = 'preview' | 'purchased'
 export const usesSupabase = supabase !== null
 
 export async function fetchWorks(): Promise<Work[]> {
@@ -35,12 +36,12 @@ export async function fetchWorks(): Promise<Work[]> {
   }))
 }
 
-export async function fetchPreviewPages(workId: string): Promise<PreviewPage[] | null> {
+export async function fetchPreviewPages(workId: string): Promise<{ pages: PreviewPage[]; access: PreviewAccess; watermark_id: string | null } | null> {
   if (!supabase) return null
   const { data, error } = await supabase.functions.invoke('get-preview-pages', {
     body: { work_id: workId },
   })
   if (error) throw error
-  if (!data || !Array.isArray(data.pages)) throw new Error('Réponse d’aperçu invalide.')
-  return data.pages as PreviewPage[]
+  if (!data || !Array.isArray(data.pages) || !['preview', 'purchased'].includes(data.access)) throw new Error('Réponse de lecture invalide.')
+  return { pages: data.pages as PreviewPage[], access: data.access as PreviewAccess, watermark_id: typeof data.watermark_id === 'string' ? data.watermark_id : null }
 }

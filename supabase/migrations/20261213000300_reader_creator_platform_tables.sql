@@ -60,7 +60,10 @@ grant select, insert, delete on public.favorites to authenticated;
 create policy "favorites_read_own" on public.favorites for select to authenticated
   using (user_id = (select auth.uid()) or (select public.is_platform_admin()));
 create policy "favorites_insert_own" on public.favorites for insert to authenticated
-  with check (user_id = (select auth.uid()) and not is_demo);
+  with check (
+    user_id = (select auth.uid()) and not is_demo
+    and exists (select 1 from public.works w where w.id = work_id and w.status = 'published' and not w.is_demo)
+  );
 create policy "favorites_delete_own" on public.favorites for delete to authenticated
   using (user_id = (select auth.uid()) or (select public.is_platform_admin()));
 
@@ -192,6 +195,7 @@ create policy "reviews_read_visible" on public.reviews for select to anon, authe
 create policy "reviews_insert_verified_reader" on public.reviews for insert to authenticated
   with check (
     user_id = (select auth.uid()) and not is_demo
+    and exists (select 1 from public.works w where w.id = work_id and w.status = 'published' and not w.is_demo)
     and exists (select 1 from public.purchases p where p.user_id = (select auth.uid()) and p.work_id = work_id and p.status = 'paid')
   );
 create policy "reviews_update_own" on public.reviews for update to authenticated
@@ -220,7 +224,10 @@ grant insert, update, delete on public.comments to authenticated;
 create policy "comments_read_visible" on public.comments for select to anon, authenticated
   using ((status = 'visible' and exists (select 1 from public.works w where w.id = work_id and w.status = 'published')) or user_id = (select auth.uid()) or (select public.is_platform_admin()));
 create policy "comments_insert_own" on public.comments for insert to authenticated
-  with check (user_id = (select auth.uid()) and not is_demo);
+  with check (
+    user_id = (select auth.uid()) and not is_demo
+    and exists (select 1 from public.works w where w.id = work_id and w.status = 'published' and not w.is_demo)
+  );
 create policy "comments_update_own" on public.comments for update to authenticated
   using (user_id = (select auth.uid()) or (select public.is_platform_admin()))
   with check ((user_id = (select auth.uid()) and not is_demo) or (select public.is_platform_admin()));
@@ -339,6 +346,7 @@ create table public.creator_wallets (
   available_balance numeric(14,2) not null default 0 check (available_balance >= 0),
   pending_balance numeric(14,2) not null default 0 check (pending_balance >= 0),
   lifetime_earnings numeric(14,2) not null default 0 check (lifetime_earnings >= 0),
+  is_demo boolean not null default false,
   updated_at timestamptz not null default now(),
   primary key (creator_id, currency)
 );

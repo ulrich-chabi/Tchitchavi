@@ -54,11 +54,13 @@ Proposition de valeur de départ : « Découvrez des mangas, BD et comics créé
 ## Découverte élargie
 
 - **Acteur : lecteur anonyme.** Les résultats peuvent être filtrés par recherche, genre, format, langue, pays et tranche de prix, puis triés par nouveautés ou prix. La commande « Effacer les filtres » remet l’ensemble à zéro.
-- **Limite :** les prix du catalogue affichés et filtrés sont en FCFA dans cette version; les prix multi-devises existent dans le schéma, mais ne sont pas encore reliés au sélecteur utilisateur.
+- **Limite :** la fiche peut afficher le prix Supabase correspondant à la devise choisie; sans backend, seuls les prix XOF de démonstration sont tarifés. Les prix des autres devises sont des valeurs fictives indépendantes, pas des conversions.
 - **Preuve :** build et lint réussis; rendu du parcours public vérifié dans un navigateur local. Les tests de filtres avec catalogue Supabase réel restent à faire.
 - Depuis la fiche, le profil créateur affiche les œuvres et la biographie disponibles; le bouton de suivi envoie vers la connexion ou écrit son abonnement avec RLS après session. Parcours vu dans le navigateur avec les données de démo; l’écriture Supabase n’a pas encore été exécutée.
 - Favoris et commentaires sont reliés aux tables Supabase avec contrôles RLS et texte de commentaire limité à 4000 caractères. Une œuvre archivée est retirée du catalogue public mais reste consultable par ses acheteurs payés via la fonction d’aperçu. Ces droits restent à vérifier sur un projet Supabase jetable.
 - Espace créateur initial : création du profil, envoi de 1 à 12 pages image dans son espace privé, création de brouillon puis publication. Migration 004 ajoute les politiques propriétaires nécessaires pour chapitres, métadonnées et fichiers. Aucun essai de transfert ou de lecture de fichiers avec Supabase n’a encore été exécuté.
+- `seed` couvre désormais les 25 œuvres/12 créateurs, genres, cinq devises indicatives fictives, deux achats et entrées de bibliothèque, favoris, avis, commentaires, revenus d’exemple et trois comptes temporaires au mot de passe aléatoire. Le seed et le nettoyage exigent l’opt-in `TCHITCHAVI_DEMO_MUTATIONS=approved`, vérifient les IDs, et ne doivent être lancés que sur le projet de démonstration choisi.
+- Le paiement reste en mode simulé à la demande de l’utilisateur. L’Edge Function create-checkout vérifie le JWT et appelle une fonction SQL transactionnelle réservée à service_role; un achat simulé crée l’achat, l’entrée de bibliothèque et le montant créateur en attente sans débiter. Il faut explicitement activer `ALLOW_SIMULATED_PAYMENTS=true`; aucun paiement réel ni webhook fournisseur n’est branché.
 
 ## Définition de terminé
 
@@ -66,7 +68,8 @@ Le projet est terminé quand le périmètre complet du brief est implémenté, q
 
 ## Vérification et limites de cette tranche
 
-- Vérification exécutée à ce stade : npm run build a terminé avec succès.
+- Vérification exécutée à ce stade : `npm run build`, `npm run lint`, `node --check scripts/seed.mjs`, `node --check scripts/seed-clean.mjs` et `git diff --check` réussis.
+- Le parcours accueil, fiche, créateur, connexion et sélection NGN a été vérifié dans un navigateur local; les filtres détaillés et l’affichage mobile restent à recetter.
 - Les parcours dans un navigateur, l’accessibilité avec technologies d’assistance, les droits Supabase, les paiements, la PWA installée et les sauvegardes ne sont pas encore vérifiés.
 - La limite d’aperçu est provisoirement fixée à 60 demandes par minute et identité, corps de 2 Ko, 12 pages et URL signées de 90 secondes; ajuster après observation d’usage et recette avec Supabase.
 - Le sélecteur anglais ne traduit pas encore toutes les chaînes statiques.
