@@ -56,6 +56,7 @@ Proposition de valeur de départ : « Découvrez des mangas, BD et comics créé
 - **Acteur : lecteur anonyme.** Les résultats peuvent être filtrés par recherche, genre, format, langue, pays et tranche de prix, puis triés par nouveautés ou prix. La commande « Effacer les filtres » remet l’ensemble à zéro.
 - **Limite :** les prix du catalogue affichés et filtrés sont en FCFA dans cette version; les prix multi-devises existent dans le schéma, mais ne sont pas encore reliés au sélecteur utilisateur.
 - **Preuve :** build et lint réussis; rendu du parcours public vérifié dans un navigateur local. Les tests de filtres avec catalogue Supabase réel restent à faire.
+- Depuis la fiche, le profil créateur affiche les œuvres et la biographie disponibles; le bouton de suivi envoie vers la connexion ou écrit son abonnement avec RLS après session. Parcours vu dans le navigateur avec les données de démo; l’écriture Supabase n’a pas encore été exécutée.
 
 ## Définition de terminé
 

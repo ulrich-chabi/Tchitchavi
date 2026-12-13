@@ -3,13 +3,13 @@ import {
   ArrowDown, ArrowLeft, ArrowRight, ChevronDown, ChevronRight, Globe2,
   Heart, Menu, Moon, Search, SlidersHorizontal, Sun, X,
 } from 'lucide-react'
-import { demoWorks, type Work } from './data/demoWorks'
+import { demoCreators, demoWorks, type Work } from './data/demoWorks'
 import { fetchPreviewPages, fetchWorks, type PreviewPage, usesSupabase } from './lib/catalog'
-import { authClient, fetchLibrary, signIn, signOut, signUp, type LibraryWork } from './lib/auth'
+import { authClient, fetchLibrary, isFollowingCreator, setCreatorFollow, signIn, signOut, signUp, type LibraryWork } from './lib/auth'
 import type { User } from '@supabase/supabase-js'
 import './App.css'
 
-type Page = 'home' | 'discover' | 'work' | 'reader' | 'account'
+type Page = 'home' | 'discover' | 'work' | 'reader' | 'account' | 'creator'
 type Language = 'fr' | 'en'
 
 const copy = {
@@ -122,6 +122,10 @@ function App() {
   const [library, setLibrary] = useState<LibraryWork[]>([])
   const [libraryError, setLibraryError] = useState(false)
   const [libraryBusy, setLibraryBusy] = useState(false)
+  const [creatorName, setCreatorName] = useState('')
+  const [creatorFollowed, setCreatorFollowed] = useState(false)
+  const [creatorBusy, setCreatorBusy] = useState(false)
+  const [creatorMessage, setCreatorMessage] = useState('')
   const t = copy[language]
 
   useEffect(() => {
@@ -170,6 +174,22 @@ function App() {
   const isDemoCatalog = works.length > 0 && works.every((work) => work.is_demo)
 
   const openWork = (work: Work) => { setSelected(work); setPage('work'); window.scrollTo({ top: 0, behavior: 'smooth' }) }
+  const openCreator = async (name: string) => {
+    setCreatorName(name); setCreatorMessage(''); setPage('creator'); window.scrollTo({ top: 0, behavior: 'smooth' })
+    if (user && authClient) {
+      try { setCreatorFollowed(await isFollowingCreator(user.id, name)) } catch { setCreatorFollowed(false) }
+    } else setCreatorFollowed(false)
+  }
+  const toggleCreatorFollow = async () => {
+    if (!user) { openAccount(); setAuthMessage('Connectez-vous pour suivre ce créateur.'); return }
+    setCreatorBusy(true); setCreatorMessage('')
+    try {
+      await setCreatorFollow(user.id, creatorName, !creatorFollowed)
+      setCreatorFollowed(!creatorFollowed)
+      setCreatorMessage(!creatorFollowed ? 'Créateur ajouté à vos abonnements.' : 'Créateur retiré de vos abonnements.')
+    } catch { setCreatorMessage('Le suivi n’a pas pu être mis à jour. Réessayez.') }
+    finally { setCreatorBusy(false) }
+  }
   const goDiscover = () => { setPage('discover'); setMenuOpen(false); window.scrollTo({ top: 0, behavior: 'smooth' }) }
   const goHome = () => { setPage('home'); setMenuOpen(false); window.scrollTo({ top: 0, behavior: 'smooth' }) }
   const openAccount = () => { if (user) { setLibraryBusy(true); setLibraryError(false) }; setPage('account'); setAuthError(''); setAuthMessage(''); setMenuOpen(false); window.scrollTo({ top: 0, behavior: 'smooth' }) }
@@ -272,7 +292,16 @@ function App() {
           {loadState === 'loading' ? <div className="loading-row">{t.loading}<span className="loading-line" /></div> : loadState === 'error' ? <div className="empty-state"><span className="empty-symbol">!</span><h2>{t.network}</h2><button className="button-outline" onClick={() => window.location.reload()}>{t.retry}</button></div> : filtered.length ? <div className="work-grid discovery-grid">{filtered.map((work) => <WorkCard key={work.id} work={work} onOpen={openWork} />)}</div> : <div className="empty-state"><span className="empty-symbol">⌕</span><h2>{t.emptyTitle}</h2><p>{t.emptyBody}</p><button className="button-outline" onClick={() => { setQuery(''); setGenre(''); setFormat(''); setCountry(''); setWorkLanguage(''); setPriceBand(''); setSort('newest') }}>{t.reset}</button></div>}
         </section>}
 
-        {page === 'work' && <section className="work-detail-page"><button className="back-link" onClick={goDiscover}><ArrowLeft size={15} />{t.back}</button><div className="work-detail"><div className="detail-cover-wrap"><Cover work={selected} className="detail-cover" />{selected.is_demo && <span className="demo-stamp">{t.demoLabel}</span>}</div><div className="detail-copy"><span className="section-kicker">{selected.genre.toUpperCase()} <span className="muted-dot">·</span> {selected.format.toUpperCase()}</span><h1>{selected.title}</h1><p className="detail-byline">{t.by} <strong>{selected.creator}</strong> <span>·</span> {selected.country}</p><p className="detail-description">{selected.description}</p><div className="detail-tags"><span>{selected.language}</span><span>{selected.format}</span><span>{selected.country}</span></div><div className="detail-facts"><span><strong>{selected.chapters}</strong> {t.chapters}</span><span><strong>{selected.pages}</strong> {t.pages}</span><span><Heart size={16} /> Histoire originale</span></div><div className="detail-purchase"><div><span>Prix de l’œuvre</span><strong>{selected.price.toLocaleString('fr-FR')} <small>FCFA</small></strong></div><button className="button-primary" onClick={() => void openPreview()}>{t.readPreview}<ArrowRight size={16} /></button><p>Aperçu accessible sans achat. Le reste se débloque après achat.</p></div><div className="creator-link"><span className="creator-avatar">{selected.creator.slice(0, 1)}</span><span><small>CRÉÉ PAR</small><strong>{selected.creator}</strong></span><ChevronRight size={16} /></div></div></div><div className="detail-lower"><span>{t.about}</span><p>{selected.longDescription}</p></div></section>}
+        {page === 'work' && <section className="work-detail-page"><button className="back-link" onClick={goDiscover}><ArrowLeft size={15} />{t.back}</button><div className="work-detail"><div className="detail-cover-wrap"><Cover work={selected} className="detail-cover" />{selected.is_demo && <span className="demo-stamp">{t.demoLabel}</span>}</div><div className="detail-copy"><span className="section-kicker">{selected.genre.toUpperCase()} <span className="muted-dot">·</span> {selected.format.toUpperCase()}</span><h1>{selected.title}</h1><p className="detail-byline">{t.by} <strong>{selected.creator}</strong> <span>·</span> {selected.country}</p><p className="detail-description">{selected.description}</p><div className="detail-tags"><span>{selected.language}</span><span>{selected.format}</span><span>{selected.country}</span></div><div className="detail-facts"><span><strong>{selected.chapters}</strong> {t.chapters}</span><span><strong>{selected.pages}</strong> {t.pages}</span><span><Heart size={16} /> Histoire originale</span></div><div className="detail-purchase"><div><span>Prix de l’œuvre</span><strong>{selected.price.toLocaleString('fr-FR')} <small>FCFA</small></strong></div><button className="button-primary" onClick={() => void openPreview()}>{t.readPreview}<ArrowRight size={16} /></button><p>Aperçu accessible sans achat. Le reste se débloque après achat.</p></div><button className="creator-link" onClick={() => void openCreator(selected.creator)}><span className="creator-avatar">{selected.creator.slice(0, 1)}</span><span><small>CRÉÉ PAR · VOIR LE PROFIL</small><strong>{selected.creator}</strong></span><ChevronRight size={16} /></button></div></div><div className="detail-lower"><span>{t.about}</span><p>{selected.longDescription}</p></div></section>}
+
+        {page === 'creator' && <section className="discovery-page creator-page">
+          <button className="back-link" onClick={() => setPage('work')}><ArrowLeft size={15} /> Retour à l’œuvre</button>
+          <div className="creator-profile"><span className="creator-avatar creator-avatar-large">{creatorName.slice(0, 1)}</span><div><span className="section-kicker">PROFIL CRÉATEUR</span><h1>{creatorName}</h1><p>{demoCreators.find((creator) => creator.name === creatorName)?.country ?? 'Afrique de l’Ouest'}</p></div><button className="button-outline" onClick={() => void toggleCreatorFollow()} disabled={creatorBusy}>{creatorBusy ? 'Un instant…' : creatorFollowed ? 'Suivi' : 'Suivre'}</button></div>
+          {creatorMessage && <p className="auth-message" role="status">{creatorMessage}</p>}
+          <p className="creator-bio">{demoCreators.find((creator) => creator.name === creatorName)?.bio ?? 'Des histoires originales, imaginées par un créateur de la scène africaine.'}</p>
+          <div className="section-heading"><div><span className="section-kicker">SON CATALOGUE</span><h2>Les histoires de {creatorName}</h2></div></div>
+          <div className="work-grid discovery-grid">{works.filter((work) => work.creator === creatorName).map((work) => <WorkCard key={work.id} work={work} onOpen={openWork} />)}</div>
+        </section>}
 
         {page === 'reader' && (
           <section className="reader-page">

@@ -45,3 +45,36 @@ export async function fetchLibrary(): Promise<LibraryWork[]> {
     return [{ id: work.id, title: work.title, creator_name: work.creator_name, added_at: entry.added_at }]
   })
 }
+
+export async function setCreatorFollow(userId: string, creatorName: string, following: boolean) {
+  if (!authClient) throw new Error('Le suivi des créateurs nécessite Supabase.')
+  const { data: creator, error: creatorError } = await authClient
+    .from('creators')
+    .select('id')
+    .eq('display_name', creatorName)
+    .eq('status', 'published')
+    .maybeSingle()
+  if (creatorError || !creator) throw creatorError ?? new Error('Créateur introuvable.')
+  if (following) {
+    const { error } = await authClient.from('creator_follows').insert({ user_id: userId, creator_id: creator.id })
+    if (error) throw error
+  } else {
+    const { error } = await authClient.from('creator_follows').delete().eq('user_id', userId).eq('creator_id', creator.id)
+    if (error) throw error
+  }
+}
+
+export async function isFollowingCreator(userId: string, creatorName: string) {
+  if (!authClient) return false
+  const { data: creator, error: creatorError } = await authClient
+    .from('creators')
+    .select('id')
+    .eq('display_name', creatorName)
+    .eq('status', 'published')
+    .maybeSingle()
+  if (creatorError) throw creatorError
+  if (!creator) return false
+  const { data, error } = await authClient.from('creator_follows').select('creator_id').eq('user_id', userId).eq('creator_id', creator.id).maybeSingle()
+  if (error) throw error
+  return Boolean(data)
+}
