@@ -50,7 +50,7 @@ Les buckets sont créés par la migration : **work-covers** et **avatars** sont 
 
 La fonction limite les demandes à **60 par minute et par compte ou adresse réseau** par défaut (valeur provisoire), et borne le corps reçu à 2 Ko et la réponse à 12 pages. Le compteur conserve une empreinte HMAC de l’identité, pas l’adresse réseau en clair. Pour changer la limite, régler le secret Edge Function **PREVIEW_RPM_LIMIT** (entier de 1 à 10000) avant déploiement. Après un achat simulé, la fonction renvoie un indicateur d’accès et le lecteur affiche un filigrane avec l’ID de l’acheteur.
 
-Pour activer les comptes, régler dans Supabase Auth les URL de site et de redirection correspondant à l’hébergement, ainsi que la confirmation d’adresse selon la politique souhaitée. Le formulaire prend en charge l’inscription et la connexion par courriel; Google, récupération de mot de passe et espace bibliothèque ne sont pas encore intégrés.
+Pour activer les comptes, régler dans Supabase Auth les URL de site et de redirection correspondant à l’hébergement, ainsi que la confirmation d’adresse selon la politique souhaitée. Le formulaire prend en charge l’inscription, la connexion par courriel et la récupération de mot de passe. Google OAuth n’est pas configuré.
 
 ## Charger et nettoyer les données fictives
 
@@ -73,7 +73,7 @@ Le script nécessite une clé serveur uniquement dans le processus local qui cha
 
 ## Paiements, IA et lancement réel
 
-Le parcours d’achat simulé passe par une Edge Function; la base crée l’achat, la bibliothèque et le crédit créateur dans une transaction, sans débit externe. Il est désactivé tant que **ALLOW_SIMULATED_PAYMENTS=true** n’a pas été posé explicitement dans les secrets Edge. Ce n’est pas un paiement réel et aucun fournisseur ou webhook marchand n’est encore intégré. Les services d’IA, récupération de mot de passe, retraits et remboursements, documents de confiance détaillés et recette complète de lancement restent à compléter.
+Le parcours d’achat simulé passe par une Edge Function; la base crée l’achat, la bibliothèque et le crédit créateur dans une transaction, sans débit externe. Il est désactivé tant que **ALLOW_SIMULATED_PAYMENTS=true** n’a pas été posé explicitement dans les secrets Edge. Ce n’est pas un paiement réel et aucun fournisseur ou webhook marchand n’est encore intégré. Les services d’IA, retraits et remboursements, documents de confiance détaillés et recette complète de lancement restent à compléter.
 
 Avant un lancement réel : suivre **AVANT_LANCEMENT.md** et **LANCEMENT_REEL.md**, sélectionner les pays d’ouverture, vérifier les fournisseurs disponibles dans chaque pays, valider le contrat créateur et les obligations fiscales, préciser les transferts de données et les durées de conservation, puis effectuer la recette sécurité, accessibilité, paiement test, sauvegarde/restauration et appareils.
 

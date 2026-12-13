@@ -32,6 +32,18 @@ export async function signUp(email: string, password: string, displayName: strin
   return { user: data.user, needsEmailConfirmation: !data.session }
 }
 
+export async function requestPasswordReset(email: string) {
+  if (!authClient) throw new Error('La récupération nécessite Supabase.')
+  const { error } = await authClient.auth.resetPasswordForEmail(email.trim(), { redirectTo: window.location.origin })
+  if (error) throw error
+}
+
+export async function updateAccountPassword(password: string) {
+  if (!authClient) throw new Error('La modification du mot de passe nécessite Supabase.')
+  const { error } = await authClient.auth.updateUser({ password })
+  if (error) throw error
+}
+
 export async function signOut() {
   if (!authClient) return
   const { error } = await authClient.auth.signOut()

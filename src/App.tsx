@@ -5,7 +5,7 @@ import {
 } from 'lucide-react'
 import { demoCreators, demoWorks, type Work } from './data/demoWorks'
 import { fetchPreviewPages, fetchWorkChapters, fetchWorks, type PreviewAccess, type PreviewPage, type WorkChapter, usesSupabase } from './lib/catalog'
-import { addWorkComment, addWorkToShelf, authClient, createReaderShelf, fetchFavorites, fetchLibrary, fetchProfileRole, fetchReaderShelves, fetchWorkComments, isFavorite, isFollowingCreator, removeWorkFromShelf, saveReadingProgress, setCreatorFollow, setFavorite, signIn, signOut, signUp, type LibraryWork, type ReaderShelf, type WorkComment } from './lib/auth'
+import { addWorkComment, addWorkToShelf, authClient, createReaderShelf, fetchFavorites, fetchLibrary, fetchProfileRole, fetchReaderShelves, fetchWorkComments, isFavorite, isFollowingCreator, removeWorkFromShelf, requestPasswordReset, saveReadingProgress, setCreatorFollow, setFavorite, signIn, signOut, signUp, updateAccountPassword, type LibraryWork, type ReaderShelf, type WorkComment } from './lib/auth'
 import type { User } from '@supabase/supabase-js'
 import { appendChapterWithPages, createDraftWithPages, createMyCreator, fetchCreatorDashboardMetrics, fetchMyCreator, fetchMyWorks, publishCreatorChapter, type CreatorAccount, type CreatorDashboardMetrics, type CreatorWorkSummary } from './lib/creator'
 import { fetchWorkPrice, simulatePurchase, type WorkPrice } from './lib/checkout'
@@ -133,7 +133,8 @@ function App() {
   const [progressMessage, setProgressMessage] = useState('')
   const [user, setUser] = useState<User | null>(null)
   const [profileRole, setProfileRole] = useState<'reader' | 'creator' | 'admin'>('reader')
-  const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin')
+  const [authMode, setAuthMode] = useState<'signin' | 'signup' | 'forgot' | 'reset_password'>('signin')
+  const [passwordRecovery, setPasswordRecovery] = useState(false)
   const [authEmail, setAuthEmail] = useState('')
   const [authPassword, setAuthPassword] = useState('')
   const [displayName, setDisplayName] = useState('')
@@ -195,7 +196,10 @@ function App() {
   useEffect(() => {
     if (!authClient) return
     void authClient.auth.getSession().then(({ data }) => setUser(data.session?.user ?? null))
-    const { data: listener } = authClient.auth.onAuthStateChange((_event, session) => setUser(session?.user ?? null))
+    const { data: listener } = authClient.auth.onAuthStateChange((event, session) => {
+      setUser(session?.user ?? null)
+      if (event === 'PASSWORD_RECOVERY') { setPasswordRecovery(true); setAuthMode('reset_password'); setPage('account') }
+    })
     return () => listener.subscription.unsubscribe()
   }, [])
 
@@ -385,7 +389,15 @@ function App() {
     event.preventDefault()
     setAuthBusy(true); setAuthError(''); setAuthMessage('')
     try {
-      if (authMode === 'signup') {
+      if (authMode === 'forgot') {
+        await requestPasswordReset(authEmail)
+        setAuthMessage('Si cette adresse possède un compte, un lien de récupération vient d’être envoyé. Vérifiez votre boîte de réception.')
+      } else if (authMode === 'reset_password') {
+        if (authPassword.length < 8) throw new Error('Mot de passe trop court.')
+        await updateAccountPassword(authPassword)
+        setAuthPassword(''); setPasswordRecovery(false); setAuthMode('signin')
+        setAuthMessage('Votre mot de passe a été modifié. Vous pouvez maintenant vous reconnecter.')
+      } else if (authMode === 'signup') {
         const result = await signUp(authEmail, authPassword, displayName.trim())
         setAuthMessage(result.needsEmailConfirmation ? 'Compte créé. Consultez votre courriel pour confirmer votre adresse avant de vous connecter.' : 'Votre compte est prêt.')
         if (result.user && !result.needsEmailConfirmation) setUser(result.user)
@@ -396,7 +408,7 @@ function App() {
         setAuthMessage('Vous êtes connecté.')
       }
     } catch {
-      setAuthError(authMode === 'signin' ? 'Connexion impossible. Vérifiez votre adresse et votre mot de passe, puis réessayez.' : 'Création du compte impossible. Vérifiez les champs ou réessayez plus tard.')
+      setAuthError(authMode === 'signin' ? 'Connexion impossible. Vérifiez votre adresse et votre mot de passe, puis réessayez.' : authMode === 'forgot' ? 'La demande de récupération n’a pas pu être envoyée. Vérifiez l’adresse et réessayez.' : authMode === 'reset_password' ? 'Le nouveau mot de passe n’a pas pu être enregistré. Vérifiez qu’il contient au moins huit caractères.' : 'Création du compte impossible. Vérifiez les champs ou réessayez plus tard.')
     } finally { setAuthBusy(false) }
   }
   const submitCreatorProfile = async (event: FormEvent<HTMLFormElement>) => {
@@ -722,7 +734,15 @@ function App() {
           <button className="back-link" onClick={goHome}><ArrowLeft size={15} /> Accueil</button>
           <div className="account-card">
             <span className="section-kicker">TCHITCHAVI · VOTRE ESPACE</span>
-            {user ? <>
+            {user && passwordRecovery ? <>
+              <h1>Choisissez un nouveau mot de passe.</h1>
+              <p className="account-intro">Utilisez au moins huit caractères. Après l’enregistrement, vous pourrez vous reconnecter avec ce mot de passe.</p>
+              <form className="auth-form" onSubmit={(event) => void submitAuth(event)}>
+                <label>Nouveau mot de passe<input required type="password" minLength={8} maxLength={128} value={authPassword} onChange={(event) => setAuthPassword(event.target.value)} autoComplete="new-password" /></label>
+                {authError && <p className="auth-error" role="alert">{authError}</p>}{authMessage && <p className="auth-message" role="status">{authMessage}</p>}
+                <button className="button-primary" type="submit" disabled={authBusy}>{authBusy ? 'Enregistrement…' : 'Enregistrer le nouveau mot de passe'} <ArrowRight size={16} /></button>
+              </form>
+            </> : user ? <>
               <h1>Ravi de vous retrouver.</h1>
               <p className="account-intro">Connecté avec <strong>{user.email}</strong>. Vos achats restent rattachés à ce compte.</p>
               {authMessage && <p className="auth-message" role="status">{authMessage}</p>}
@@ -796,16 +816,17 @@ function App() {
               {user && profileRole === 'admin' && <AdminModeration />}
               <button className="button-primary" onClick={async () => { await signOut(); setUser(null); setAuthMessage('Vous êtes déconnecté.') }}>Se déconnecter <ArrowRight size={16} /></button>
             </> : <>
-              <h1>{authMode === 'signin' ? 'Retrouvez vos histoires.' : 'Créez votre espace lecteur.'}</h1>
-              <p className="account-intro">{authClient ? 'Connectez-vous pour retrouver vos achats et votre progression de lecture.' : 'La création de compte sera activée dès que le projet Supabase sera configuré.'}</p>
+              <h1>{authMode === 'forgot' ? 'Récupérez votre compte.' : authMode === 'signup' ? 'Créez votre espace lecteur.' : 'Retrouvez vos histoires.'}</h1>
+              <p className="account-intro">{authClient ? authMode === 'forgot' ? 'Un lien sécurisé sera envoyé à l’adresse associée à votre compte.' : 'Connectez-vous pour retrouver vos achats et votre progression de lecture.' : 'La création de compte sera activée dès que le projet Supabase sera configuré.'}</p>
               {!authClient ? <div className="auth-notice" role="status">Les comptes sont indisponibles dans la démo locale. Le catalogue et les aperçus de démonstration restent accessibles.</div> : <form className="auth-form" onSubmit={(event) => void submitAuth(event)}>
                 {authMode === 'signup' && <label>Nom affiché<input required maxLength={80} value={displayName} onChange={(event) => setDisplayName(event.target.value)} autoComplete="name" /></label>}
                 <label>Adresse courriel<input required type="email" maxLength={254} value={authEmail} onChange={(event) => setAuthEmail(event.target.value)} autoComplete="email" /></label>
-                <label>Mot de passe<input required type="password" minLength={8} maxLength={128} value={authPassword} onChange={(event) => setAuthPassword(event.target.value)} autoComplete={authMode === 'signin' ? 'current-password' : 'new-password'} /></label>
+                {authMode !== 'forgot' && <label>Mot de passe<input required type="password" minLength={8} maxLength={128} value={authPassword} onChange={(event) => setAuthPassword(event.target.value)} autoComplete={authMode === 'signin' ? 'current-password' : 'new-password'} /></label>}
                 {authError && <p className="auth-error" role="alert">{authError}</p>}
                 {authMessage && <p className="auth-message" role="status">{authMessage}</p>}
-                <button className="button-primary" type="submit" disabled={authBusy}>{authBusy ? 'Un instant…' : authMode === 'signin' ? 'Se connecter' : 'Créer mon compte'} <ArrowRight size={16} /></button>
-                <button className="auth-switch" type="button" onClick={() => { setAuthMode(authMode === 'signin' ? 'signup' : 'signin'); setAuthError(''); setAuthMessage('') }}>{authMode === 'signin' ? 'Pas encore de compte ? Créez-en un.' : 'Déjà un compte ? Connectez-vous.'}</button>
+                <button className="button-primary" type="submit" disabled={authBusy}>{authBusy ? 'Un instant…' : authMode === 'forgot' ? 'Envoyer le lien de récupération' : authMode === 'signin' ? 'Se connecter' : 'Créer mon compte'} <ArrowRight size={16} /></button>
+                {authMode === 'signin' && <button className="auth-switch" type="button" onClick={() => { setAuthMode('forgot'); setAuthError(''); setAuthMessage('') }}>Mot de passe oublié ?</button>}
+                <button className="auth-switch" type="button" onClick={() => { setAuthMode(authMode === 'signin' || authMode === 'forgot' ? 'signup' : 'signin'); setAuthError(''); setAuthMessage('') }}>{authMode === 'signup' ? 'Déjà un compte ? Connectez-vous.' : 'Pas encore de compte ? Créez-en un.'}</button>
               </form>}
             </>}
           </div>
