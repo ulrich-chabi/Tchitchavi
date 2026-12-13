@@ -5,7 +5,7 @@ import {
 } from 'lucide-react'
 import { demoCreators, demoWorks, type Work } from './data/demoWorks'
 import { fetchPreviewPages, fetchWorks, type PreviewPage, usesSupabase } from './lib/catalog'
-import { authClient, fetchLibrary, isFollowingCreator, setCreatorFollow, signIn, signOut, signUp, type LibraryWork } from './lib/auth'
+import { authClient, fetchLibrary, isFavorite, isFollowingCreator, setCreatorFollow, setFavorite, signIn, signOut, signUp, type LibraryWork } from './lib/auth'
 import type { User } from '@supabase/supabase-js'
 import './App.css'
 
@@ -126,6 +126,9 @@ function App() {
   const [creatorFollowed, setCreatorFollowed] = useState(false)
   const [creatorBusy, setCreatorBusy] = useState(false)
   const [creatorMessage, setCreatorMessage] = useState('')
+  const [favorite, setFavoriteState] = useState(false)
+  const [favoriteBusy, setFavoriteBusy] = useState(false)
+  const [favoriteMessage, setFavoriteMessage] = useState('')
   const t = copy[language]
 
   useEffect(() => {
@@ -145,6 +148,28 @@ function App() {
     }).finally(() => { if (!cancelled) setLibraryBusy(false) })
     return () => { cancelled = true }
   }, [user, page])
+
+  useEffect(() => {
+    if (!user || !authClient || page !== 'work' || selected.is_demo) return
+    let cancelled = false
+    void isFavorite(user.id, selected.id).then((value) => {
+      if (!cancelled) setFavoriteState(value)
+    }).catch(() => {
+      if (!cancelled) setFavoriteMessage('Le statut du favori est indisponible.')
+    })
+    return () => { cancelled = true }
+  }, [user, page, selected])
+
+  useEffect(() => {
+    if (!user || !authClient || page !== 'creator') return
+    let cancelled = false
+    void isFollowingCreator(user.id, creatorName).then((value) => {
+      if (!cancelled) setCreatorFollowed(value)
+    }).catch(() => {
+      if (!cancelled) setCreatorMessage('Le statut du suivi est indisponible.')
+    })
+    return () => { cancelled = true }
+  }, [user, page, creatorName])
 
   useEffect(() => {
     let cancelled = false
@@ -173,12 +198,23 @@ function App() {
   const countries = useMemo(() => Array.from(new Set(works.map((work) => work.country))).sort(), [works])
   const isDemoCatalog = works.length > 0 && works.every((work) => work.is_demo)
 
-  const openWork = (work: Work) => { setSelected(work); setPage('work'); window.scrollTo({ top: 0, behavior: 'smooth' }) }
+  const openWork = (work: Work) => {
+    setSelected(work); setFavoriteState(false); setFavoriteMessage(''); setPage('work'); window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+  const toggleFavorite = async () => {
+    if (!user) { openAccount(); setAuthMessage('Connectez-vous pour enregistrer cette œuvre dans vos favoris.'); return }
+    if (!authClient || selected.is_demo) { setFavoriteMessage('Les favoris sont disponibles pour les œuvres d’un catalogue Supabase connecté.'); return }
+    setFavoriteBusy(true); setFavoriteMessage('')
+    try {
+      await setFavorite(user.id, selected.id, !favorite)
+      setFavoriteState(!favorite)
+      setFavoriteMessage(!favorite ? 'Œuvre ajoutée à vos favoris.' : 'Œuvre retirée de vos favoris.')
+    } catch { setFavoriteMessage('Le favori n’a pas pu être mis à jour. Réessayez.') }
+    finally { setFavoriteBusy(false) }
+  }
   const openCreator = async (name: string) => {
     setCreatorName(name); setCreatorMessage(''); setPage('creator'); window.scrollTo({ top: 0, behavior: 'smooth' })
-    if (user && authClient) {
-      try { setCreatorFollowed(await isFollowingCreator(user.id, name)) } catch { setCreatorFollowed(false) }
-    } else setCreatorFollowed(false)
+    setCreatorFollowed(false)
   }
   const toggleCreatorFollow = async () => {
     if (!user) { openAccount(); setAuthMessage('Connectez-vous pour suivre ce créateur.'); return }
@@ -292,7 +328,7 @@ function App() {
           {loadState === 'loading' ? <div className="loading-row">{t.loading}<span className="loading-line" /></div> : loadState === 'error' ? <div className="empty-state"><span className="empty-symbol">!</span><h2>{t.network}</h2><button className="button-outline" onClick={() => window.location.reload()}>{t.retry}</button></div> : filtered.length ? <div className="work-grid discovery-grid">{filtered.map((work) => <WorkCard key={work.id} work={work} onOpen={openWork} />)}</div> : <div className="empty-state"><span className="empty-symbol">⌕</span><h2>{t.emptyTitle}</h2><p>{t.emptyBody}</p><button className="button-outline" onClick={() => { setQuery(''); setGenre(''); setFormat(''); setCountry(''); setWorkLanguage(''); setPriceBand(''); setSort('newest') }}>{t.reset}</button></div>}
         </section>}
 
-        {page === 'work' && <section className="work-detail-page"><button className="back-link" onClick={goDiscover}><ArrowLeft size={15} />{t.back}</button><div className="work-detail"><div className="detail-cover-wrap"><Cover work={selected} className="detail-cover" />{selected.is_demo && <span className="demo-stamp">{t.demoLabel}</span>}</div><div className="detail-copy"><span className="section-kicker">{selected.genre.toUpperCase()} <span className="muted-dot">·</span> {selected.format.toUpperCase()}</span><h1>{selected.title}</h1><p className="detail-byline">{t.by} <strong>{selected.creator}</strong> <span>·</span> {selected.country}</p><p className="detail-description">{selected.description}</p><div className="detail-tags"><span>{selected.language}</span><span>{selected.format}</span><span>{selected.country}</span></div><div className="detail-facts"><span><strong>{selected.chapters}</strong> {t.chapters}</span><span><strong>{selected.pages}</strong> {t.pages}</span><span><Heart size={16} /> Histoire originale</span></div><div className="detail-purchase"><div><span>Prix de l’œuvre</span><strong>{selected.price.toLocaleString('fr-FR')} <small>FCFA</small></strong></div><button className="button-primary" onClick={() => void openPreview()}>{t.readPreview}<ArrowRight size={16} /></button><p>Aperçu accessible sans achat. Le reste se débloque après achat.</p></div><button className="creator-link" onClick={() => void openCreator(selected.creator)}><span className="creator-avatar">{selected.creator.slice(0, 1)}</span><span><small>CRÉÉ PAR · VOIR LE PROFIL</small><strong>{selected.creator}</strong></span><ChevronRight size={16} /></button></div></div><div className="detail-lower"><span>{t.about}</span><p>{selected.longDescription}</p></div></section>}
+        {page === 'work' && <section className="work-detail-page"><button className="back-link" onClick={goDiscover}><ArrowLeft size={15} />{t.back}</button><div className="work-detail"><div className="detail-cover-wrap"><Cover work={selected} className="detail-cover" />{selected.is_demo && <span className="demo-stamp">{t.demoLabel}</span>}</div><div className="detail-copy"><span className="section-kicker">{selected.genre.toUpperCase()} <span className="muted-dot">·</span> {selected.format.toUpperCase()}</span><h1>{selected.title}</h1><p className="detail-byline">{t.by} <strong>{selected.creator}</strong> <span>·</span> {selected.country}</p><p className="detail-description">{selected.description}</p><div className="detail-tags"><span>{selected.language}</span><span>{selected.format}</span><span>{selected.country}</span></div><div className="detail-facts"><span><strong>{selected.chapters}</strong> {t.chapters}</span><span><strong>{selected.pages}</strong> {t.pages}</span><span><Heart size={16} /> Histoire originale</span></div><div className="detail-purchase"><div><span>Prix de l’œuvre</span><strong>{selected.price.toLocaleString('fr-FR')} <small>FCFA</small></strong></div><button className="button-primary" onClick={() => void openPreview()}>{t.readPreview}<ArrowRight size={16} /></button><p>Aperçu accessible sans achat. Le reste se débloque après achat.</p></div><button className="favorite-action" onClick={() => void toggleFavorite()} disabled={favoriteBusy}><Heart size={16} fill={favorite ? 'currentColor' : 'none'} />{favoriteBusy ? 'Un instant…' : favorite ? 'Dans mes favoris' : 'Ajouter aux favoris'}</button>{favoriteMessage && <p className="auth-message" role="status">{favoriteMessage}</p>}<button className="creator-link" onClick={() => void openCreator(selected.creator)}><span className="creator-avatar">{selected.creator.slice(0, 1)}</span><span><small>CRÉÉ PAR · VOIR LE PROFIL</small><strong>{selected.creator}</strong></span><ChevronRight size={16} /></button></div></div><div className="detail-lower"><span>{t.about}</span><p>{selected.longDescription}</p></div></section>}
 
         {page === 'creator' && <section className="discovery-page creator-page">
           <button className="back-link" onClick={() => setPage('work')}><ArrowLeft size={15} /> Retour à l’œuvre</button>

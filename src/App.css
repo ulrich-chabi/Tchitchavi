@@ -168,6 +168,7 @@
 .detail-purchase {display:grid;grid-template-columns:1fr auto;gap:4px 16px;align-items:center;padding:19px 0;border-bottom:1px solid var(--line)}
 .detail-purchase>div {display:grid;gap:4px;color:var(--soft);font-size:9px}.detail-purchase>div strong {color:var(--ink);font-size:20px}.detail-purchase small {font-size:10px}
 .detail-purchase .button-primary {grid-row:span 2}.detail-purchase>p {grid-column:1/-1;color:var(--soft);font-size:9px}
+.favorite-action {display:inline-flex;align-items:center;gap:8px;min-height:39px;padding:0 13px;border:1px solid var(--line);background:transparent;color:var(--moss);font-size:10px;cursor:pointer}
 .creator-link {display:flex;align-items:center;gap:10px;width:100%;padding:16px 0;border:0;background:none;color:var(--ink);text-align:left;cursor:pointer}
 .creator-avatar {width:34px;height:34px;display:grid;place-items:center;border-radius:50%;color:var(--deep);background:var(--lime);font-family:var(--serif);font-size:17px}
 .creator-page {min-height:68vh}.creator-profile {display:flex;align-items:center;gap:16px;padding:30px 0;border-bottom:1px solid var(--line)}

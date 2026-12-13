@@ -78,3 +78,21 @@ export async function isFollowingCreator(userId: string, creatorName: string) {
   if (error) throw error
   return Boolean(data)
 }
+
+export async function isFavorite(userId: string, workId: string) {
+  if (!authClient) return false
+  const { data, error } = await authClient.from('favorites').select('work_id').eq('user_id', userId).eq('work_id', workId).maybeSingle()
+  if (error) throw error
+  return Boolean(data)
+}
+
+export async function setFavorite(userId: string, workId: string, favorite: boolean) {
+  if (!authClient) throw new Error('Les favoris nécessitent Supabase.')
+  if (favorite) {
+    const { error } = await authClient.from('favorites').insert({ user_id: userId, work_id: workId })
+    if (error) throw error
+  } else {
+    const { error } = await authClient.from('favorites').delete().eq('user_id', userId).eq('work_id', workId)
+    if (error) throw error
+  }
+}
