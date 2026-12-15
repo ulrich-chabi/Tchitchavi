@@ -126,23 +126,42 @@ const assertDemoIds = async (table, ids) => {
   if (error) throw new Error('Vérification des IDs de démonstration impossible (' + table + ') : ' + error.message)
   if ((data ?? []).some((row) => row.is_demo !== true)) throw new Error('ID fictif déjà utilisé par une ligne non fictive dans ' + table + '; arrêt sans remplacement.')
 }
-const { data: listed, error: usersError } = await supabase.auth.admin.listUsers({ page: 1, perPage: 1000 })
-if (usersError) throw new Error('Lecture des comptes de test impossible : ' + usersError.message)
+const assertDemoUniqueRows = async (table, rows, keyColumns) => {
+  if (!rows.length) return
+  const filterColumn = keyColumns[0]
+  const keys = new Set(rows.map((row) => JSON.stringify(keyColumns.map((column) => row[column]))))
+  const values = [...new Set(rows.map((row) => row[filterColumn]))]
+  const columns = [...new Set([...keyColumns, 'is_demo'])]
+  const { data, error } = await supabase.from(table).select(columns.join(',')).in(filterColumn, values)
+  if (error) throw new Error('Vérification des clés fictives impossible (' + table + ') : ' + error.message)
+  const collision = (data ?? []).find((row) => keys.has(JSON.stringify(keyColumns.map((column) => row[column]))) && row.is_demo !== true)
+  if (collision) throw new Error('Une clé de démonstration existe déjà sur une ligne non fictive dans ' + table + '; arrêt sans remplacement.')
+}
+const listedUsers = []
+for (let page = 1; ; page += 1) {
+  const { data, error } = await supabase.auth.admin.listUsers({ page, perPage: 1000 })
+  if (error) throw new Error('Lecture des comptes de test impossible : ' + error.message)
+  listedUsers.push(...data.users)
+  if (data.users.length < 1000) break
+}
 const demoUsers = new Map()
 const credentials = []
 for (const account of demoAccounts) {
   const password = randomBytes(24).toString('base64url')
-  const existing = listed.users.find((user) => user.email?.toLowerCase() === account.email)
+  const existing = listedUsers.find((user) => user.email?.toLowerCase() === account.email)
   let user
   if (existing) {
     if (existing.user_metadata?.is_demo !== true) throw new Error('Adresse de démonstration déjà utilisée par un compte non fictif : ' + account.email)
-    const { data, error } = await supabase.auth.admin.updateUserById(existing.id, {
+    const { data, error } = await supabase.from('profiles').select('is_demo').eq('id', existing.id).maybeSingle()
+    if (error) throw new Error('Vérification du profil de test impossible : ' + error.message)
+    if (!data || data.is_demo !== true) throw new Error('Le profil associé au compte de démonstration contient des données non fictives ou est absent : ' + account.email)
+    const { data: updatedUser, error: updateError } = await supabase.auth.admin.updateUserById(existing.id, {
       password,
       email_confirm: true,
       user_metadata: { ...existing.user_metadata, display_name: account.name, preferred_language: 'fr', is_demo: true },
     })
-    if (error) throw new Error('Mise à jour du compte de test impossible : ' + error.message)
-    user = data.user
+    if (updateError) throw new Error('Mise à jour du compte de test impossible : ' + updateError.message)
+    user = updatedUser.user
   } else {
     const { data, error } = await supabase.auth.admin.createUser({
       email: account.email,
@@ -152,6 +171,9 @@ for (const account of demoAccounts) {
     })
     if (error) throw new Error('Création du compte de test impossible : ' + error.message)
     user = data.user
+    const { data: createdProfile, error: profileError } = await supabase.from('profiles').select('is_demo').eq('id', user.id).maybeSingle()
+    if (profileError) throw new Error('Vérification du profil de test impossible : ' + profileError.message)
+    if (!createdProfile) throw new Error('Profil absent pour le compte de démonstration : ' + account.email)
   }
   demoUsers.set(account.role, user.id)
   credentials.push({ email: account.email, password })
@@ -206,6 +228,7 @@ const genres = genreNames.map((name) => ({
   is_active: true,
   is_demo: true,
 }))
+await assertDemoIds('genres', genres.map((genre) => genre.id))
 const { data: existingGenres, error: existingGenresError } = await supabase.from('genres').select('slug, is_demo').in('slug', genres.map((genre) => genre.slug))
 if (existingGenresError) throw new Error('Vérification des genres fictifs impossible : ' + existingGenresError.message)
 if ((existingGenres ?? []).some((genre) => genre.is_demo !== true)) throw new Error('Un slug de genre réservé à la démo appartient à une ligne réelle; arrêt sans remplacement.')
@@ -213,6 +236,7 @@ const { error: genresError } = await supabase.from('genres').upsert(genres, { on
 if (genresError) throw new Error('Chargement des genres fictifs impossible : ' + genresError.message)
 const genreIdByName = new Map(genres.map((genre) => [genre.name_fr, genre.id]))
 const workGenres = demoWorks.map((work) => ({ work_id: stableId(work.id), genre_id: genreIdByName.get(work.genre), is_demo: true }))
+await assertDemoUniqueRows('work_genres', workGenres, ['work_id', 'genre_id'])
 const { error: workGenresError } = await supabase.from('work_genres').upsert(workGenres, { onConflict: 'work_id,genre_id' })
 if (workGenresError) throw new Error('Association des genres impossible : ' + workGenresError.message)
 
@@ -224,6 +248,7 @@ const workPrices = demoWorks.flatMap((work, index) => [
   { work_id: stableId(work.id), currency: 'EUR', amount: 3 + index % 5, is_demo: true },
   { work_id: stableId(work.id), currency: 'USD', amount: 4 + index % 5, is_demo: true },
 ])
+await assertDemoUniqueRows('work_prices', workPrices, ['work_id', 'currency'])
 const { error: pricesError } = await supabase.from('work_prices').upsert(workPrices, { onConflict: 'work_id,currency' })
 if (pricesError) throw new Error('Chargement des prix fictifs impossible : ' + pricesError.message)
 
@@ -290,10 +315,13 @@ const libraryRows = demoPurchases.map((purchase) => ({
   purchase_id: purchase.id,
   is_demo: true,
 }))
+await assertDemoIds('library_entries', libraryRows.map((row) => row.id))
+await assertDemoUniqueRows('library_entries', libraryRows, ['purchase_id'])
 const { error: libraryError } = await supabase.from('library_entries').upsert(libraryRows, { onConflict: 'purchase_id' })
 if (libraryError) throw new Error('Chargement de la bibliothèque fictive impossible : ' + libraryError.message)
 
 const demoFavorites = [{ user_id: readerId, work_id: stableId(demoWorks[2].id), is_demo: true }]
+await assertDemoUniqueRows('favorites', demoFavorites, ['user_id', 'work_id'])
 const { error: favoritesError } = await supabase.from('favorites').upsert(demoFavorites, { onConflict: 'user_id,work_id' })
 if (favoritesError) throw new Error('Chargement des favoris fictifs impossible : ' + favoritesError.message)
 
@@ -316,6 +344,7 @@ const demoWallets = demoCreators.map((creator, index) => ({
   creator_id: stableId(creator.id), currency: 'XOF', available_balance: 2500 + index * 500,
   pending_balance: index * 150, lifetime_earnings: 8000 + index * 2200, is_demo: true,
 }))
+await assertDemoUniqueRows('creator_wallets', demoWallets, ['creator_id', 'currency'])
 const { error: walletsError } = await supabase.from('creator_wallets').upsert(demoWallets, { onConflict: 'creator_id,currency', ignoreDuplicates: true })
 if (walletsError) throw new Error('Chargement des revenus fictifs impossible : ' + walletsError.message)
 

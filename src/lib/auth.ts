@@ -51,7 +51,9 @@ export async function signOut() {
 }
 
 export type LibraryWork = { id: string; title: string; creator_name: string; added_at: string; page_number: number | null; chapter_id: string | null; progress_percent: number | null; work: Work }
+export type ReaderPreorder = { id: string; work_id: string; status: 'paid' | 'fulfilled' | 'cancelled' | 'refunded' | 'pending'; amount: number; currency: string; created_at: string; work_title: string }
 export type ReaderShelf = { id: string; name: string; is_public: boolean; works: Work[] }
+export type ReaderPublicProfile = { handle: string; display_name: string; biography: string; shelves: ReaderShelf[] }
 
 function mapCatalogWork(row: any): Work {
   return {
@@ -70,11 +72,12 @@ function mapCatalogWork(row: any): Work {
     art: row.cover_style,
     mark: row.cover_mark,
     is_demo: row.is_demo,
+    reader_effect: row.reader_effect,
   }
 }
 
-const workSelection = 'id,title,creator_name,country,genre,format,language,price,chapter_count,page_count,description,long_description,cover_style,cover_mark,is_demo'
-type CatalogWorkRow = { id: string; title: string; creator_name: string; country: string; genre: string; format: string; language: string; price: number; chapter_count: number; page_count: number; description: string; long_description: string; cover_style: string; cover_mark: string; is_demo: boolean }
+const workSelection = 'id,title,creator_name,country,genre,format,language,price,chapter_count,page_count,description,long_description,cover_style,cover_mark,is_demo,reader_effect'
+type CatalogWorkRow = { id: string; title: string; creator_name: string; country: string; genre: string; format: string; language: string; price: number; chapter_count: number; page_count: number; description: string; long_description: string; cover_style: string; cover_mark: string; is_demo: boolean; reader_effect: 'none' | 'fade' | 'slide' }
 
 export async function fetchLibrary(): Promise<LibraryWork[]> {
   if (!authClient) return []
@@ -103,6 +106,18 @@ export async function fetchLibrary(): Promise<LibraryWork[]> {
     chapter_id: progressByWork.get(entry.id)?.chapter_id ?? null,
     progress_percent: progressByWork.get(entry.id)?.progress_percent ?? null,
   }))
+}
+
+export async function fetchReaderPreorders(): Promise<ReaderPreorder[]> {
+  if (!authClient) return []
+  const { data, error } = await authClient.from('preorders')
+    .select('id,work_id,status,amount,currency,created_at,works(title)')
+    .order('created_at', { ascending: false }).limit(50)
+  if (error) throw error
+  return (data ?? []).map((row: any) => ({
+    id: row.id, work_id: row.work_id, status: row.status, amount: row.amount,
+    currency: row.currency, created_at: row.created_at, work_title: row.works?.title ?? 'Œuvre en préparation',
+  })) as ReaderPreorder[]
 }
 
 export async function fetchFavorites(): Promise<Work[]> {
@@ -136,6 +151,49 @@ export async function fetchReaderShelves(): Promise<ReaderShelf[]> {
       return work ? [mapCatalogWork(work)] : []
     }),
   }))
+}
+
+export async function fetchPublicReaderShelf(shelfId: string): Promise<ReaderShelf | null> {
+  if (!authClient) return null
+  const { data: shelf, error: shelfError } = await authClient.from('shelves').select('id,name,is_public').eq('id', shelfId).eq('is_public', true).eq('is_demo', false).maybeSingle()
+  if (shelfError) throw shelfError
+  if (!shelf) return null
+  const { data: items, error: itemsError } = await authClient.from('shelf_items')
+    .select('position,works(' + workSelection + ')').eq('shelf_id', shelfId).eq('is_demo', false).order('position', { ascending: true })
+  if (itemsError) throw itemsError
+  const rows = (items ?? []) as unknown as Array<{ works: CatalogWorkRow | CatalogWorkRow[] | null }>
+  return { id: shelf.id, name: shelf.name, is_public: true, works: rows.flatMap((item) => {
+    const work = Array.isArray(item.works) ? item.works[0] : item.works
+    return work ? [mapCatalogWork(work)] : []
+  }) }
+}
+
+export async function fetchReaderPublicProfile(handle: string): Promise<ReaderPublicProfile | null> {
+  if (!authClient) return null
+  const cleanHandle = handle.trim().toLowerCase()
+  const { data: profile, error } = await authClient.from('reader_public_profiles')
+    .select('user_id,handle,display_name,biography').eq('handle', cleanHandle).eq('is_public', true).maybeSingle()
+  if (error) throw error
+  if (!profile) return null
+  const { data: shelves, error: shelvesError } = await authClient.from('shelves')
+    .select('id').eq('user_id', profile.user_id).eq('is_public', true).eq('is_demo', false).order('created_at', { ascending: false }).limit(20)
+  if (shelvesError) throw shelvesError
+  const publicShelves = await Promise.all((shelves ?? []).map((shelf) => fetchPublicReaderShelf(shelf.id)))
+  return { handle: profile.handle, display_name: profile.display_name, biography: profile.biography, shelves: publicShelves.filter((shelf): shelf is ReaderShelf => Boolean(shelf)) }
+}
+
+export async function saveReaderPublicProfile(userId: string, profile: { handle: string; display_name: string; biography: string; is_public: boolean }) {
+  if (!authClient) throw new Error('Le profil lecteur public nécessite Supabase.')
+  const value = { user_id: userId, handle: profile.handle.trim().toLowerCase(), display_name: profile.display_name.trim(), biography: profile.biography.trim(), is_public: profile.is_public, updated_at: new Date().toISOString() }
+  if (!/^[a-z0-9][a-z0-9-]{2,29}$/.test(value.handle) || value.display_name.length < 1 || value.display_name.length > 80 || value.biography.length > 280) throw new Error('Vérifiez l’identifiant, le nom affiché et la biographie.')
+  const { error } = await authClient.from('reader_public_profiles').upsert(value, { onConflict: 'user_id' })
+  if (error) throw error
+}
+
+export async function setReaderShelfPublic(shelfId: string, isPublic: boolean) {
+  if (!authClient) throw new Error('Le partage des étagères nécessite Supabase.')
+  const { error } = await authClient.from('shelves').update({ is_public: isPublic, updated_at: new Date().toISOString() }).eq('id', shelfId)
+  if (error) throw error
 }
 
 export async function createReaderShelf(userId: string, name: string) {

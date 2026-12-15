@@ -1,7 +1,7 @@
-import { corsHeaders } from 'npm:@supabase/supabase-js/cors'
+import { withCors } from '../_shared/cors.ts'
 import { createClient } from 'npm:@supabase/supabase-js@2'
 
-const headers = { ...corsHeaders, 'Cache-Control': 'no-store' }
+const headers = { 'Cache-Control': 'no-store' }
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 
 function reply(body: unknown, status = 200) {
@@ -23,7 +23,7 @@ async function hashIdentity(secret: string, identity: string) {
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('')
 }
 
-Deno.serve(async (request) => {
+Deno.serve(withCors(async (request) => {
   if (request.method === 'OPTIONS') return new Response('ok', { headers })
   if (request.method !== 'POST') return reply({ error: 'Méthode non autorisée.' }, 405)
 
@@ -75,7 +75,7 @@ Deno.serve(async (request) => {
   }
   if (new TextEncoder().encode(rawBody).length > 2048) return reply({ error: 'Requête trop volumineuse.' }, 413)
 
-  let body: { work_id?: unknown; chapter_id?: unknown }
+  let body: { work_id?: unknown; chapter_id?: unknown; device_id?: unknown; offline_download?: unknown }
   try {
     body = JSON.parse(rawBody)
   } catch {
@@ -84,6 +84,8 @@ Deno.serve(async (request) => {
   if (typeof body.work_id !== 'string' || !uuidPattern.test(body.work_id)) {
     return reply({ error: 'Œuvre introuvable.' }, 404)
   }
+  if (body.offline_download !== undefined && typeof body.offline_download !== 'boolean') return reply({ error: 'Requête invalide.' }, 400)
+  if (body.offline_download === true && !userId) return reply({ error: 'Connectez-vous pour télécharger un chapitre.' }, 401)
   if (body.chapter_id !== undefined && (typeof body.chapter_id !== 'string' || !uuidPattern.test(body.chapter_id))) {
     return reply({ error: 'Chapitre invalide.' }, 400)
   }
@@ -108,6 +110,8 @@ Deno.serve(async (request) => {
   if (chapterError || !chapter) return reply({ error: 'Aucun aperçu disponible.' }, 404)
 
   let hasPurchase = false
+  let hasWorkPurchase = false
+  let hasChapterPurchase = false
   let hasPass = false
   if (userId) {
     const [workPurchase, chapterPurchase] = await Promise.all([
@@ -115,7 +119,9 @@ Deno.serve(async (request) => {
       admin.from('purchases').select('id').eq('user_id', userId).eq('chapter_id', chapter.id).eq('status', 'paid').limit(1),
     ])
     if (workPurchase.error || chapterPurchase.error) return reply({ error: 'Vérification des droits impossible.' }, 503)
-    hasPurchase = Boolean(workPurchase.data?.length || chapterPurchase.data?.length)
+    hasWorkPurchase = Boolean(workPurchase.data?.length)
+    hasChapterPurchase = Boolean(chapterPurchase.data?.length)
+    hasPurchase = hasWorkPurchase || hasChapterPurchase
     if (work.pass_eligible && work.status === 'published') {
       const { data: subscriptions, error: passError } = await admin.from('pass_subscriptions').select('id')
         .eq('user_id', userId).eq('status', 'active').eq('is_demo', false).gt('period_end', new Date().toISOString())
@@ -131,20 +137,43 @@ Deno.serve(async (request) => {
     .select('page_number,storage_path,is_preview')
     .eq('chapter_id', chapter.id)
     .order('page_number', { ascending: true })
-    .limit(12)
   if (pagesError) return reply({ error: 'Lecture indisponible.' }, 503)
 
-  const hasFullAccess = hasPurchase || hasPass
+  const hasFullAccess = hasWorkPurchase || hasChapterPurchase || hasPass
+  if (body.offline_download === true && !(hasWorkPurchase || hasChapterPurchase)) {
+    return reply({ error: 'Le téléchargement hors ligne est réservé aux chapitres achetés.' }, 403)
+  }
   const accessiblePages = (pages ?? []).filter((page) => page.is_preview || chapter.is_free_preview || hasFullAccess)
   if (!accessiblePages.length) return reply({ error: 'Aucun aperçu gratuit disponible.' }, 404)
 
+  const signedUrlTtl = body.offline_download === true ? 600 : 90
   const signedPages = await Promise.all(accessiblePages.map(async (page) => {
-    const { data, error } = await admin.storage.from('work-pages').createSignedUrl(page.storage_path, 90)
+    const { data, error } = await admin.storage.from('work-pages').createSignedUrl(page.storage_path, signedUrlTtl)
     if (error || !data?.signedUrl) return null
     return { page_number: page.page_number, signed_url: data.signedUrl }
   }))
   const result = signedPages.filter((page): page is { page_number: number; signed_url: string } => page !== null)
   if (!result.length) return reply({ error: 'Lecture indisponible.' }, 503)
 
-  return reply({ pages: result, expires_in: 90, access: hasPurchase ? 'purchased' : hasPass ? 'pass' : 'preview', watermark_id: hasFullAccess ? userId : null, chapter_id: chapter.id, chapter_number: chapter.chapter_number, chapter_title: chapter.title })
-})
+  // Aggregate successful public preview starts without storing a reader identifier.
+  if (!hasFullAccess && work.status === 'published') {
+    try { await admin.rpc('record_creator_preview_start', { p_work_id: work.id }) }
+    catch { /* Analytics must not interrupt a valid reading session. */ }
+  }
+
+  if (hasFullAccess && userId) {
+    if (typeof body.device_id !== 'string' || !uuidPattern.test(body.device_id)) {
+      return reply({ error: 'Identifiant de cet appareil indisponible. Réessayez après avoir actualisé la page.' }, 400)
+    }
+    const deviceHash = await hashIdentity(serviceKey, 'reader-device:' + userId + ':' + body.device_id)
+    const { data: device, error: deviceError } = await admin.rpc('register_authorized_reader_device', {
+      p_user_id: userId,
+      p_device_fingerprint_hash: deviceHash,
+      p_label: 'Navigateur web',
+    })
+    if (deviceError) return reply({ error: 'Vérification des appareils autorisés impossible.' }, 503)
+    if (!device?.allowed) return reply({ error: 'Limite de trois appareils atteinte. Révoquez-en un depuis votre compte, puis réessayez.' }, 403)
+  }
+
+  return reply({ pages: result, expires_in: signedUrlTtl, access: hasPurchase ? 'purchased' : hasPass ? 'pass' : 'preview', watermark_id: hasFullAccess ? userId : null, chapter_id: chapter.id, chapter_number: chapter.chapter_number, chapter_title: chapter.title })
+}))

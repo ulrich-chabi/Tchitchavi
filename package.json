@@ -8,8 +8,10 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && node scripts/generate-sitemap.mjs",
     "lint": "oxlint",
+    "edge:check": "npx --yes deno check supabase/functions/ai-assistant/index.ts supabase/functions/create-bundle-checkout/index.ts supabase/functions/create-chapter-checkout/index.ts supabase/functions/create-checkout/index.ts supabase/functions/create-pass-subscription/index.ts supabase/functions/create-preorder/index.ts supabase/functions/create-tip/index.ts supabase/functions/get-preview-pages/index.ts supabase/functions/payment-webhook/index.ts",
+    "test": "node --test",
     "preview": "vite preview",
     "seed": "node scripts/seed.mjs",
     "seed:clean": "node scripts/seed-clean.mjs"
@@ -17,6 +19,7 @@
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",
     "lucide-react": "^1.91.0",
+    "pdfjs-dist": "^6.5.438",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

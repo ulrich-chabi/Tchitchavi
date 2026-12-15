@@ -1,0 +1,158 @@
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import { test } from 'node:test'
+
+const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8')
+
+async function migrations() {
+  const names = [
+    '20261213000100_catalogue_public_rls.sql',
+    '20261213000200_private_pages_and_purchases.sql',
+    '20261213000300_reader_creator_platform_tables.sql',
+    '20261213000400_creator_publishing_access.sql',
+    '20261213000500_simulated_checkout.sql',
+    '20261213000600_creator_dashboard_metrics.sql',
+    '20261213000700_creator_work_prices.sql',
+    '20261213000800_report_moderation.sql',
+    '20261213000900_publication_integrity_guards.sql',
+    '20261213001000_creator_withdrawals.sql',
+    '20261213001100_admin_platform_settings.sql',
+    '20261213001200_simulated_reading_pass.sql',
+    '20261213001300_simulated_preorders.sql',
+    '20261213001400_simulated_chapter_purchases.sql',
+    '20261213001500_reader_device_limit.sql',
+    '20261213001600_simulated_creator_tips.sql',
+    '20261213001700_reader_release_notifications.sql',
+    '20261213001800_simulated_creator_bundles.sql',
+    '20261213001900_editorial_curation.sql',
+    '20261213002000_admin_user_roles.sql',
+    '20261213002100_reader_public_profiles.sql',
+    '20261213002200_creator_reader_effects.sql',
+    '20261213002300_reader_referral_credits.sql',
+    '20261213002400_creator_preview_analytics.sql',
+    '20261213002500_public_work_popularity.sql',
+    '20261215000100_west_africa_payment_webhooks.sql',
+  ]
+  return (await Promise.all(names.map((name) => read(`supabase/migrations/${name}`)))).join('\n')
+}
+
+test('every table declared by a migration enables row-level security', async () => {
+  const sql = await migrations()
+  const tables = new Set([...sql.matchAll(/create\s+table\s+(?:if\s+not\s+exists\s+)?(public|private)\.([a-z_][a-z0-9_]*)/gi)].map((match) => `${match[1].toLowerCase()}.${match[2].toLowerCase()}`))
+  const secured = new Set([...sql.matchAll(/alter\s+table\s+(public|private)\.([a-z_][a-z0-9_]*)\s+enable\s+row\s+level\s+security/gi)].map((match) => `${match[1].toLowerCase()}.${match[2].toLowerCase()}`))
+  const publicTables = [...tables].filter((table) => table.startsWith('public.'))
+  const policyTables = new Set([...sql.matchAll(/create\s+policy\s+(?:"[^"]+"|[a-z_][a-z0-9_]*)\s+on\s+(public|private)\.([a-z_][a-z0-9_]*)/gi)].map((match) => `${match[1].toLowerCase()}.${match[2].toLowerCase()}`))
+  assert.ok(tables.size > 0, 'migration table declarations must be discovered')
+  assert.deepEqual([...tables].filter((table) => !secured.has(table)), [], 'tables missing RLS')
+  assert.deepEqual(publicTables.filter((table) => !policyTables.has(table)), [], 'public tables without a declared policy')
+})
+
+test('published page files stay private and preview access is server-signed with short expiry', async () => {
+  const [config, sql, edge] = await Promise.all([
+    read('supabase/config.toml'), migrations(), read('supabase/functions/get-preview-pages/index.ts'),
+  ])
+  assert.match(config, /\[storage\.buckets\.work-pages\][\s\S]*?public\s*=\s*false/)
+  assert.match(sql, /private_page_objects_have_no_client_access[\s\S]*?using\s*\(bucket_id\s*=\s*'work-pages'\s+and\s+false\)/)
+  assert.match(sql, /anonymous_cannot_read_private_page_objects[\s\S]*?using\s*\(bucket_id\s*=\s*'work-pages'\s+and\s+false\)/)
+  assert.match(edge, /createSignedUrl\(page\.storage_path,\s*signedUrlTtl\)/)
+  assert.match(edge, /body\.offline_download\s*===\s*true\s*\?\s*600\s*:\s*90/)
+  assert.match(edge, /const accessiblePages\s*=\s*\(pages\s*\?\?\s*\[\]\)\.filter\(\(page\)\s*=>\s*page\.is_preview\s*\|\|\s*chapter\.is_free_preview\s*\|\|\s*hasFullAccess\)/)
+})
+
+test('seed and cleanup require explicit demo opt-in before mutations', async () => {
+  const [seed, clean] = await Promise.all([read('scripts/seed.mjs'), read('scripts/seed-clean.mjs')])
+  for (const [name, source] of [['seed', seed], ['seed-clean', clean]]) {
+    assert.match(source, /TCHITCHAVI_DEMO_MUTATIONS !== 'approved'/, `${name} must require the demo opt-in`)
+    assert.match(source, /VITE_SUPABASE_URL/, `${name} must require an explicit backend URL`)
+    assert.match(source, /SUPABASE_SERVICE_ROLE_KEY/, `${name} must require a server key`)
+  }
+})
+
+test('fictional catalogue contains 25 works and 12 fictional creators', async () => {
+  const source = await read('src/data/demoWorks.ts')
+  const creatorBlock = source.match(/export const demoCreators:[\s\S]*?\n\]/)?.[0]
+  const storyBlock = source.match(/const stories\s*=\s*\[[\s\S]*?\n\] as const/)?.[0]
+  assert.ok(creatorBlock, 'creator data declaration must exist')
+  assert.ok(storyBlock, 'story data declaration must exist')
+  assert.equal([...creatorBlock.matchAll(/\{\s*id:\s*'creator-/g)].length, 12)
+  assert.equal([...storyBlock.matchAll(/^\s*\[/gm)].length, 25)
+  assert.match(creatorBlock, /is_demo:\s*true/)
+  assert.match(source, /is_demo:\s*true/)
+})
+
+test('SPA deployment rewrites exist for Vercel, Netlify, and Cloudflare Pages', async () => {
+  const [vercel, netlify, cloudflare] = await Promise.all([
+    read('vercel.json'), read('netlify.toml'), read('public/_redirects'),
+  ])
+  assert.match(vercel, /"rewrites"/)
+  assert.match(netlify, /from\s*=\s*"\/\*"[\s\S]*to\s*=\s*"\/index\.html"/)
+  assert.match(cloudflare, /^\/\*\s+\/index\.html\s+200/m)
+})
+
+test('primary, footer, and trust navigation use addressable links', async () => {
+  const [app, trust] = await Promise.all([read('src/App.tsx'), read('src/components/TrustCenter.tsx')])
+  for (const path of ['/conditions', '/remboursements', '/confidentialite', '/cookies', '/regles-contenu', '/droits-auteur', '/createurs']) {
+    assert.ok(app.includes(`'${path}'`), `trust route ${path} must have a stable path`)
+  }
+  assert.match(app, /<a className=\{page === 'discover' \? 'active' : ''\}[^>]+href="\/decouvrir"/)
+  assert.match(app, /<a className="brand" href="\/"/)
+  assert.match(app, /<a key=\{topic\} href=\{trustPaths\[topic\]\}/)
+  assert.match(trust, /<a className="back-link" href="\/"/)
+  assert.match(app, /id="creators"/)
+  assert.match(app, /initialParams\.get\('createur'\)/)
+  assert.match(app, /url\.searchParams\.set\('createur', name\)/)
+  assert.match(app, /className="creator-spotlight-card" href=\{'\/\?createur='/)
+})
+
+test('referral credit settings start at zero in all requested currencies', async () => {
+  const sql = await read('supabase/migrations/20261213002300_reader_referral_credits.sql')
+  assert.match(sql, /values\s*\('XOF',\s*0\),\s*\('NGN',\s*0\),\s*\('KES',\s*0\),\s*\('EUR',\s*0\),\s*\('USD',\s*0\)/i)
+})
+
+test('mobile text follows the 16 px body and 1.4–1.6 line-height rule', async () => {
+  const css = await read('src/App.css')
+  const mobileRules = css.match(/@media\s*\(max-width:\s*640px\)[\s\S]*?\n\}/g) ?? []
+  const typography = mobileRules.join('\n')
+  assert.match(typography, /\.site-shell\s+p\s*\{[^}]*font-size:\s*16px[^}]*line-height:\s*1\.5/)
+  assert.match(typography, /\.site-shell\s+h1,\.site-shell\s+h2\s*\{[^}]*line-height:\s*1\.1/)
+  assert.match(typography, /\.site-shell\s+input,\.site-shell\s+select,\.site-shell\s+textarea\s*\{[^}]*font-size:\s*16px/)
+})
+
+test('public popularity ordering exposes ranked public work IDs, not purchase counts or buyers', async () => {
+  const [sql, catalog] = await Promise.all([read('supabase/migrations/20261213002500_public_work_popularity.sql'), read('src/lib/catalog.ts')])
+  assert.match(sql, /security\s+definer[\s\S]*?set\s+search_path\s*=\s*''/i)
+  assert.match(sql, /p\.status\s*=\s*'paid'[\s\S]*?not\s+p\.is_demo[\s\S]*?w\.status\s*=\s*'published'/i)
+  assert.match(sql, /returns\s+table\s*\(work_id\s+uuid\)/i)
+  assert.doesNotMatch(sql, /returns\s+table\s*\([^)]*(?:count|user_id)/i)
+  assert.match(catalog, /rpc\('get_public_work_popularity'\)/)
+})
+
+test('dark mode keeps high-contrast ink on lime accents and mobile menu does not float over content', async () => {
+  const [css, app] = await Promise.all([read('src/App.css'), read('src/App.tsx')])
+  assert.match(css, /--ink-on-lime:/)
+  assert.match(css, /\.demo-stamp\s*\{[^}]*color:var\(--ink-on-lime\)/)
+  assert.match(css, /\.button-light\s*\{[^}]*color:var\(--ink-on-lime\)/)
+  assert.doesNotMatch(css, /\.site-header\s+\.menu-toggle\s*\{[^}]*position:fixed/)
+  assert.match(app, /<Cover work=\{work\} className="card-cover" hideFormat \/>/)
+  assert.match(app, /<Cover work=\{work\} className="curated-cover" artOnly \/>/)
+})
+
+test('West Africa & Benin payment webhooks verify HMAC signatures and enforce idempotency', async () => {
+  const [payments, webhook, sql, demo] = await Promise.all([
+    read('supabase/functions/_shared/payments.ts'),
+    read('supabase/functions/payment-webhook/index.ts'),
+    read('supabase/migrations/20261215000100_west_africa_payment_webhooks.sql'),
+    read('src/data/demoWorks.ts'),
+  ])
+  assert.match(payments, /verifyFedaPaySignature/)
+  assert.match(payments, /verifyWaveSignature/)
+  assert.match(payments, /timingSafeEqualHex/)
+  assert.match(webhook, /X-FEDAPAY-SIGNATURE/)
+  assert.match(webhook, /Wave-Signature/)
+  assert.match(webhook, /payment_webhook_events/)
+  assert.match(webhook, /complete_provider_purchase/)
+  assert.match(sql, /create table if not exists private\.payment_webhook_events/i)
+  assert.match(sql, /alter table private\.payment_webhook_events enable row level security/i)
+  assert.match(sql, /unique \(provider, event_id\)/i)
+  assert.match(demo, /'Bénin'/)
+})

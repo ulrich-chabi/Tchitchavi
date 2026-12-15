@@ -52,3 +52,15 @@ verify_jwt = false
 
 [functions.create-pass-subscription]
 verify_jwt = true
+
+[functions.create-preorder]
+verify_jwt = true
+
+[functions.create-chapter-checkout]
+verify_jwt = true
+
+[functions.create-bundle-checkout]
+verify_jwt = true
+
+[functions.create-tip]
+verify_jwt = true

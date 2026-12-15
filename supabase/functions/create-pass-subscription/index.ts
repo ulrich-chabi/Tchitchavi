@@ -1,13 +1,13 @@
-import { corsHeaders } from 'npm:@supabase/supabase-js/cors'
+import { withCors } from '../_shared/cors.ts'
 import { createClient } from 'npm:@supabase/supabase-js@2'
 
-const headers = { ...corsHeaders, 'Cache-Control': 'no-store' }
+const headers = { 'Cache-Control': 'no-store' }
 const currencies = new Set(['XOF', 'NGN', 'KES', 'EUR', 'USD'])
 function reply(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { ...headers, 'Content-Type': 'application/json' } })
 }
 
-Deno.serve(async (request) => {
+Deno.serve(withCors(async (request) => {
   if (request.method === 'OPTIONS') return new Response('ok', { headers })
   if (request.method !== 'POST') return reply({ error: 'Méthode non autorisée.' }, 405)
   if ((Deno.env.get('PAYMENT_PROVIDER') ?? 'simulated') !== 'simulated' || Deno.env.get('ALLOW_SIMULATED_PAYMENTS') !== 'true') {
@@ -36,4 +36,4 @@ Deno.serve(async (request) => {
     return reply({ error: 'Le Pass simulé n’a pas pu être activé. Réessayez.' }, 503)
   }
   return reply({ ...data, provider: 'simulated', simulation_notice: 'Simulation uniquement : aucun paiement réel n’a été effectué.' })
-})
+}))

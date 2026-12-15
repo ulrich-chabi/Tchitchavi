@@ -1,7 +1,7 @@
-import { corsHeaders } from 'npm:@supabase/supabase-js/cors'
+import { withCors } from '../_shared/cors.ts'
 import { createClient } from 'npm:@supabase/supabase-js@2'
 
-const headers = { ...corsHeaders, 'Cache-Control': 'no-store' }
+const headers = { 'Cache-Control': 'no-store' }
 type Mode = 'recommendations' | 'creator_copy' | 'translate' | 'review_translation'
 
 function reply(body: unknown, status = 200) {
@@ -38,7 +38,7 @@ async function askModel(model: string, apiKey: string, endpoint: string, instruc
   } finally { clearTimeout(timeout) }
 }
 
-Deno.serve(async (request) => {
+Deno.serve(withCors(async (request) => {
   if (request.method === 'OPTIONS') return new Response('ok', { headers })
   if (request.method !== 'POST') return reply({ error: 'Méthode non autorisée.' }, 405)
   const length = Number(request.headers.get('Content-Length') ?? 0)
@@ -168,4 +168,4 @@ Deno.serve(async (request) => {
     if (saveError) throw new Error('translation_save_failed')
     return reply({ mode, example: false, status: 'automatic', translation_id: translation.id, segments: result.segments })
   } catch { return reply({ error: 'La traduction automatique n’a pas pu être créée.' }, 503) }
-})
+}))
