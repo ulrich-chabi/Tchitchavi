@@ -2,7 +2,7 @@ import { ArrowRight, BookOpen, Flame, Sparkles } from 'lucide-react'
 import { useState, type CSSProperties } from 'react'
 import { WorkCard } from '../components/WorkCard'
 import { demoCreators, HERO_SPOTLIGHT_IDS, type Work } from '../data/demoWorks'
-import { countryLabels, demoPricesByCurrency, formatLabels, genreLabels, uiCopy, type Language } from '../data/i18n'
+import { formatLabels, formatWorkPrice, genreLabels, uiCopy, type Language } from '../data/i18n'
 import { creatorPath, followInternalLink, formatClass, workPath } from '../lib/routing'
 
 type HomePageProps = {
@@ -17,19 +17,10 @@ type HomePageProps = {
 }
 
 const FORMAT_TILES = [
-  { key: 'Manga', color: '#FF5336' },
-  { key: 'Webtoon', color: '#1ED2A0' },
-  { key: 'BD', color: '#F5B82E' },
+  { key: 'Scans', color: '#FF5336' },
+  { key: 'Manhua', color: '#1ED2A0' },
   { key: 'Comics', color: '#9280FF' },
-]
-
-const PAYMENT_CHANNELS = [
-  'MTN MoMo',
-  'Moov Money',
-  'Celtiis Cash',
-  'Wave',
-  'Orange Money',
-  'Visa / Mastercard',
+  { key: 'One-Shot', color: '#F5B82E' },
 ]
 
 export function HomePage({
@@ -57,24 +48,24 @@ export function HomePage({
     count: works.filter((w) => w.creator === creator.name).length,
   }))
 
+  const heroIsFreeOrUnlocked = heroWork && (heroWork.price <= 0 || unlockedIds.includes(heroWork.id))
+
   return (
     <>
-      {/* 1. CINEMA-MANGA INTERACTIVE SPOTLIGHT HERO */}
+      {/* 1. CINEMA SPOTLIGHT HERO */}
       {heroWork && (
         <section
           className="hero-spotlight"
-          style={{ '--hero-accent': heroWork.accentHex } as CSSProperties}
+          style={{ '--hero-accent': heroWork.accentHex ?? '#FF5336' } as CSSProperties}
         >
           <div className="hero-backdrop" aria-hidden="true">
-            {heroWork.coverImage && (
-              <img
-                className="hero-backdrop-img"
-                src={heroWork.coverImage}
-                alt=""
-                width={720}
-                height={1080}
-              />
-            )}
+            <img
+              className="hero-backdrop-img"
+              src={heroWork.coverImage}
+              alt=""
+              width={720}
+              height={1080}
+            />
             <div className="hero-backdrop-overlay" />
           </div>
 
@@ -87,11 +78,8 @@ export function HomePage({
                   <span className={formatClass(heroWork.format)}>
                     {formatLabels[language][heroWork.format] ?? heroWork.format}
                   </span>
-                  <span className="hero-country-pill">
+                  <span className="hero-genre-pill">
                     {genreLabels[language][heroWork.genre] ?? heroWork.genre}
-                  </span>
-                  <span className="hero-country-pill">
-                    {countryLabels[language][heroWork.country] ?? heroWork.country}
                   </span>
                   {heroWork.is_demo && <span className="demo-stamp">{t.demoTag}</span>}
                 </div>
@@ -103,16 +91,16 @@ export function HomePage({
 
                 <div className="hero-meta-row">
                   <span>
-                    {t.byWord}{' '}
-                    <strong>{heroWork.creator}</strong>
+                    {t.byWord} <strong>{heroWork.creator}</strong>
                   </span>
                   <span>·</span>
                   <span>
-                    <strong>{heroWork.chapters}</strong> {t.chaptersWord}
+                    <strong>{heroWork.chapters}</strong>{' '}
+                    {heroWork.chapters === 1 ? t.chapterSingular : t.chaptersWord}
                   </span>
                   <span>·</span>
                   <strong className="hero-meta-price">
-                    {demoPricesByCurrency(heroWork.price, 'XOF')}
+                    {formatWorkPrice(heroWork.price, language)}
                   </strong>
                 </div>
 
@@ -123,7 +111,7 @@ export function HomePage({
                     onClick={() => onReadPreview(heroWork)}
                   >
                     <BookOpen size={17} aria-hidden="true" />
-                    {t.heroReadPreview}
+                    {heroIsFreeOrUnlocked ? t.heroReadNow : t.heroReadPreview}
                   </button>
                   <a
                     className="btn-secondary"
@@ -147,15 +135,13 @@ export function HomePage({
                         aria-pressed={idx === activeIndex}
                         onClick={() => setActiveIndex(idx)}
                       >
-                        {item.coverImage && (
-                          <img
-                            src={item.coverImage}
-                            alt=""
-                            width={132}
-                            height={198}
-                            fetchPriority={idx === activeIndex ? undefined : 'low'}
-                          />
-                        )}
+                        <img
+                          src={item.coverImage}
+                          alt=""
+                          width={132}
+                          height={198}
+                          fetchPriority={idx === activeIndex ? undefined : 'low'}
+                        />
                       </button>
                     ))}
                   </div>
@@ -174,21 +160,17 @@ export function HomePage({
                       {formatLabels[language][heroWork.format] ?? heroWork.format}
                     </span>
                   </div>
-                  {heroWork.coverImage && (
-                    <img
-                      src={heroWork.coverImage}
-                      alt={heroWork.title}
-                      width={720}
-                      height={1080}
-                      fetchPriority="high"
-                    />
-                  )}
+                  <img
+                    src={heroWork.coverImage}
+                    alt={heroWork.title}
+                    width={720}
+                    height={1080}
+                    fetchPriority="high"
+                  />
                   <div className="hero-cover-caption">
                     <div>
                       <strong>{heroWork.title}</strong>
-                      <span>
-                        {heroWork.creator} · {countryLabels[language][heroWork.country] ?? heroWork.country}
-                      </span>
+                      <span>{heroWork.creator}</span>
                     </div>
                     <Flame size={20} style={{ color: '#F5B82E', flexShrink: 0 }} aria-hidden="true" />
                   </div>
@@ -200,7 +182,7 @@ export function HomePage({
       )}
 
       {/* 2. EXPLORE BY FORMAT STRIP */}
-      <section className="tc-section" style={{ paddingBottom: 24 }}>
+      <section className="tc-section tc-section--compact">
         <div className="tc-container">
           <div className="section-header" style={{ marginBottom: 20 }}>
             <div>
@@ -228,7 +210,7 @@ export function HomePage({
                       {count} {count === 1 ? t.creatorWorkSingular : t.creatorWorksPlural}
                     </span>
                   </div>
-                  <ArrowRight size={20} className="format-tile-arrow" aria-hidden="true" />
+                  <ArrowRight size={19} className="format-tile-arrow" aria-hidden="true" />
                 </a>
               )
             })}
@@ -305,7 +287,7 @@ export function HomePage({
         </div>
       </section>
 
-      {/* 5. CREATORS SPOTLIGHT */}
+      {/* 5. CREATORS SPOTLIGHT — sober, zero screaming country banner */}
       <section className="tc-section" id="creators">
         <div className="tc-container">
           <div className="section-header">
@@ -333,16 +315,9 @@ export function HomePage({
                 onClick={(e) => followInternalLink(e, () => onOpenCreator(creator.name))}
               >
                 <span className="creator-avatar" aria-hidden="true">
-                  {creator.avatarArt ? (
-                    <img src={creator.avatarArt} alt="" width={112} height={112} loading="lazy" />
-                  ) : (
-                    creator.name.slice(0, 1)
-                  )}
+                  <img src={creator.avatarArt} alt="" width={112} height={112} loading="lazy" />
                 </span>
                 <span className="creator-spotlight-copy">
-                  <span className="creator-spotlight-country">
-                    {countryLabels[language][creator.country] ?? creator.country}
-                  </span>
                   <strong>{creator.name}</strong>
                   <p className="creator-spotlight-bio">
                     {language === 'fr' ? creator.bio : creator.bioEn}
@@ -358,8 +333,8 @@ export function HomePage({
         </div>
       </section>
 
-      {/* 6. CREATOR CALLOUT & BENIN/WEST AFRICA PAYMENTS */}
-      <section className="tc-section" style={{ paddingTop: 12 }}>
+      {/* 6. CREATOR CALLOUT — clean, zero premature payment method strip */}
+      <section className="tc-section tc-section--bottom-callout">
         <div className="tc-container">
           <div className="publish-callout">
             <div className="publish-callout-top">
@@ -394,17 +369,6 @@ export function HomePage({
                 <h3>{t.publishStep3Title}</h3>
                 <p>{t.publishStep3Body}</p>
               </article>
-            </div>
-
-            <div className="payments-strip">
-              <span className="payments-strip-label">{t.paymentsBannerLabel}</span>
-              <div className="payment-pills">
-                {PAYMENT_CHANNELS.map((item) => (
-                  <span key={item} className="payment-pill">
-                    {item}
-                  </span>
-                ))}
-              </div>
             </div>
           </div>
         </div>

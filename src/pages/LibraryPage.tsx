@@ -2,7 +2,7 @@ import { ArrowRight, BookOpen } from 'lucide-react'
 import { useState } from 'react'
 import { WorkCard } from '../components/WorkCard'
 import { demoCreators, type Work } from '../data/demoWorks'
-import { countryLabels, uiCopy, type Language } from '../data/i18n'
+import { uiCopy, type Language } from '../data/i18n'
 import { creatorPath, followInternalLink } from '../lib/routing'
 import type { ReadingProgressEntry } from '../state/useLibraryState'
 
@@ -52,7 +52,6 @@ export function LibraryPage({
     const count = works.filter((w) => w.creator === name).length
     return {
       name,
-      country: found?.country ?? 'Bénin',
       bio: found ? (language === 'fr' ? found.bio : found.bioEn) : '',
       avatarArt: found?.avatarArt,
       count,
@@ -61,11 +60,12 @@ export function LibraryPage({
 
   return (
     <div style={{ paddingBottom: 72 }}>
+      {/* Single clean heading — zero redundant "Mon espace lecteur" + "Ma Bibliothèque" */}
       <section className="page-hero-compact">
         <div className="tc-container">
-          <span className="section-kicker">{t.libraryKicker}</span>
           <h1>{t.libraryTitle}</h1>
-          <div className="tc-dialog-notice" style={{ marginTop: 16, maxWidth: 740 }}>
+          <p>{t.librarySub}</p>
+          <div className="tc-dialog-notice" style={{ marginTop: 16, maxWidth: 680 }}>
             {t.libraryDemoNotice}
           </div>
         </div>
@@ -111,8 +111,8 @@ export function LibraryPage({
           </button>
         </div>
 
-        {tab === 'continue' && (
-          continueItems.length === 0 ? (
+        {tab === 'continue' &&
+          (continueItems.length === 0 ? (
             <div className="empty-card">
               <p>{t.libraryEmptyContinue}</p>
               <button type="button" className="btn-primary" onClick={onGoDiscover}>
@@ -126,11 +126,11 @@ export function LibraryPage({
                 return (
                   <div key={work.id} className="progress-card">
                     <div className="progress-card-thumb">
-                      {work.coverImage && <img src={work.coverImage} alt="" width={136} height={204} />}
+                      <img src={work.coverImage} alt="" width={136} height={204} />
                     </div>
                     <div style={{ flex: 1, minWidth: 0 }}>
-                      <strong style={{ fontFamily: 'var(--font-display)', fontSize: 18 }}>{work.title}</strong>
-                      <span style={{ display: 'block', fontSize: 13, color: 'var(--ink-soft)' }}>
+                      <strong className="progress-card-title">{work.title}</strong>
+                      <span className="progress-card-meta">
                         {work.creator} · Page {entry.page} / {entry.totalPages}
                       </span>
                       <div className="progress-bar-track">
@@ -139,7 +139,7 @@ export function LibraryPage({
                     </div>
                     <button
                       type="button"
-                      className="btn-primary"
+                      className="btn-primary progress-card-cta"
                       onClick={() => onResumeWork(work, entry.page)}
                     >
                       <BookOpen size={16} aria-hidden="true" />
@@ -149,11 +149,10 @@ export function LibraryPage({
                 )
               })}
             </div>
-          )
-        )}
+          ))}
 
-        {tab === 'unlocked' && (
-          unlockedWorks.length === 0 ? (
+        {tab === 'unlocked' &&
+          (unlockedWorks.length === 0 ? (
             <div className="empty-card">
               <p>{t.libraryEmptyUnlocked}</p>
               <button type="button" className="btn-primary" onClick={onGoDiscover}>
@@ -163,14 +162,13 @@ export function LibraryPage({
           ) : (
             <div className="work-grid work-grid--4">
               {unlockedWorks.map((work) => (
-                <WorkCard key={work.id} work={work} language={language} unlocked onOpen={onOpenWork} />
+                <WorkCard key={work.id} work={work} language={language} unlocked eager onOpen={onOpenWork} />
               ))}
             </div>
-          )
-        )}
+          ))}
 
-        {tab === 'favorites' && (
-          favoriteWorks.length === 0 ? (
+        {tab === 'favorites' &&
+          (favoriteWorks.length === 0 ? (
             <div className="empty-card">
               <p>{t.libraryEmptyFavorites}</p>
               <button type="button" className="btn-primary" onClick={onGoDiscover}>
@@ -185,15 +183,15 @@ export function LibraryPage({
                   work={work}
                   language={language}
                   unlocked={unlockedIds.includes(work.id)}
+                  eager
                   onOpen={onOpenWork}
                 />
               ))}
             </div>
-          )
-        )}
+          ))}
 
-        {tab === 'following' && (
-          creatorItems.length === 0 ? (
+        {tab === 'following' &&
+          (creatorItems.length === 0 ? (
             <div className="empty-card">
               <p>{t.libraryEmptyFollowing}</p>
               <button type="button" className="btn-primary" onClick={onGoDiscover}>
@@ -217,9 +215,6 @@ export function LibraryPage({
                     )}
                   </span>
                   <span className="creator-spotlight-copy">
-                    <span className="creator-spotlight-country">
-                      {countryLabels[language][creator.country] ?? creator.country}
-                    </span>
                     <strong>{creator.name}</strong>
                     {creator.bio && <p className="creator-spotlight-bio">{creator.bio}</p>}
                     <span className="creator-spotlight-count">
@@ -230,8 +225,7 @@ export function LibraryPage({
                 </a>
               ))}
             </div>
-          )
-        )}
+          ))}
       </div>
     </div>
   )

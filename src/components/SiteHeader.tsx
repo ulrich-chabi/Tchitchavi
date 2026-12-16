@@ -1,4 +1,4 @@
-import { BookMarked, Globe2, Menu, Moon, Search, Sparkles, Sun, X } from 'lucide-react'
+import { BookMarked, Globe2, Home, Menu, Moon, Search, Sparkles, Sun, Users, X } from 'lucide-react'
 import { uiCopy, type Language } from '../data/i18n'
 import { followInternalLink } from '../lib/routing'
 import { BrandLogo } from './BrandLogo'
@@ -13,7 +13,7 @@ type SiteHeaderProps = {
   onToggleLanguage: () => void
   onToggleTheme: () => void
   onGoHome: () => void
-  onGoDiscover: (focusSearch?: boolean) => void
+  onGoDiscover: () => void
   onGoCreators: () => void
   onGoLibrary: () => void
   onGoPublish: () => void
@@ -51,7 +51,7 @@ export function SiteHeader({
             aria-label={language === 'fr' ? 'Tchitchavi — accueil' : 'Tchitchavi — home'}
             onClick={(event) => followInternalLink(event, onGoHome)}
           >
-            <BrandLogo size="md" showTagline />
+            <BrandLogo size="md" />
           </a>
 
           <nav
@@ -60,17 +60,29 @@ export function SiteHeader({
             aria-label={language === 'fr' ? 'Navigation principale' : 'Main navigation'}
           >
             <a
+              className={page === 'home' ? 'active' : ''}
+              aria-current={page === 'home' ? 'page' : undefined}
+              href="/"
+              onClick={(event) => followInternalLink(event, onGoHome)}
+            >
+              <Home size={15} aria-hidden="true" />
+              {t.navHome}
+            </a>
+            <a
               className={page === 'discover' ? 'active' : ''}
               aria-current={page === 'discover' ? 'page' : undefined}
               href="/decouvrir"
-              onClick={(event) => followInternalLink(event, () => onGoDiscover(false))}
+              onClick={(event) => followInternalLink(event, onGoDiscover)}
             >
-              {t.navDiscover}
+              <Search size={15} aria-hidden="true" />
+              {t.navSearch}
             </a>
             <a
+              className={page === 'creator' ? 'active' : ''}
               href="/#creators"
               onClick={(event) => followInternalLink(event, onGoCreators)}
             >
+              <Users size={15} aria-hidden="true" />
               {t.navCreators}
             </a>
             <a
@@ -100,35 +112,16 @@ export function SiteHeader({
               <button type="button" onClick={onToggleTheme}>
                 {theme === 'dark'
                   ? language === 'fr'
-                    ? 'Mode Papier clair'
-                    : 'Light Paper'
+                    ? 'Mode clair'
+                    : 'Light mode'
                   : language === 'fr'
-                    ? 'Mode Encre sombre'
-                    : 'Dark Obsidian'}
+                    ? 'Mode sombre'
+                    : 'Dark mode'}
               </button>
             </div>
           </nav>
 
           <div className="header-actions">
-            <button
-              type="button"
-              className="header-search-btn"
-              onClick={() => onGoDiscover(true)}
-            >
-              <Search size={15} aria-hidden="true" />
-              <span>{t.searchShortcut}</span>
-              <kbd>/</kbd>
-            </button>
-
-            <button
-              type="button"
-              className="mobile-search-icon-btn"
-              aria-label={t.searchShortcut}
-              onClick={() => onGoDiscover(true)}
-            >
-              <Search size={18} aria-hidden="true" />
-            </button>
-
             <button
               type="button"
               className="icon-btn header-lang-desktop"

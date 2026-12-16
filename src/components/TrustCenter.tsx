@@ -5,81 +5,150 @@ type Language = 'fr' | 'en'
 
 const pageCopy = {
   fr: {
-    draft: 'DOCUMENTS DE TRAVAIL · À VALIDER AVANT TOUT LANCEMENT',
+    draft: 'DOCUMENTS DE TRAVAIL · PROTOTYPE N1',
     back: 'Retour à l’accueil',
-    intro: 'Ces informations cadrent le prototype Tchitchavi pour un lancement ancré en République du Bénin avec ouverture en Afrique de l’Ouest (priorité zone FCFA / UEMOA). Elles constituent des documents de travail (sources officielles consultées le 15 décembre 2026) et non des conditions juridiques définitives : raison sociale, RCCM, IFU, coordonnées de contact et validation juridique restent à compléter avant toute vente réelle.',
+    intro:
+      'Ces informations cadrent le prototype Tchitchavi. Elles constituent des documents de travail qui seront finalisés et validés juridiquement avant toute commercialisation (Niveau 3).',
     pages: {
-      terms: { title: 'Conditions d’utilisation', sections: [
-        ['Le service', 'Tchitchavi présente des histoires illustrées créées par des artistes africains. Le prototype permet la découverte, la lecture d’aperçus, la création de comptes et, avec le backend configuré, un parcours d’achat simulé ou raccordé à des prestataires d’Afrique de l’Ouest (FedaPay, Wave Business). En mode démo local, aucun paiement réel n’est encaissé.'],
-        ['Zone de lancement et devises', 'Le projet est ancré en République du Bénin et s’adresse en priorité à l’Afrique de l’Ouest, avec un accent sur les pays de l’espace UEMOA utilisant le franc CFA (XOF : Bénin, Sénégal, Côte d’Ivoire, Togo, Burkina Faso, Mali, Niger, Guinée-Bissau), ainsi qu’une ouverture vers les marchés voisins (Nigeria, Ghana, diaspora).'],
-        ['Comptes et accès', 'Chaque personne est responsable de la confidentialité de ses identifiants et des actions réalisées depuis son compte. Les fonctions disponibles peuvent évoluer pendant la phase de prototype.'],
-        ['Œuvres et achats', 'Les créateurs conservent leurs droits sur leurs œuvres. En mode simulé, l’achat ajoute une œuvre à une bibliothèque de démonstration sans transaction commerciale. Avant toute vente réelle, les conditions commerciales et de conservation d’accès doivent être arrêtées.'],
-        ['À compléter avant lancement', 'L’identité complète de l’opérateur au Bénin (raison sociale, forme juridique, RCCM, IFU, siège social, courriel d’assistance), les règles de résiliation, les limites de responsabilité et les mécanismes de réclamation doivent être validés par un conseil juridique local.'],
-      ] },
-      refunds: { title: 'Achats et remboursements', sections: [
-        ['Moyens de paiement ciblés (Bénin & Afrique de l’Ouest)', 'La plateforme est préparée pour encaisser en franc CFA (XOF) au Bénin via MTN Mobile Money (MoMo), Moov Money (Flooz), Celtiis Cash et cartes Visa/Mastercard, ainsi que dans l’espace ouest-africain via Wave, Orange Money, MTN MoMo, Moov Money et cartes bancaires, au travers de passerelles telles que FedaPay, Wave Business, KKiaPay ou CinetPay.'],
-        ['Mode prototype actuel', 'Tant que les clés marchands et webhooks signés ne sont pas activés sur l’environnement de production, le bouton d’achat ne débite aucun moyen de paiement. Il exécute uniquement une simulation si ALLOW_SIMULATED_PAYMENTS=true est explicitement défini côté serveur.'],
-        ['Avant des ventes réelles', 'La politique définitive devra préciser les délais de réclamation, les cas d’échec réseau Mobile Money / double débit, les accès techniques impossibles, les remboursements et les litiges conformément au droit béninois et aux règles des prestataires retenus.'],
-      ] },
-      content: { title: 'Règles de contenu', sections: [
-        ['Respect des personnes', 'Les œuvres et commentaires ne doivent pas contenir de menaces, de harcèlement ciblé, de divulgation de données privées, de fraude, de spam ou d’incitation à la violence.'],
-        ['Contenus sensibles', 'Les créateurs doivent signaler clairement les thèmes sensibles et respecter les exigences d’âge des pays concernés. Les règles détaillées sur les contenus adultes, la violence et les restrictions d’âge restent à fixer avant lancement.'],
-        ['Création humaine', 'La charte produit actuelle demande des œuvres créées par des personnes et n’accepte pas les œuvres générées par IA. Les outils d’assistance éventuels ne doivent pas transformer une œuvre générée en œuvre présentée comme humaine.'],
-        ['Signalement', 'Un lecteur connecté peut signaler une œuvre ou un commentaire depuis la page concernée. L’administration peut examiner le dossier, masquer un commentaire ou archiver une œuvre. Le prototype ne définit pas encore de délais garantis.'],
-      ] },
-      copyright: { title: 'Droits d’auteur et réclamations', sections: [
-        ['Droits sur les œuvres', 'Les créateurs doivent publier uniquement du contenu qu’ils ont créé ou qu’ils sont autorisés à diffuser. Les couvertures et pages de démonstration sont inventées pour ce prototype.'],
-        ['Signaler une œuvre', 'Utilisez le signalement « Droits d’auteur » sur la fiche concernée et indiquez l’œuvre, les éléments contestés et les informations permettant d’examiner la demande. Évitez d’envoyer des données personnelles qui ne sont pas nécessaires.'],
-        ['Procédure à établir', 'Une procédure complète devra prévoir un canal de contact vérifié, les pièces justificatives, l’examen et la notification aux parties, les demandes de rétablissement et les délais applicables dans chaque territoire. Aucun représentant légal ni adresse de réclamation n’est encore configuré.'],
-      ] },
-      privacy: { title: 'Données et confidentialité', sections: [
-        ['Cadre de référence (Bénin & Afrique de l’Ouest)', 'Le lancement est ancré en République du Bénin. Le cadre légal de référence identifié (consulté le 15 décembre 2026) est la Loi n° 2017-20 portant Code du numérique en République du Bénin (Livre V consacré à la protection des données à caractère personnel), sous le contrôle de l’Autorité de Protection des Données à caractère Personnel (APDP — apdp.bj). Les formalités préalables (déclarations/autorisations APDP, encadrement des transferts hors Bénin/CEDEAO et durées de conservation) restent à accomplir avant toute mise en production ; ce document ne constitue pas une attestation de conformité.'],
-        ['Données du prototype', 'Selon les fonctions utilisées, Supabase peut traiter l’adresse courriel et le profil, les favoris, les achats (simulés ou confirmés par webhook signé), la progression de lecture, les commentaires, les signalements, les codes et associations de parrainage, les soldes de crédits et les informations de versement Mobile Money/bancaires saisies par les créateurs.'],
-        ['Mesure des aperçus', 'Pour les créateurs, le serveur compte par jour les ouvertures d’aperçu réussies et les achats confirmés par œuvre. Ces compteurs agrégés ne contiennent aucun identifiant de lecteur et servent à présenter une tendance; ils ne relient pas une personne à un achat.'],
-        ['Utilisation', 'Ces données servent à fournir les fonctions du compte, protéger les œuvres, afficher la bibliothèque et administrer la plateforme. Les pages payantes sont stockées dans un espace privé; les aperçus passent par des liens signés de courte durée.'],
-        ['Appareils de lecture', 'Lors d’une première lecture payante, un identifiant aléatoire conservé dans le stockage local du navigateur est transmis à Supabase. Le serveur en conserve une empreinte HMAC et la date de dernière lecture pour limiter l’accès à trois appareils par compte. Vous pouvez révoquer un appareil depuis votre compte; les entrées sont aussi supprimées avec le compte. Effacer le stockage du navigateur peut créer une nouvelle entrée.'],
-        ['Listes partagées', 'Les étagères sont privées par défaut. Si vous activez le partage, le nom de la liste et les œuvres qu’elle contient deviennent consultables par toute personne qui possède son lien. Vous pouvez rendre la liste privée à tout moment; son ancien lien cesse alors de fonctionner.'],
-        ['Sous-traitants, paiements et droits', 'L’hébergement statique, Supabase et les passerelles de paiement retenues (FedaPay, Wave Business, KKiaPay ou CinetPay) interviennent comme sous-traitants. Les coordonnées de contact pour exercer vos droits (accès, rectification, opposition, suppression) ainsi que les transferts internationaux de données devront être publiés avant le lancement.'],
-        ['Informations de versement', 'Les coordonnées Mobile Money (MTN MoMo, Moov Money, Celtiis Cash, Wave, Orange Money) ou bancaires saisies dans une demande de retrait sont visibles par le créateur concerné et l’administration. Ne saisissez jamais de code PIN ou de numéro de carte.'],
-      ] },
-      creator: { title: 'Repères pour les créateurs', sections: [
-        ['Vos œuvres', 'Vous restez titulaire de vos droits. Les autorisations d’hébergement, d’affichage, de promotion et de retrait devront être définies dans un contrat accepté avant toute exploitation commerciale.'],
-        ['Revenus de démonstration', 'Le taux de commission initial de 25 % est une valeur de démonstration modifiable, pas un engagement commercial. Les achats actuels sont simulés et les soldes ne sont pas des fonds versés.'],
-        ['Versements', 'Le prototype permet de demander un retrait sur un solde rendu disponible manuellement par l’administration. Un refus restitue le montant réservé. Le paiement reste une opération manuelle externe, à recetter et encadrer avant lancement.'],
-        ['Ressources et assistance', 'Un guide de publication et un modèle de contrat de travail sont disponibles dans l’espace créateur. Le modèle doit être adapté et validé juridiquement; les seuils commerciaux définitifs et le canal d’assistance restent à définir.'],
-      ] },
-      cookies: { title: 'Cookies et stockage local', sections: [
-        ['État actuel', 'Le prototype ne charge aucun outil publicitaire ni mesure d’audience. Il conserve localement certains réglages de lecture et le thème; Supabase Auth peut aussi garder la session du compte dans le navigateur.'],
-        ['Lecture hors ligne', 'Si vous téléchargez un chapitre, ses pages chiffrées et sa clé locale sont conservées dans le stockage du navigateur. Effacer ces données peut supprimer les chapitres hors ligne et leur clé.'],
-        ['Gestion', 'Aucun cookie facultatif n’est activé dans ce prototype. Vous pouvez effacer les données du site depuis les réglages du navigateur; cela peut vous déconnecter et supprimer les téléchargements hors ligne. Une bannière et des commandes de consentement seront nécessaires avant l’ajout de traceurs non essentiels.'],
-      ] },
+      terms: {
+        title: 'Conditions d’utilisation',
+        sections: [
+          ['Le service', 'Tchitchavi est une plateforme de lecture numérique dédiée aux scans, manhuas, comics et one-shots originaux. En phase N1, le site fonctionne en mode prototype local sans débit réel.'],
+          ['Accès et comptes', 'Les fonctionnalités de compte et de synchronisation serveur seront activées lors de la phase N2. En N1, vos préférences et lectures de test restent enregistrées sur votre appareil.'],
+          ['Propriété des œuvres', 'Chaque créateur conserve intégralement ses droits d’auteur sur ses créations. Les illustrations présentes dans cette démonstration sont des créations de prototype.'],
+        ],
+      },
+      refunds: {
+        title: 'Achats et remboursements',
+        sections: [
+          ['Moyens de paiement prévus', 'La version commerciale prévoit le règlement international par carte bancaire (Visa / Mastercard), PayPal, Apple Pay et Google Pay.'],
+          ['Mode prototype N1', 'Aucun paiement réel n’est encaissé dans cette version de démonstration. Le bouton d’achat simule uniquement le déblocage local d’une série.'],
+          ['Politique de remboursement', 'Les délais de réclamation et conditions de remboursement seront précisés et validés juridiquement avant la mise en ligne commerciale.'],
+        ],
+      },
+      content: {
+        title: 'Règles de contenu',
+        sections: [
+          ['Respect de la communauté', 'Les contenus publiés doivent respecter les personnes et les lois applicables : zéro harcèlement, fraude ou incitation à la violence.'],
+          ['Création originale', 'La plateforme valorise les créations originales dessinées par leurs auteurs et interdit toute usurpation ou violation de droits d’auteur.'],
+        ],
+      },
+      copyright: {
+        title: 'Droits d’auteur',
+        sections: [
+          ['Protection des auteurs', 'Les auteurs ne doivent publier que des œuvres dont ils détiennent les droits. Une procédure dédiée de signalement et de retrait sera opérationnelle avant le lancement public.'],
+        ],
+      },
+      privacy: {
+        title: 'Données et confidentialité',
+        sections: [
+          ['Prototype local N1', 'Dans ce prototype N1, aucune donnée personnelle n’est collectée ni envoyée vers un serveur externe : vos favoris, suivis et progressions de lecture restent uniquement dans le stockage local de votre navigateur.'],
+          ['Avant lancement commercial', 'La politique définitive détaillera les finalités, durées de conservation, sous-traitants et droits des utilisateurs conformément au cadre juridique applicable (incluant la Loi n° 2017-20 et l’APDP au Bénin pour l’entité opératrice).'],
+        ],
+      },
+      creator: {
+        title: 'Guide créateurs',
+        sections: [
+          ['Vos droits', 'Vous restez propriétaire de vos œuvres. Les modalités d’hébergement, de rémunération et de retrait seront présentées dans un contrat créateur validé avant l’ouverture commerciale.'],
+        ],
+      },
+      cookies: {
+        title: 'Cookies et stockage local',
+        sections: [
+          ['Stockage minimal', 'Aucun traceur publicitaire n’est chargé. Le navigateur conserve uniquement votre thème, votre langue et vos données de prototype locales. Vous pouvez les effacer à tout moment depuis les réglages de votre navigateur.'],
+        ],
+      },
     },
   },
   en: {
-    draft: 'WORKING DOCUMENTS · REVIEW REQUIRED BEFORE LAUNCH', back: 'Back to home',
-    intro: 'This information frames the Tchitchavi prototype for a launch anchored in the Republic of Benin with West Africa coverage (priority on the CFA franc / WAEMU zone). These are working documents (official sources reviewed on 15 December 2026), not final legal terms: company registration, contact details, APDP formalities and local legal review remain required before commercial sales.',
+    draft: 'WORKING DOCUMENTS · N1 PROTOTYPE',
+    back: 'Back to home',
+    intro:
+      'These notices outline the Tchitchavi prototype. They are working drafts to be finalized and legally reviewed prior to commercial launch (Level 3).',
     pages: {
-      terms: { title: 'Terms of use', sections: [['The service', 'Tchitchavi presents illustrated stories created by African artists. The prototype supports discovery, previews, accounts and simulated or West African gateway checkout (FedaPay, Wave Business) when configured. No real payment is collected in local demo mode.'], ['Launch zone and currencies', 'The project is anchored in the Republic of Benin and prioritises West Africa, especially CFA franc (XOF / WAEMU) countries (Benin, Senegal, Côte d’Ivoire, Togo, Burkina Faso, Mali, Niger, Guinea-Bissau) alongside neighbouring markets (Nigeria, Ghana, diaspora).'], ['Accounts and access', 'Each person is responsible for keeping their sign-in details private and for activity on their account. Features may change during the prototype phase.'], ['To complete', 'Full Benin operator registration (company name, RCCM, IFU, address, support email), cancellation rules, liability limits and complaint process need local legal review.']] },
-      refunds: { title: 'Purchases and refunds', sections: [['Planned payment methods (Benin & West Africa)', 'Tchitchavi is prepared for XOF (CFA franc) payments in Benin via MTN Mobile Money (MoMo), Moov Money (Flooz), Celtiis Cash and Visa/Mastercard, and across West Africa via Wave, Orange Money, MTN MoMo, Moov Money and cards through gateways such as FedaPay, Wave Business, KKiaPay or CinetPay.'], ['Current prototype mode', 'Until live merchant keys and signed webhooks are configured in production, checkout does not charge any payment method. It only simulates confirmation when ALLOW_SIMULATED_PAYMENTS=true is explicitly enabled server-side.'], ['Before real sales', 'Final terms must define complaint windows, Mobile Money network failures or duplicate debits, technical access issues, refunds and disputes under Beninese law and payment gateway rules.']] },
-      content: { title: 'Content rules', sections: [['Respect for people', 'Stories and comments must not contain threats, targeted harassment, exposure of private data, fraud, spam or incitement to violence.'], ['Sensitive content', 'Creators should clearly label sensitive themes and follow age requirements in the relevant countries. Detailed rules for adult content, violence and age limits remain to be set before launch.'], ['Human-created work', 'The current product charter requires human-created work and does not accept AI-generated works. Any assistance tools must not disguise generated work as human-created.'], ['Reporting', 'Signed-in readers can report a story or comment from its page. Admins can review reports, hide comments or archive stories. The prototype does not promise response times.']] },
-      copyright: { title: 'Copyright and complaints', sections: [['Rights to stories', 'Creators should publish only content they made or are authorized to distribute. Demo covers and pages are invented for this prototype.'], ['Report a story', 'Use the “Copyright” report on the relevant story and identify the work, the material in question and details needed to review the request. Avoid unnecessary personal data.'], ['Process to establish', 'A complete process needs a verified contact channel, supporting documents, review and notice to the parties, restoration requests and timelines for each territory. No legal representative or complaint address is configured yet.']] },
-      privacy: { title: 'Data and privacy', sections: [['Reference framework (Benin & West Africa)', 'The project is anchored in the Republic of Benin. The identified reference law (reviewed on 15 December 2026) is Law No. 2017-20 (Digital Code of the Republic of Benin, Book V on personal data protection), overseen by the APDP (apdp.bj). Formal APDP notifications/authorisations, cross-border transfer safeguards and retention schedules must be completed before launch; this notice is not a compliance certification.'], ['Prototype data', 'Depending on features used, Supabase may process email and profile details, favorites, purchases (simulated or webhook-confirmed), reading progress, comments, reports, referral codes and relationships, credit balances, daily aggregate preview counts, and Mobile Money/bank payout details entered by creators.'], ['Preview measurement', 'For creators, the server counts successful preview openings and confirmed purchases per work and day. These aggregate counters contain no reader identifier and show a trend; they do not link a person to a purchase.'], ['Use', 'Data supports account features, content protection, libraries and platform administration. Paid pages are stored privately; previews use short-lived signed links.'], ['Reading devices', 'On the first paid reading, a random identifier stored in this browser is sent to Supabase. The server stores an HMAC fingerprint and last-read date to limit access to three devices per account. You can revoke a device in your account; entries are also deleted when the account is deleted. Clearing browser storage may create a new entry.'], ['Shared lists', 'Shelves are private by default. If you turn on sharing, the list name and its works can be viewed by anyone with its link. You can make the list private again at any time; its old link will stop working.'], ['Subprocessors and rights', 'Static hosting, Supabase and selected West African payment gateways (FedaPay, Wave Business, KKiaPay or CinetPay) act as subprocessors. Contact details for data subject rights (access, rectification, objection, deletion) and transfer disclosures must be published before launch.'], ['Payout details', 'Mobile Money (MTN MoMo, Moov Money, Celtiis Cash, Wave, Orange Money) or bank details entered in a withdrawal request are visible to that creator and admins. Never enter PIN codes or card security codes.']] },
-      creator: { title: 'Creator information', sections: [['Your work', 'You retain your rights. Hosting, display, promotion and withdrawal permissions must be set out in a contract accepted before commercial use.'], ['Demo earnings', 'The initial 25% commission is a changeable demo value, not a commercial commitment. Purchases are simulated and balances are not paid funds.'], ['Payouts', 'The prototype supports a withdrawal request against a balance made available manually by an admin. Rejections return the reserved amount. Payment remains an external manual operation requiring review before launch.'], ['Resources and support', 'A publishing guide and draft contract template are available in the creator area. The template needs local legal review; final commercial thresholds and a support channel still need to be set.']] },
-      cookies: { title: 'Cookies and local storage', sections: [['Current setup', 'The prototype does not load advertising or audience measurement tools. It stores some reading preferences and the theme locally; Supabase Auth may also keep the account session in this browser.'], ['Offline reading', 'When you download a chapter, its encrypted pages and local key are stored in the browser. Clearing this data may remove offline chapters and their key.'], ['Managing storage', 'No optional cookies are enabled in this prototype. You can clear site data in your browser settings; this may sign you out and remove offline downloads. A consent banner and controls will be needed before adding non-essential trackers.']] },
+      terms: {
+        title: 'Terms of use',
+        sections: [
+          ['The service', 'Tchitchavi is a digital reading platform for original scans, manhuas, comics and one-shots. In N1 mode, the site runs as a local prototype with no real charges.'],
+          ['Accounts & access', 'Server accounts and cloud sync will activate in N2. During N1, your preferences and reading state remain stored locally on your device.'],
+          ['Ownership', 'Creators retain full ownership of their works. Sample artwork shown here belongs strictly to this prototype.'],
+        ],
+      },
+      refunds: {
+        title: 'Purchases and refunds',
+        sections: [
+          ['Planned payment methods', 'Commercial checkout is designed around universal international payment methods: credit/debit cards (Visa / Mastercard), PayPal, Apple Pay and Google Pay.'],
+          ['N1 prototype mode', 'No real charge is made in this prototype. The purchase modal only simulates unlocking a series locally.'],
+          ['Refund policy', 'Final claim windows and refund terms will be finalized with legal review before commercial launch.'],
+        ],
+      },
+      content: {
+        title: 'Content rules',
+        sections: [
+          ['Community standards', 'Published stories must respect people and applicable law: zero harassment, fraud or incitement to violence.'],
+          ['Original creation', 'The platform champions original creator-drawn works and prohibits copyright infringement.'],
+        ],
+      },
+      copyright: {
+        title: 'Copyright',
+        sections: [
+          ['Creator rights', 'Creators may only publish works they own or are authorized to distribute. A formal notice-and-takedown workflow will be active prior to commercial launch.'],
+        ],
+      },
+      privacy: {
+        title: 'Data and privacy',
+        sections: [
+          ['Local N1 prototype', 'In this N1 prototype, no personal data is sent to external servers: favourites, follows and reading progress stay solely in your browser’s local storage.'],
+          ['Prior to launch', 'The final privacy policy will detail purposes, retention periods, subprocessors and user rights under applicable data protection frameworks (including Benin’s Law No. 2017-20 and APDP for the operating entity).'],
+        ],
+      },
+      creator: {
+        title: 'Creator guide',
+        sections: [
+          ['Your rights', 'You retain ownership of your series. Final revenue-share, hosting and payout terms will be set out in a reviewed creator agreement before commercial launch.'],
+        ],
+      },
+      cookies: {
+        title: 'Cookies and local storage',
+        sections: [
+          ['Minimal storage', 'No advertising trackers are loaded. The browser only saves your theme, language and local N1 prototype library state, which you can clear anytime in browser settings.'],
+        ],
+      },
     },
   },
-} satisfies Record<Language, { draft: string; back: string; intro: string; pages: Record<TrustTopic, { title: string; sections: [string, string][] }> }>
+} satisfies Record<
+  Language,
+  { draft: string; back: string; intro: string; pages: Record<TrustTopic, { title: string; sections: [string, string][] }> }
+>
 
 export function TrustCenter({ language, topic, onBack }: { language: Language; topic: TrustTopic; onBack: () => void }) {
   const copy = pageCopy[language]
   const page = copy.pages[topic]
-  return <section className="trust-page"><div className="trust-inner">
-    <a className="back-link" href="/" onClick={(event) => {
-      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
-      event.preventDefault()
-      onBack()
-    }}><ArrowLeft size={15} /> {copy.back}</a>
-    <div className="trust-heading"><span className="section-kicker">TCHITCHAVI · {copy.draft}</span><h1>{page.title}</h1><p>{copy.intro}</p></div>
-    <div className="trust-sections">{page.sections.map(([heading, body]) => <section key={heading}><h2>{heading}</h2><p>{body}</p></section>)}</div>
-  </div></section>
+  return (
+    <section className="trust-page">
+      <div className="trust-inner">
+        <a className="back-link" href="/" onClick={(event) => {
+            if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+            event.preventDefault()
+            onBack()
+          }}
+        >
+          <ArrowLeft size={15} /> {copy.back}
+        </a>
+        <div className="trust-heading">
+          <span className="section-kicker">TCHITCHAVI · {copy.draft}</span>
+          <h1>{page.title}</h1>
+          <p>{copy.intro}</p>
+        </div>
+        <div className="trust-sections">
+          {page.sections.map(([heading, body]) => (
+            <section key={heading}>
+              <h2>{heading}</h2>
+              <p>{body}</p>
+            </section>
+          ))}
+        </div>
+      </div>
+    </section>
+  )
 }

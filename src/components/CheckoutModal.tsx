@@ -1,7 +1,7 @@
-import { Check, ShieldCheck, X } from 'lucide-react'
+import { Check, CreditCard, ShieldCheck, Wallet, X } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import type { Work } from '../data/demoWorks'
-import { demoPricesByCurrency, uiCopy, type Currency, type Language } from '../data/i18n'
+import { formatWorkPrice, uiCopy, type Currency, type Language } from '../data/i18n'
 
 type CheckoutModalProps = {
   work: Work | null
@@ -11,21 +11,19 @@ type CheckoutModalProps = {
 }
 
 const CHANNELS = [
-  { id: 'momo', label: 'MTN MoMo (Bénin)', badge: 'FedaPay' },
-  { id: 'moov', label: 'Moov Money / Flooz', badge: 'FedaPay' },
-  { id: 'celtiis', label: 'Celtiis Cash', badge: 'Bénin' },
-  { id: 'wave', label: 'Wave (UEMOA)', badge: 'Mobile' },
-  { id: 'orange', label: 'Orange Money', badge: 'UEMOA' },
-  { id: 'card', label: 'Visa / Mastercard', badge: 'Carte' },
-]
+  { id: 'card', labelFr: 'Carte bancaire', labelEn: 'Credit / Debit card', badge: 'Visa · Mastercard', icon: 'card' },
+  { id: 'paypal', labelFr: 'PayPal', labelEn: 'PayPal', badge: 'Express', icon: 'wallet' },
+  { id: 'apple', labelFr: 'Apple Pay', labelEn: 'Apple Pay', badge: 'Rapide', icon: 'wallet' },
+  { id: 'google', labelFr: 'Google Pay', labelEn: 'Google Pay', badge: 'Rapide', icon: 'wallet' },
+] as const
 
-const CURRENCIES: Currency[] = ['XOF', 'NGN', 'KES', 'EUR', 'USD']
+const CURRENCIES: Currency[] = ['EUR', 'USD', 'XOF']
 
 export function CheckoutModal({ work, language, onClose, onConfirmUnlock }: CheckoutModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const titleId = useId()
-  const [currency, setCurrency] = useState<Currency>('XOF')
-  const [channel, setChannel] = useState('momo')
+  const [currency, setCurrency] = useState<Currency>('EUR')
+  const [channel, setChannel] = useState<string>('card')
   const t = uiCopy[language]
 
   useEffect(() => {
@@ -39,7 +37,6 @@ export function CheckoutModal({ work, language, onClose, onConfirmUnlock }: Chec
     }
   }, [work])
 
-  // Progressive fallback for browsers lacking <dialog closedby="any"> (e.g. Safari)
   useEffect(() => {
     const dialog = dialogRef.current
     if (!dialog || 'closedBy' in HTMLDialogElement.prototype) return
@@ -87,11 +84,7 @@ export function CheckoutModal({ work, language, onClose, onConfirmUnlock }: Chec
               <h1 id={titleId}>{t.checkoutTitle}</h1>
             </div>
             <form method="dialog">
-              <button
-                type="submit"
-                className="tc-dialog-close"
-                aria-label={t.checkoutCancel}
-              >
+              <button type="submit" className="tc-dialog-close" aria-label={t.checkoutCancel}>
                 <X size={18} />
               </button>
             </form>
@@ -106,10 +99,10 @@ export function CheckoutModal({ work, language, onClose, onConfirmUnlock }: Chec
             <div>
               <strong style={{ display: 'block', fontSize: 16 }}>{work.title}</strong>
               <span style={{ fontSize: 13, color: 'var(--ink-soft)' }}>
-                {work.creator} · {work.chapters} {t.chaptersWord}
+                {work.creator} · {work.chapters} {work.chapters === 1 ? t.chapterSingular : t.chaptersWord}
               </span>
             </div>
-            <span className="tc-dialog-price">{demoPricesByCurrency(work.price, currency)}</span>
+            <span className="tc-dialog-price">{formatWorkPrice(work.price, language, currency)}</span>
           </div>
 
           <div className="tc-field">
@@ -138,7 +131,14 @@ export function CheckoutModal({ work, language, onClose, onConfirmUnlock }: Chec
                   aria-pressed={channel === item.id}
                   onClick={() => setChannel(item.id)}
                 >
-                  <span>{item.label}</span>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                    {item.icon === 'card' ? (
+                      <CreditCard size={15} aria-hidden="true" />
+                    ) : (
+                      <Wallet size={15} aria-hidden="true" />
+                    )}
+                    {language === 'fr' ? item.labelFr : item.labelEn}
+                  </span>
                   {channel === item.id ? (
                     <Check size={15} style={{ color: 'var(--accent)', flexShrink: 0 }} />
                   ) : (

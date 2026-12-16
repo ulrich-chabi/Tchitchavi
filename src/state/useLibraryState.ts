@@ -9,10 +9,7 @@ export type ReadingProgressEntry = {
 }
 
 export type ReaderPrefs = {
-  mode: 'webtoon' | 'page'
-  textScale: 1 | 1.15 | 1.3
-  dataSaver: boolean
-  effectsEnabled: boolean
+  mode: 'scroll' | 'page'
 }
 
 type PersistedLibrary = {
@@ -24,7 +21,7 @@ type PersistedLibrary = {
   draftWorks: Work[]
 }
 
-const STORAGE_KEY = 'tchitchavi:n1:library:v2'
+const STORAGE_KEY = 'tchitchavi:n1:library:v3'
 
 const defaultState: PersistedLibrary = {
   favoriteIds: ['demo-work-01', 'demo-work-03'],
@@ -32,10 +29,7 @@ const defaultState: PersistedLibrary = {
   followedCreators: ['Nafi Sarr', 'Amara Diop'],
   progressByWork: {},
   readerPrefs: {
-    mode: 'webtoon',
-    textScale: 1,
-    dataSaver: false,
-    effectsEnabled: true,
+    mode: 'scroll',
   },
   draftWorks: [],
 }
@@ -45,12 +39,13 @@ function loadState(): PersistedLibrary {
     const raw = window.localStorage.getItem(STORAGE_KEY)
     if (!raw) return defaultState
     const parsed = JSON.parse(raw) as Partial<PersistedLibrary>
+    const mode = parsed.readerPrefs?.mode === 'page' ? 'page' : 'scroll'
     return {
       favoriteIds: Array.isArray(parsed.favoriteIds) ? parsed.favoriteIds : defaultState.favoriteIds,
       unlockedIds: Array.isArray(parsed.unlockedIds) ? parsed.unlockedIds : [],
       followedCreators: Array.isArray(parsed.followedCreators) ? parsed.followedCreators : defaultState.followedCreators,
       progressByWork: parsed.progressByWork && typeof parsed.progressByWork === 'object' ? parsed.progressByWork : {},
-      readerPrefs: { ...defaultState.readerPrefs, ...(parsed.readerPrefs ?? {}) },
+      readerPrefs: { mode },
       draftWorks: Array.isArray(parsed.draftWorks) ? parsed.draftWorks : [],
     }
   } catch {
@@ -65,7 +60,7 @@ export function useLibraryState() {
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
     } catch {
-      // Ignore storage quota errors in private browsing.
+      // Ignore private mode storage errors.
     }
   }, [state])
 

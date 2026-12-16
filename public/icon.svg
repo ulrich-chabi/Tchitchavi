@@ -1,20 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" role="img" aria-label="Tchitchavi">
   <defs>
-    <linearGradient id="tc-frame" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
+    <linearGradient id="tc-border" x1="6" y1="6" x2="58" y2="58" gradientUnits="userSpaceOnUse">
       <stop offset="0%" stop-color="#FF5A36"/>
       <stop offset="100%" stop-color="#D93218"/>
     </linearGradient>
-    <linearGradient id="tc-spark" x1="16" y1="14" x2="50" y2="52" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#FFF5D6"/>
-      <stop offset="55%" stop-color="#F5B82E"/>
-      <stop offset="100%" stop-color="#FF9436"/>
+    <linearGradient id="tc-letter" x1="16" y1="15" x2="46" y2="52" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF6847"/>
+      <stop offset="100%" stop-color="#E0381C"/>
     </linearGradient>
   </defs>
-  <!-- Kinetic beveled manga panel frame -->
-  <path d="M12 6H56C57.6569 6 59 7.34315 59 9V48.5L49.5 58H8C6.34315 58 5 56.6569 5 55V13L12 6Z" fill="#0B0D14"/>
-  <path d="M12 6H56C57.6569 6 59 7.34315 59 9V48.5L49.5 58H8C6.34315 58 5 56.6569 5 55V13L12 6Z" stroke="url(#tc-frame)" stroke-width="3.5"/>
-  <!-- Diagonal speed accent slash -->
-  <path d="M14 14H50L46.5 23.5H36.5L31.5 49.5L21 51.5L26 23.5H12.5L14 14Z" fill="url(#tc-frame)"/>
-  <!-- Open manga page / golden lightning spark cutting the T -->
-  <path d="M35.5 28L51 22.5L44 35.5L51.5 34.5L35 51L39 38.5L32.5 39.5L35.5 28Z" fill="url(#tc-spark)"/>
+  <rect x="4" y="4" width="56" height="56" rx="14" fill="#0B0D14" stroke="url(#tc-border)" stroke-width="3.2"/>
+  <path d="M16 17H48L45.5 25.5H36.2V49L27.8 49V25.5H16V17Z" fill="url(#tc-letter)"/>
 </svg>

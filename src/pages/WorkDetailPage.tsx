@@ -1,8 +1,8 @@
-import { ArrowLeft, BookOpen, CheckCircle2, Globe2, Heart, Layers, Lock, Unlock } from 'lucide-react'
+import { ArrowLeft, BookOpen, CheckCircle2, Globe2, Heart, Layers, Lock, ShoppingBag } from 'lucide-react'
 import type { CSSProperties } from 'react'
 import { WorkCard, WorkCoverVisual } from '../components/WorkCard'
 import { demoCreators, type Work } from '../data/demoWorks'
-import { countryLabels, demoPricesByCurrency, formatLabels, genreLabels, uiCopy, workLanguageLabels, type Language } from '../data/i18n'
+import { formatLabels, formatWorkPrice, genreLabels, uiCopy, workLanguageLabels, type Language } from '../data/i18n'
 import { creatorPath, followInternalLink, formatClass } from '../lib/routing'
 import type { ReadingProgressEntry } from '../state/useLibraryState'
 
@@ -37,27 +37,33 @@ export function WorkDetailPage({
 }: WorkDetailPageProps) {
   const t = uiCopy[language]
   const creatorObj = demoCreators.find((c) => c.name === work.creator)
+  const isFree = work.price <= 0
+  const hasFullAccess = isFree || isUnlocked
 
   const similarWorks = allWorks
     .filter((item) => item.id !== work.id && (item.genre === work.genre || item.format === work.format))
     .slice(0, 4)
 
-  const chapterCount = Math.min(Math.max(work.chapters, 3), 8)
+  const chapterCount = Math.min(Math.max(work.chapters, 1), 8)
   const chapterRows = Array.from({ length: chapterCount }, (_, index) => {
     const num = index + 1
-    const isFree = num === 1
+    const isChapterFree = isFree || num === 1
     return {
       num,
-      isFree,
-      canRead: isFree || isUnlocked,
+      isChapterFree,
+      canRead: isChapterFree || hasFullAccess,
       title:
-        num === 1
+        work.chapters === 1
           ? language === 'fr'
-            ? 'Chapitre 1 — Ouverture'
-            : 'Chapter 1 — Opening'
-          : language === 'fr'
-            ? `Chapitre ${num}`
-            : `Chapter ${num}`,
+            ? 'Récit complet'
+            : 'Complete story'
+          : num === 1
+            ? language === 'fr'
+              ? 'Chapitre 1 — Ouverture'
+              : 'Chapter 1 — Opening'
+            : language === 'fr'
+              ? `Chapitre ${num}`
+              : `Chapter ${num}`,
     }
   })
 
@@ -65,18 +71,16 @@ export function WorkDetailPage({
     <div style={{ paddingBottom: 72 }}>
       <section
         className="detail-hero"
-        style={{ '--hero-accent': work.accentHex } as CSSProperties}
+        style={{ '--hero-accent': work.accentHex ?? '#FF5336' } as CSSProperties}
       >
         <div className="hero-backdrop" aria-hidden="true">
-          {work.coverImage && (
-            <img
-              className="hero-backdrop-img"
-              src={work.coverImage}
-              alt=""
-              width={720}
-              height={1080}
-            />
-          )}
+          <img
+            className="hero-backdrop-img"
+            src={work.coverImage}
+            alt=""
+            width={720}
+            height={1080}
+          />
           <div className="hero-backdrop-overlay" />
         </div>
 
@@ -100,12 +104,10 @@ export function WorkDetailPage({
                 <span className={formatClass(work.format)}>
                   {formatLabels[language][work.format] ?? work.format}
                 </span>
-                <span className="hero-country-pill">
+                <span className="hero-genre-pill">
                   {genreLabels[language][work.genre] ?? work.genre}
                 </span>
-                <span className="hero-country-pill">
-                  {countryLabels[language][work.country] ?? work.country}
-                </span>
+                {isFree && <span className="work-card-unlocked-badge">{t.freeBadge}</span>}
                 {work.is_demo && <span className="demo-stamp">{t.demoTag}</span>}
               </div>
 
@@ -135,7 +137,7 @@ export function WorkDetailPage({
               <div className="detail-stats">
                 <span className="detail-stat-item">
                   <Layers size={14} aria-hidden="true" />
-                  <strong>{work.chapters}</strong> {t.chaptersWord}
+                  <strong>{work.chapters}</strong> {work.chapters === 1 ? t.chapterSingular : t.chaptersWord}
                 </span>
                 <span className="detail-stat-item">
                   <BookOpen size={14} aria-hidden="true" />
@@ -147,6 +149,7 @@ export function WorkDetailPage({
                 </span>
               </div>
 
+              {/* Clean Action Panel — ZERO payment methods listed prematurely! */}
               <div className="detail-action-panel">
                 <div className="detail-action-row">
                   <button
@@ -157,26 +160,27 @@ export function WorkDetailPage({
                     <BookOpen size={17} aria-hidden="true" />
                     {progress && progress.page > 1
                       ? `${t.resumeAtPage} ${progress.page}`
-                      : isUnlocked
-                        ? t.readNow
+                      : hasFullAccess
+                        ? t.heroReadNow
                         : t.heroReadPreview}
                   </button>
 
-                  {isUnlocked ? (
-                    <span className="btn-secondary" style={{ cursor: 'default', borderColor: 'rgba(30, 210, 160, 0.5)' }}>
-                      <CheckCircle2 size={17} style={{ color: '#1ED2A0' }} aria-hidden="true" />
-                      {t.alreadyUnlocked}
-                    </span>
-                  ) : (
-                    <button
-                      type="button"
-                      className="btn-gold"
-                      onClick={() => onOpenCheckout(work)}
-                    >
-                      <Unlock size={17} aria-hidden="true" />
-                      {t.unlockFullWork} · {demoPricesByCurrency(work.price, 'XOF')}
-                    </button>
-                  )}
+                  {!isFree &&
+                    (isUnlocked ? (
+                      <span className="btn-secondary" style={{ cursor: 'default', borderColor: 'rgba(30, 210, 160, 0.5)' }}>
+                        <CheckCircle2 size={17} style={{ color: '#1ED2A0' }} aria-hidden="true" />
+                        {t.alreadyUnlocked}
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        className="btn-gold"
+                        onClick={() => onOpenCheckout(work)}
+                      >
+                        <ShoppingBag size={17} aria-hidden="true" />
+                        {t.buyWork} · {formatWorkPrice(work.price, language)}
+                      </button>
+                    ))}
 
                   <button
                     type="button"
@@ -193,16 +197,14 @@ export function WorkDetailPage({
                     {isFavorite ? t.inFavorites : t.addToFavorites}
                   </button>
                 </div>
-
-                <p className="detail-payment-note">{t.paymentNoteShort}</p>
               </div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* CHAPTERS LIST — perfectly aligned to .tc-container */}
-      <section className="tc-section" style={{ paddingBottom: 24 }}>
+      {/* CHAPTERS LIST */}
+      <section className="tc-section tc-section--compact">
         <div className="tc-container">
           <div className="section-header" style={{ marginBottom: 20 }}>
             <div>
@@ -218,26 +220,13 @@ export function WorkDetailPage({
                   <span className="chapter-num">CH.{String(ch.num).padStart(2, '0')}</span>
                   <div className="chapter-title-wrap">
                     <strong>{ch.title}</strong>
-                    <span>
-                      {ch.isFree
-                        ? language === 'fr'
-                          ? '4 planches illustrées accessibles librement'
-                          : '4 illustrated pages open to everyone'
-                        : isUnlocked
-                          ? language === 'fr'
-                            ? 'Débloqué dans votre bibliothèque (Prototype N1)'
-                            : 'Unlocked in your library (N1 Prototype)'
-                          : language === 'fr'
-                            ? 'Débloquez l’œuvre pour lire ce chapitre'
-                            : 'Unlock this series to read this chapter'}
-                    </span>
                   </div>
                 </div>
 
-                <div className="chapter-row-right" style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 }}>
-                  {ch.isFree ? (
+                <div className="chapter-row-right">
+                  {ch.isChapterFree ? (
                     <span className="chapter-badge-free">{t.freeChapterBadge}</span>
-                  ) : isUnlocked ? (
+                  ) : hasFullAccess ? (
                     <span className="chapter-badge-free">{t.unlockedChapterBadge}</span>
                   ) : (
                     <span className="chapter-badge-locked">
@@ -250,7 +239,7 @@ export function WorkDetailPage({
                     <button
                       type="button"
                       className="btn-secondary"
-                      style={{ minHeight: 38, padding: '0 14px', fontSize: 13 }}
+                      style={{ minHeight: 38, padding: '0 16px', fontSize: 13 }}
                       onClick={() => onOpenReader(work, 1)}
                     >
                       {t.readNow}
@@ -259,10 +248,10 @@ export function WorkDetailPage({
                     <button
                       type="button"
                       className="btn-ghost"
-                      style={{ minHeight: 38, padding: '0 14px', fontSize: 13 }}
+                      style={{ minHeight: 38, padding: '0 16px', fontSize: 13 }}
                       onClick={() => onOpenCheckout(work)}
                     >
-                      {demoPricesByCurrency(work.price, 'XOF')}
+                      {formatWorkPrice(work.price, language)}
                     </button>
                   )}
                 </div>
@@ -272,7 +261,7 @@ export function WorkDetailPage({
         </div>
       </section>
 
-      {/* SIMILAR WORKS — aligned to the exact same .tc-container */}
+      {/* SIMILAR WORKS */}
       {similarWorks.length > 0 && (
         <section className="tc-section">
           <div className="tc-container">
@@ -289,6 +278,7 @@ export function WorkDetailPage({
                   key={item.id}
                   work={item}
                   language={language}
+                  unlocked={unlockedIdsSafe(isUnlocked, work.id, item.id)}
                   onOpen={onOpenWork}
                 />
               ))}
@@ -298,4 +288,8 @@ export function WorkDetailPage({
       )}
     </div>
   )
+}
+
+function unlockedIdsSafe(currentUnlocked: boolean, currentId: string, itemId: string): boolean {
+  return currentUnlocked && currentId === itemId
 }

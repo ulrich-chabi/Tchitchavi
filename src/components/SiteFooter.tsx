@@ -5,6 +5,7 @@ import type { TrustTopic } from './TrustCenter'
 
 type SiteFooterProps = {
   language: Language
+  onGoHome: () => void
   onGoDiscover: () => void
   onGoCreators: () => void
   onGoLibrary: () => void
@@ -24,6 +25,7 @@ const trustOrder: Array<{ topic: TrustTopic; key: keyof typeof uiCopy.fr }> = [
 
 export function SiteFooter({
   language,
+  onGoHome,
   onGoDiscover,
   onGoCreators,
   onGoLibrary,
@@ -37,16 +39,18 @@ export function SiteFooter({
       <div className="tc-container">
         <div className="footer-grid">
           <div className="footer-main">
-            <BrandLogo size="md" showTagline />
+            <BrandLogo size="md" />
             <p>{t.footerTagline}</p>
-            <span>{t.footerSub}</span>
             <small>{t.footerOperatorNote}</small>
           </div>
 
           <div className="footer-col">
             <span className="footer-col-title">{t.footerExplore}</span>
+            <a href="/" onClick={(e) => followInternalLink(e, onGoHome)}>
+              {t.navHome}
+            </a>
             <a href="/decouvrir" onClick={(e) => followInternalLink(e, onGoDiscover)}>
-              {t.navDiscover}
+              {t.navSearch}
             </a>
             <a href="/#creators" onClick={(e) => followInternalLink(e, onGoCreators)}>
               {t.navCreators}
@@ -74,12 +78,8 @@ export function SiteFooter({
         </div>
 
         <div className="footer-bottom">
-          <span>
-            {language === 'fr'
-              ? '© 2026 Tchitchavi · Bénin & Afrique de l’Ouest'
-              : '© 2026 Tchitchavi · Benin & West Africa'}
-          </span>
-          <span>MTN MoMo · Moov Money · Celtiis Cash · Wave · Orange Money · Visa / Mastercard</span>
+          <span>© 2026 Tchitchavi</span>
+          <span>{language === 'fr' ? 'Scans · Manhuas · Comics · One-Shots' : 'Scans · Manhuas · Comics · One-Shots'}</span>
         </div>
       </div>
     </footer>

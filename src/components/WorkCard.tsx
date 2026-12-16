@@ -1,7 +1,6 @@
 import { BookOpen, CheckCircle2 } from 'lucide-react'
-import type { CSSProperties } from 'react'
 import type { Work } from '../data/demoWorks'
-import { countryLabels, demoPricesByCurrency, formatLabels, genreLabels, uiCopy, type Language } from '../data/i18n'
+import { formatLabels, formatWorkPrice, genreLabels, uiCopy, type Language } from '../data/i18n'
 import { followInternalLink, formatClass, workPath } from '../lib/routing'
 
 type WorkCardProps = {
@@ -23,36 +22,31 @@ export function WorkCoverVisual({
   priority?: boolean
   eager?: boolean
 }) {
-  if (work.coverImage) {
-    return (
-      <img
-        className="work-card-img"
-        src={work.coverImage}
-        alt={work.title}
-        width={720}
-        height={1080}
-        loading={priority || eager ? undefined : 'lazy'}
-        fetchPriority={priority ? 'high' : undefined}
-        decoding={priority || eager ? 'sync' : 'async'}
-      />
-    )
-  }
-
   return (
-    <div
-      className="graphic-cover"
-      style={{ '--card-accent': work.accentHex ?? '#FF5336' } as CSSProperties}
-      aria-hidden="true"
-    >
-      <span className="graphic-cover-mark">{work.mark}</span>
-      <span className="graphic-cover-title">{work.title}</span>
-      <span className="graphic-cover-author">{work.creator}</span>
-    </div>
+    <img
+      className="work-card-img"
+      src={work.coverImage}
+      alt={work.title}
+      width={720}
+      height={1080}
+      loading={priority || eager ? undefined : 'lazy'}
+      fetchPriority={priority ? 'high' : undefined}
+      decoding={priority || eager ? 'sync' : 'async'}
+    />
   )
 }
 
-export function WorkCard({ work, language, onOpen, rank, unlocked = false, priority = false, eager = false }: WorkCardProps) {
+export function WorkCard({
+  work,
+  language,
+  onOpen,
+  rank,
+  unlocked = false,
+  priority = false,
+  eager = false,
+}: WorkCardProps) {
   const t = uiCopy[language]
+  const isFree = work.price <= 0
 
   return (
     <a
@@ -72,6 +66,8 @@ export function WorkCard({ work, language, onOpen, rank, unlocked = false, prior
               <CheckCircle2 size={11} aria-hidden="true" />
               {t.unlockedBadge}
             </span>
+          ) : isFree ? (
+            <span className="work-card-unlocked-badge">{t.freeBadge}</span>
           ) : (
             work.is_demo && <span className="demo-stamp">{t.demoTag}</span>
           )}
@@ -85,18 +81,18 @@ export function WorkCard({ work, language, onOpen, rank, unlocked = false, prior
 
         <span className="work-card-hover-cta" aria-hidden="true">
           <BookOpen size={14} />
-          {t.quickPreview}
+          {isFree || unlocked ? t.readNow : t.quickPreview}
         </span>
       </div>
 
       <div className="work-card-body">
         <h3 className="work-card-title">{work.title}</h3>
-        <span className="work-card-creator">
-          {work.creator} · {countryLabels[language][work.country] ?? work.country}
-        </span>
+        <span className="work-card-creator">{work.creator}</span>
         <div className="work-card-meta">
           <span>{genreLabels[language][work.genre] ?? work.genre}</span>
-          <span className="work-card-price">{demoPricesByCurrency(work.price, 'XOF')}</span>
+          <span className={`work-card-price ${isFree ? 'is-free' : ''}`}>
+            {formatWorkPrice(work.price, language)}
+          </span>
         </div>
       </div>
     </a>

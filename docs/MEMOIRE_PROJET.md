@@ -9,52 +9,46 @@
 ---
 
 ## 1. Identité, Stack & Direction Artistique Active
-- **Promesse produit (1 phrase) :** La plateforme de mangas, BD, comics et webtoons africains : lire un aperçu gratuit en un clic, débloquer ses histoires favorites (FCFA / Mobile Money) et les retrouver dans sa bibliothèque.
-- **Archétype(s) & Style retenus ([`GAB_02_DIRECTION_ARTISTIQUE.md`](GAB_02_DIRECTION_ARTISTIQUE.md)) :** 65 % **Cinéma-Média Dark** (surfaces encre obsidienne `#090B10` qui font jaillir les illustrations, + mode clair **Papier Mangaka `#F7F5EF`**) + 35 % **Culture Pop / Manga Editorial** (trames halftone subtiles, cadres nets façon planches, accents Vermillon Mangaka `#FF5336` / `#E03C20` & Or Solaire `#F5B82E`, typo `Syne` + `Plus Jakarta Sans` + `JetBrains Mono`).
-- **Logo :** Nouvel emblème SVG original Tchitchavi (`public/icon.svg` + `src/components/BrandLogo.tsx` — case manga biseautée vermillon traversée d’une page/éclair doré formant le « T »).
-- **Stack technique & hébergement :** React 19, TypeScript, Vite 8, Tailwind CSS v4 + Design System CSS dédié (`src/App.css`, `src/index.css`), architecture modulaire par pages (`src/pages/*`, `src/components/*`, `src/state/useLibraryState.ts`), hébergement statique prévu Vercel / Netlify / Cloudflare Pages ; backend Supabase existant conservé intact dans `supabase/` pour activation en **N2**.
-- **Comptes / Services branchés :** Aucun en N1 (état local `localStorage` clairement étiqueté `Prototype N1` ; Supabase & passerelles FedaPay / Wave Business reportés en N2).
+- **Promesse produit (1 phrase) :** Plateforme de lecture numérique dédiée aux **Scans**, **Manhuas**, **Comics** et **One-Shots** originaux — sobre, internationale, centrée sur l’immersion de lecture.
+- **Archétype(s) & Style retenus ([`GAB_02_DIRECTION_ARTISTIQUE.md`](GAB_02_DIRECTION_ARTISTIQUE.md)) :** Dark Obsidian par défaut (`#090B10`) + Mode Clair Papier (`#F7F5EF`), accents Vermillon (`#FF5336` / `#E03C20`) & Or Solaire (`#F5B82E`), typo `Syne` + `Plus Jakarta Sans` + `JetBrains Mono`, animations maîtrisées.
+- **Logo :** Emblème SVG minimaliste Tchitchavi (`public/icon.svg` + `BrandLogo.tsx`) — **uniquement un « T » net et affûté** dans son cadre sombre biseauté (zéro foudre, zéro sous-titre superflu).
+- **Stack technique & hébergement :** React 19, TypeScript, Vite 8, Tailwind CSS v4 + Design System CSS dédié (`src/App.css`, `src/index.css`), déployé automatiquement sur **Vercel** via `github.com/ulrich-chabi/Tchitchavi.git` (`main`). Backend Supabase existant conservé dans `supabase/` pour activation en **N2**.
 
 ---
 
 ## 2. Décisions déjà tranchées (ne pas remettre en question sans raison)
-- `[2026-12-15]` **Ancrage géographique :** République du Bénin (immatriculation cible), ouverture Afrique de l’Ouest / zone FCFA (UEMOA) + marchés voisins & diaspora.
-- `[2026-12-15]` **Paiements cibles :** MTN Mobile Money (MoMo), Moov Money (Flooz), Celtiis Cash, Wave, Orange Money, Visa/Mastercard via FedaPay / Wave Business / KKiaPay / CinetPay.
-- `[2026-12-16]` **Niveau & rythme :** rester en **N1** tant que l’UI/UX et l’effet « waouh » anime/manga/BD ne sont pas validés par le propriétaire ; backend reporté en **N2**.
-- `[2026-12-16]` **Recentrage V1 :** concentrer l’interface sur la boucle cœur (Accueil vitrine, Découvrir, Fiche œuvre, Lecteur immersif, Profil créateur, Ma Bibliothèque N1, Publier / Devenir créateur, Confiance) et reporter les fonctionnalités secondaires en V2/V3 ([`ROADMAP_V1_V2_V3.md`](ROADMAP_V1_V2_V3.md)).
-- `[2026-12-16]` **Refonte visuelle & logo :** nouveau logo SVG Tchitchavi, 11 couvertures illustrées originales manga/BD/webtoon + 1 planche séquentielle 3 cases (`public/artworks/*.jpg`, optimisées 720px ~130–225 Ko), lecteur immersif plein cadre, modale native `<dialog>`.
+- `[2026-12-16]` **Niveau & rythme :** rester en **N1** tant que l’UI/UX n’est pas 100 % validée ; backend reporté en **N2**.
+- `[2026-12-16]` **Catégories officielles :** **`Scans`**, **`Manhua`**, **`Comics`**, **`One-Shot`** (jamais `Webtoon` ni `BD`).
+- `[2026-12-16]` **Sobriété géographique :** pas de filtre par pays ni de tags pays collés aux œuvres ou en gros sur les cartes créateurs ; la ville/origine d’un auteur vit sobrement dans sa bio / page profil créateur.
+- `[2026-12-16]` **Paiements universels uniquement au moment d’acheter :** aucune liste de moyens de paiement affichée avant le clic sur `Acheter` ; dans la modale d’achat, uniquement des moyens universels internationaux (**Carte bancaire Visa/Mastercard**, **PayPal**, **Apple Pay**, **Google Pay** — aucun moyen restrictif local).
+- `[2026-12-16]` **Navigation & Recherche :** menu principal `Accueil`, `Rechercher` (mène au catalogue), `Créateurs`, `Bibliothèque`, `Publier` — aucune barre de recherche séparée dans l’en-tête.
+- `[2026-12-16]` **Filtres Rechercher :** Format (`Scans`, `Manhua`, `Comics`, `One-Shot`), Genre, Prix (`Tous les prix`, `Gratuit`, `Payant · Prix croissant`, `Payant · Prix décroissant` avec tri alphabétique à prix égal) et Tri (`Populaires`, `Nouveautés`, `Alphabétique A–Z`).
+- `[2026-12-16]` **Lecteur 100 % pur-images :** modes `Défilement` et `Page par page`, barres fixes affleurantes `top: 0` (zéro espace au scroll), clic sur planche pour masquer/afficher les barres, **aucun texte ajouté sous les planches**, zéro `Éco data`, zéro taille de texte, zéro bouton `Plein cadre`.
+- `[2026-12-16]` **Catalogue N1 100 % illustré :** uniquement des titres dotés de vraies couvertures illustrées (11 œuvres dont 2 gratuites et 9 payantes).
+- `[2026-12-16]` **Workflow Digital HBI :** ajout de la règle de **finition méticuleuse & souci du détail** dans `00_SOCLE/01_NOYAU_ET_PLANCHER.md`, `00_SOCLE/03_MOTEUR_DIRECTION_ARTISTIQUE.md`, `00_SOCLE/PROPRIETAIRE/RESSOURCES_PERSO.md` et `90_PLAYBOOKS_ET_GABARITS/GABARITS/GAB_06_CRITIQUE_VISUELLE_ET_UX.md`.
 
 ---
 
 ## 3. Avancement réel (Vérifié vs En cours)
 - **Fait et vérifié (avec preuve) :**
-  - [x] Migration vers le suivi Workflow Digital HBI v2.2 (`docs/MEMOIRE_PROJET.md`, `docs/GAB_02_DIRECTION_ARTISTIQUE.md`, `docs/ROADMAP_V1_V2_V3.md`).
-  - [x] Création du nouveau logo SVG original (`public/icon.svg`, `BrandLogo.tsx`) et génération + optimisation de 12 illustrations manga/BD/webtoon originales (`public/artworks/`).
-  - [x] Refonte complète du Design System CSS (`src/App.css`, `src/index.css`) et découpage du monolithe `App.tsx` (1 610 lignes → 320 lignes + 7 pages dédiées dans `src/pages/`).
-  - [x] Contrôles techniques passés : `npm run build` (`1,02 s`), `npm run lint` (`0 erreur, 0 avertissement` sur 68 fichiers), `npm test` (`11/11 invariants PASS`), `scan_antifake.py` (`0` alerte P0 secret).
-  - [x] Recette navigateur multi-passes réelle (`1440×900`, `768×900`, `390×844`, Dark Obsidian + Light Papier Mangaka, FR + EN, 0 erreur réseau/console) : 14 micro-défauts détectés puis tous corrigés et contre-vérifiés `PASS` (header 768px & 390px, chapitres mobile, contraste mode clair, badge « Débloqué », logo footer, `<select>` flèche unique, synopses & formulaires EN, 6 couvertures « Dernières sorties »).
-- **En cours / À faire ensuite (priorisé) :**
-  - [ ] Recueillir le retour visuel du propriétaire sur la nouvelle interface N1 (ajustements éventuels).
-  - [ ] Une fois l’UI N1 validée : passer en **N2** (connexion projet Supabase staging, application des migrations V1, Auth, upload créateur privé, URL signées `get-preview-pages`, FedaPay/Wave sandbox).
-- **Bloquants ou questions en attente :**
-  - Validation esthétique et parcours N1 par le propriétaire avant passage en N2.
+  - [x] Évolution du Workflow Digital HBI validée par `python 99_MAINTENANCE/valider.py --strict` (`OK`, 0 erreur).
+  - [x] Refonte complète v2.3 selon tous les retours du propriétaire : logo T pur, en-tête `Accueil` + `Rechercher`, catégories `Scans / Manhua / Comics / One-Shot`, sobriété géographique, paiements universels Carte/PayPal uniquement dans la modale d’achat, catalogue 100 % illustré avec filtres Prix/Tri intelligents, lecteur pur-images sans espace au scroll, page `Publier` Bento sans simulateur gadget, `Ma Bibliothèque` sans doublon de titre.
+  - [x] Contrôles techniques : `npm run build` (`818 ms`, 98,5 Ko gzip), `npm run lint` (`0` erreur, `0` avertissement), `npm test` (`11/11` invariants PASS).
+  - [x] Audit visuel & responsive complet sur **375×812 (téléphone)**, **768×1024 (tablette)** et **1440×900 (PC)** en modes Sombre & Clair sur les 7 routes : **0 débordement horizontal, 0 erreur réseau**, et 4 micro-détails supplémentaires (barre lecteur 375 px, onglets Bibliothèque en 2×2 mobile, Bento 2×2 tablette, header opaque) corrigés et contre-vérifiés `PASS`.
+- **En cours / À faire ensuite :**
+  - [ ] Validation finale de l’interface N1 sur Vercel par le propriétaire.
+  - [ ] Passage en **N2** (connexion Supabase, Auth, stockage privé planches, checkout Stripe / PayPal sandbox).
 
 ---
 
 ## 4. État du Registre de Purge (`GAB_05`) & Licences (`P09`)
-- **Éléments fake/test encore actifs (N1 Prototype — à purger avant N3) :**
-  - Catalogue de démonstration (25 œuvres fictives / 12 créateurs fictifs, `is_demo: true`, marqués `DÉMO` dans l’UI).
-  - État bibliothèque/favoris/achats simulés stockés localement (`localStorage`, clairement étiquetés `Mode Prototype N1 — aucun débit réel`).
-  - Couvertures & planches d’illustration de démonstration dans `public/artworks/` (œuvres originales générées pour le prototype, à remplacer par les vraies œuvres des créateurs inscrits en N3).
-  - Pages légales du Centre de Confiance en statut brouillon (Loi n° 2017-20 Bénin / APDP, RCCM/IFU à compléter avant N3).
-- **Licences vérifiées (`Commercialisable` — P09) :**
-  - Polices : `Syne`, `Plus Jakarta Sans`, `JetBrains Mono` (Google Fonts — SIL OFL 1.1, usage commercial OK).
-  - Icônes : `lucide-react` (ISC / MIT, usage commercial OK).
-  - Visuels : SVG logo maison + illustrations originales générées sur mesure pour Tchitchavi.
+- **Éléments démo N1 actifs (à purger avant N3) :** 11 séries illustrées de démonstration (`is_demo: true`), état bibliothèque/déblocage local (`localStorage`), textes légaux brouillon.
+- **Licences vérifiées (`Commercialisable` — P09) :** `Syne`, `Plus Jakarta Sans`, `JetBrains Mono` (OFL 1.1), `lucide-react` (MIT/ISC), logo SVG maison, illustrations originales `public/artworks/`.
 
 ---
 
 ## 5. Journal court des sessions
 | Date | Ce qui a été fait | Commit / Preuve | Prochaine action exacte |
 |---|---|---|---|
-| 2026-12-16 | Recentrage V1 vs V2/V3, passage Workflow HBI v2.2, nouveau logo SVG, 12 illustrations manga/BD/webtoon, refonte complète UI/UX + lecteur immersif + 3 passes d’audit navigateur | `npm run build` OK · `oxlint` 0/0 · `npm test` 11/11 · Audit navigateur 1440/768/390 Dark+Light FR+EN PASS | Attendre validation du propriétaire sur l’UI N1 (ou ajustements), puis lancer le passage en N2 |
+| 2026-12-16 | Refonte N1 v2.2 (DA, 12 illustrations, découpage pages) | `ffec244` poussé sur `main` | Retours propriétaire |
+| 2026-12-16 | Règle « Travail méticuleux » ajoutée au Workflow HBI + refonte v2.3 (logo T pur, catégories Scans/Manhua/Comics/One-Shot, lecteur pur-images, filtres Prix/Tri, sobriété pays, paiements universels Carte/PayPal, responsive 375/768/1440 vérifié) | `build` 818 ms · `oxlint` 0/0 · `test` 11/11 · Audit 375/768/1440 PASS | Retour propriétaire sur Vercel puis passage N2 |

@@ -1,26 +1,27 @@
 import { Search, X } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { WorkCard } from '../components/WorkCard'
 import type { Work } from '../data/demoWorks'
-import { countryLabels, formatLabels, genreLabels, uiCopy, type Language } from '../data/i18n'
+import { formatLabels, genreLabels, uiCopy, type Language } from '../data/i18n'
 
 type DiscoverPageProps = {
   works: Work[]
   language: Language
   unlockedIds: string[]
   initialFormat?: string
-  autoFocusSearch?: boolean
   onOpenWork: (work: Work) => void
 }
 
-const FORMAT_OPTIONS = ['all', 'Manga', 'Webtoon', 'BD', 'Comics']
+const FORMAT_OPTIONS = ['all', 'Scans', 'Manhua', 'Comics', 'One-Shot']
+
+type PriceFilter = 'all' | 'free' | 'paid-asc' | 'paid-desc'
+type SortMode = 'popular' | 'newest' | 'alpha'
 
 export function DiscoverPage({
   works,
   language,
   unlockedIds,
   initialFormat = 'all',
-  autoFocusSearch = false,
   onOpenWork,
 }: DiscoverPageProps) {
   const t = uiCopy[language]
@@ -29,51 +30,51 @@ export function DiscoverPage({
   const [query, setQuery] = useState('')
   const [format, setFormat] = useState(initialFormat)
   const [genre, setGenre] = useState('all')
-  const [country, setCountry] = useState('all')
-  const [priceBand, setPriceBand] = useState('all')
-  const [sortBy, setSortBy] = useState<'popular' | 'newest' | 'price-asc' | 'price-desc'>('popular')
-
-  useEffect(() => {
-    if (autoFocusSearch) {
-      searchInputRef.current?.focus()
-    }
-  }, [autoFocusSearch])
+  const [priceFilter, setPriceFilter] = useState<PriceFilter>('all')
+  const [sortBy, setSortBy] = useState<SortMode>('popular')
 
   const genres = useMemo(() => [...new Set(works.map((w) => w.genre))], [works])
-  const countries = useMemo(() => [...new Set(works.map((w) => w.country))], [works])
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
     const list = works.filter((w) => {
       if (format !== 'all' && w.format !== format) return false
       if (genre !== 'all' && w.genre !== genre) return false
-      if (country !== 'all' && w.country !== country) return false
-      if (priceBand === 'free' && w.price > 0) return false
-      if (priceBand === 'under-1500' && w.price >= 1500) return false
-      if (priceBand === '1500-2000' && (w.price < 1500 || w.price > 2000)) return false
-      if (priceBand === 'over-2000' && w.price <= 2000) return false
+      if (priceFilter === 'free' && w.price > 0) return false
+      if ((priceFilter === 'paid-asc' || priceFilter === 'paid-desc') && w.price <= 0) return false
       if (q) {
-        const hay = `${w.title} ${w.creator} ${w.genre} ${w.format} ${w.country} ${w.description}`.toLowerCase()
+        const hay = `${w.title} ${w.creator} ${w.genre} ${w.format} ${w.description} ${w.descriptionEn ?? ''}`.toLowerCase()
         if (!hay.includes(q)) return false
       }
       return true
     })
 
-    if (sortBy === 'price-asc') return [...list].sort((a, b) => a.price - b.price)
-    if (sortBy === 'price-desc') return [...list].sort((a, b) => b.price - a.price)
+    const byTitle = (a: Work, b: Work) => a.title.localeCompare(b.title, language, { sensitivity: 'base' })
+
+    // Price filter explicitly owns price ordering (with alphabetical tie-break on equal prices!)
+    if (priceFilter === 'paid-asc') {
+      return [...list].sort((a, b) => (a.price !== b.price ? a.price - b.price : byTitle(a, b)))
+    }
+    if (priceFilter === 'paid-desc') {
+      return [...list].sort((a, b) => (a.price !== b.price ? b.price - a.price : byTitle(a, b)))
+    }
+    if (priceFilter === 'free' && sortBy === 'alpha') {
+      return [...list].sort(byTitle)
+    }
+
+    if (sortBy === 'alpha') return [...list].sort(byTitle)
     if (sortBy === 'newest') return [...list].reverse()
     return [...list].sort((a, b) => (a.popularityRank ?? 99) - (b.popularityRank ?? 99))
-  }, [works, query, format, genre, country, priceBand, sortBy])
+  }, [works, query, format, genre, priceFilter, sortBy, language])
 
   const hasActiveFilters =
-    query.trim() !== '' || format !== 'all' || genre !== 'all' || country !== 'all' || priceBand !== 'all'
+    query.trim() !== '' || format !== 'all' || genre !== 'all' || priceFilter !== 'all'
 
   const resetAll = () => {
     setQuery('')
     setFormat('all')
     setGenre('all')
-    setCountry('all')
-    setPriceBand('all')
+    setPriceFilter('all')
     setSortBy('popular')
   }
 
@@ -126,7 +127,7 @@ export function DiscoverPage({
             </div>
           </div>
 
-          <div className="filter-select-row">
+          <div className="filter-select-row filter-select-row--3">
             <div className="select-wrap">
               <select
                 id="genre-filter"
@@ -145,30 +146,14 @@ export function DiscoverPage({
 
             <div className="select-wrap">
               <select
-                aria-label={t.allCountries}
-                value={country}
-                onChange={(e) => setCountry(e.target.value)}
-              >
-                <option value="all">{t.allCountries}</option>
-                {countries.map((item) => (
-                  <option key={item} value={item}>
-                    {countryLabels[language][item] ?? item}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="select-wrap">
-              <select
                 aria-label={t.allPrices}
-                value={priceBand}
-                onChange={(e) => setPriceBand(e.target.value)}
+                value={priceFilter}
+                onChange={(e) => setPriceFilter(e.target.value as PriceFilter)}
               >
                 <option value="all">{t.allPrices}</option>
                 <option value="free">{t.priceFree}</option>
-                <option value="under-1500">{t.priceUnder1500}</option>
-                <option value="1500-2000">{t.price1500to2000}</option>
-                <option value="over-2000">{t.priceOver2000}</option>
+                <option value="paid-asc">{t.pricePaidAsc}</option>
+                <option value="paid-desc">{t.pricePaidDesc}</option>
               </select>
             </div>
 
@@ -176,12 +161,11 @@ export function DiscoverPage({
               <select
                 aria-label={t.sortPopular}
                 value={sortBy}
-                onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
+                onChange={(e) => setSortBy(e.target.value as SortMode)}
               >
                 <option value="popular">{t.sortPopular}</option>
                 <option value="newest">{t.sortNewest}</option>
-                <option value="price-asc">{t.sortPriceAsc}</option>
-                <option value="price-desc">{t.sortPriceDesc}</option>
+                <option value="alpha">{t.sortAlpha}</option>
               </select>
             </div>
           </div>
@@ -216,7 +200,7 @@ export function DiscoverPage({
                 language={language}
                 unlocked={unlockedIds.includes(work.id)}
                 priority={index < 2}
-                eager={index < 10}
+                eager={index < 12}
                 onOpen={onOpenWork}
               />
             ))}

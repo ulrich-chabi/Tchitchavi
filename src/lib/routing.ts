@@ -17,12 +17,14 @@ export const trustTopicByPath = Object.fromEntries(
 ) as Record<string, TrustTopic>
 
 export function slugify(value: string): string {
-  return value
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '') || 'oeuvre'
+  return (
+    value
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '') || 'oeuvre'
+  )
 }
 
 export function workPath(work: Pick<Work, 'id' | 'title'>): string {
@@ -41,8 +43,8 @@ export function followInternalLink(event: MouseEvent<HTMLAnchorElement>, navigat
 
 export function formatClass(format: string): string {
   const key = format.toLowerCase()
-  if (key.includes('manga')) return 'format-pill format-pill--manga'
-  if (key.includes('webtoon')) return 'format-pill format-pill--webtoon'
-  if (key.includes('bd')) return 'format-pill format-pill--bd'
+  if (key.includes('scan')) return 'format-pill format-pill--scans'
+  if (key.includes('manhua')) return 'format-pill format-pill--manhua'
+  if (key.includes('one-shot') || key.includes('oneshot')) return 'format-pill format-pill--oneshot'
   return 'format-pill format-pill--comics'
 }

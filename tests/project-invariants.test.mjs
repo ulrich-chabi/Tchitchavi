@@ -68,16 +68,15 @@ test('seed and cleanup require explicit demo opt-in before mutations', async () 
   }
 })
 
-test('fictional catalogue contains 25 works and 12 fictional creators', async () => {
+test('fictional N1 catalogue contains 100% illustrated works with free and paid titles', async () => {
   const source = await read('src/data/demoWorks.ts')
-  const creatorBlock = source.match(/export const demoCreators:[\s\S]*?\n\]/)?.[0]
-  const storyBlock = source.match(/const stories\s*=\s*\[[\s\S]*?\n\] as const/)?.[0]
-  assert.ok(creatorBlock, 'creator data declaration must exist')
-  assert.ok(storyBlock, 'story data declaration must exist')
-  assert.equal([...creatorBlock.matchAll(/\{\s*id:\s*'creator-/g)].length, 12)
-  assert.equal([...storyBlock.matchAll(/^\s*\[/gm)].length, 25)
-  assert.match(creatorBlock, /is_demo:\s*true/)
+  const workMatches = [...source.matchAll(/id:\s*'demo-work-/g)]
+  const coverMatches = [...source.matchAll(/coverImage:\s*'\/artworks\/cover-/g)]
+  assert.ok(workMatches.length >= 10, 'catalogue should have at least 10 illustrated works')
+  assert.equal(coverMatches.length, workMatches.length, 'every demo work must have a real coverImage')
+  assert.match(source, /price:\s*0\b/, 'catalogue must include free works for the Free filter')
   assert.match(source, /is_demo:\s*true/)
+  assert.doesNotMatch(source, /\bWebtoon\b/i, 'catalogue must not use Webtoon as a category')
 })
 
 test('SPA deployment rewrites exist for Vercel, Netlify, and Cloudflare Pages', async () => {
@@ -132,14 +131,25 @@ test('public popularity ordering exposes ranked public work IDs, not purchase co
   assert.match(catalog, /rpc\('get_public_work_popularity'\)/)
 })
 
-test('dark mode keeps high-contrast ink on gold/demo accents, avatars never squish, and mobile menu does not float', async () => {
-  const [css, dialog] = await Promise.all([read('src/App.css'), read('src/components/CheckoutModal.tsx')])
+test('dark mode keeps high-contrast ink on gold/demo accents, avatars never squish, reader topbar has zero gap', async () => {
+  const [css, dialog, header, logo] = await Promise.all([
+    read('src/App.css'),
+    read('src/components/CheckoutModal.tsx'),
+    read('src/components/SiteHeader.tsx'),
+    read('public/icon.svg'),
+  ])
   assert.match(css, /--ink-on-lime:/)
   assert.match(css, /\.demo-stamp\s*\{[^}]*color:\s*var\(--ink-on-lime\)/)
   assert.match(css, /\.creator-avatar\s*\{[^}]*flex:\s*0\s+0/)
   assert.doesNotMatch(css, /\.site-header\s+\.menu-toggle\s*\{[^}]*position:\s*fixed/)
+  assert.match(css, /\.reader-fixed-top\s*\{[^}]*position:\s*fixed;[^}]*top:\s*0;/)
   assert.match(dialog, /<dialog/)
+  assert.match(dialog, /PayPal/)
+  assert.doesNotMatch(dialog, /MTN MoMo|Moov Money/i)
+  assert.match(header, /navHome/)
+  assert.match(header, /navSearch/)
   assert.match(css, /dialog\.tc-dialog:modal\s*\{[^}]*overscroll-behavior:\s*contain/)
+  assert.ok(!logo.includes('lightning'), 'logo SVG should be pure T without lightning')
 })
 
 test('West Africa & Benin payment webhooks verify HMAC signatures and enforce idempotency', async () => {

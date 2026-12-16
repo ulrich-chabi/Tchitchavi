@@ -1,7 +1,7 @@
-import { ArrowLeft, UserCheck, UserPlus } from 'lucide-react'
+import { ArrowLeft, MapPin, UserCheck, UserPlus } from 'lucide-react'
 import { WorkCard } from '../components/WorkCard'
 import { demoCreators, type Work } from '../data/demoWorks'
-import { countryLabels, uiCopy, type Language } from '../data/i18n'
+import { uiCopy, type Language } from '../data/i18n'
 import { followInternalLink } from '../lib/routing'
 
 type CreatorProfilePageProps = {
@@ -28,7 +28,6 @@ export function CreatorProfilePage({
   const t = uiCopy[language]
   const creator = demoCreators.find((c) => c.name === creatorName)
   const creatorWorks = works.filter((w) => w.creator === creatorName)
-  const country = creator?.country ?? creatorWorks[0]?.country ?? 'Bénin'
 
   return (
     <div style={{ paddingBottom: 72 }}>
@@ -54,15 +53,18 @@ export function CreatorProfilePage({
               </span>
 
               <div>
-                <div className="hero-badges" style={{ marginBottom: 6 }}>
-                  <span className="section-kicker">{t.creatorProfileKicker}</span>
-                  <span className="hero-country-pill">
-                    {countryLabels[language][country] ?? country}
-                  </span>
-                </div>
+                <span className="section-kicker">{t.creatorProfileKicker}</span>
                 <h1>{creatorName}</h1>
                 {creator && (
-                  <p style={{ margin: '6px 0 0', maxWidth: 560, color: 'var(--ink-soft)' }}>
+                  <p className="creator-location-line">
+                    <MapPin size={14} aria-hidden="true" />
+                    <span>
+                      {creator.city}, {creator.country}
+                    </span>
+                  </p>
+                )}
+                {creator && (
+                  <p style={{ margin: '8px 0 0', maxWidth: 560, color: 'var(--ink-soft)' }}>
                     {language === 'fr' ? creator.bio : creator.bioEn}
                   </p>
                 )}
@@ -99,6 +101,7 @@ export function CreatorProfilePage({
                 work={work}
                 language={language}
                 unlocked={unlockedIds.includes(work.id)}
+                eager
                 onOpen={onOpenWork}
               />
             ))}

@@ -99,7 +99,6 @@ export default function App() {
   const [creatorName, setCreatorName] = useState<string>(initialRoute.creatorName ?? '')
   const [trustTopic, setTrustTopic] = useState<TrustTopic>(initialRoute.trustTopic ?? 'terms')
   const [discoverFormat, setDiscoverFormat] = useState<string>(initialRoute.discoverFormat ?? 'all')
-  const [focusSearch, setFocusSearch] = useState(false)
   const [checkoutWork, setCheckoutWork] = useState<Work | null>(null)
 
   const selectedWork = useMemo(
@@ -107,7 +106,6 @@ export default function App() {
     [allWorks, selectedWorkId],
   )
 
-  // Sync <meta name="color-scheme">, theme-color & localStorage
   useEffect(() => {
     const metaScheme = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]')
     if (metaScheme) metaScheme.content = theme
@@ -120,7 +118,6 @@ export default function App() {
     }
   }, [theme])
 
-  // Sync <html lang> & localStorage
   useEffect(() => {
     document.documentElement.lang = language
     try {
@@ -130,16 +127,15 @@ export default function App() {
     }
   }, [language])
 
-  // Dynamic document title per route
   useEffect(() => {
     const suffix = ' — Tchitchavi'
     if (page === 'home') {
       document.title =
         language === 'fr'
-          ? 'Tchitchavi — Mangas, BD & Webtoons africains'
-          : 'Tchitchavi — African Manga, Comics & Webtoons'
+          ? 'Tchitchavi — Scans, Manhuas & Comics'
+          : 'Tchitchavi — Scans, Manhuas & Comics'
     } else if (page === 'discover') {
-      document.title = (language === 'fr' ? 'Catalogue' : 'Catalogue') + suffix
+      document.title = uiCopy[language].navSearch + suffix
     } else if (page === 'work' && selectedWork) {
       document.title = selectedWork.title + suffix
     } else if (page === 'reader' && selectedWork) {
@@ -157,7 +153,6 @@ export default function App() {
     }
   }, [page, language, selectedWork, creatorName])
 
-  // Browser back/forward synchronization
   useEffect(() => {
     const onPopState = () => {
       const next = parseRoute(allWorks)
@@ -171,28 +166,6 @@ export default function App() {
     window.addEventListener('popstate', onPopState)
     return () => window.removeEventListener('popstate', onPopState)
   }, [allWorks])
-
-  // Global "/" search shortcut (when not typing in an input)
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey) return
-      if (
-        event.target instanceof HTMLInputElement ||
-        event.target instanceof HTMLTextAreaElement ||
-        event.target instanceof HTMLSelectElement
-      ) {
-        return
-      }
-      event.preventDefault()
-      setDiscoverFormat('all')
-      setFocusSearch(true)
-      setPage('discover')
-      window.history.pushState({}, '', '/decouvrir')
-      window.scrollTo({ top: 0, behavior: 'smooth' })
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [])
 
   const pushPath = (url: string) => {
     if (window.location.pathname + window.location.search !== url) {
@@ -216,10 +189,9 @@ export default function App() {
     })
   }, [])
 
-  const goDiscover = useCallback((presetFormat = 'all', shouldFocusSearch = false) => {
+  const goDiscover = useCallback((presetFormat = 'all') => {
     setMenuOpen(false)
     setDiscoverFormat(presetFormat)
-    setFocusSearch(shouldFocusSearch)
     setPage('discover')
     pushPath(presetFormat !== 'all' ? `/decouvrir?format=${encodeURIComponent(presetFormat)}` : '/decouvrir')
     window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -292,7 +264,7 @@ export default function App() {
           onToggleLanguage={() => setLanguage((prev) => (prev === 'fr' ? 'en' : 'fr'))}
           onToggleTheme={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
           onGoHome={goHome}
-          onGoDiscover={(shouldFocus) => goDiscover('all', Boolean(shouldFocus))}
+          onGoDiscover={() => goDiscover('all')}
           onGoCreators={goCreators}
           onGoLibrary={goLibrary}
           onGoPublish={goPublish}
@@ -307,7 +279,7 @@ export default function App() {
             unlockedIds={library.unlockedIds}
             onOpenWork={openWork}
             onReadPreview={(work) => openReader(work, 1)}
-            onOpenDiscover={(fmt) => goDiscover(fmt ?? 'all', false)}
+            onOpenDiscover={(fmt) => goDiscover(fmt ?? 'all')}
             onOpenCreator={openCreator}
             onOpenPublish={goPublish}
           />
@@ -320,7 +292,6 @@ export default function App() {
             language={language}
             unlockedIds={library.unlockedIds}
             initialFormat={discoverFormat}
-            autoFocusSearch={focusSearch}
             onOpenWork={openWork}
           />
         )}
@@ -333,7 +304,7 @@ export default function App() {
             isFavorite={library.favoriteIds.includes(selectedWork.id)}
             isUnlocked={library.unlockedIds.includes(selectedWork.id)}
             progress={library.progressByWork[selectedWork.id]}
-            onBackCatalog={() => goDiscover('all', false)}
+            onBackCatalog={() => goDiscover('all')}
             onOpenReader={openReader}
             onOpenCheckout={(work) => setCheckoutWork(work)}
             onToggleFavorite={library.toggleFavorite}
@@ -365,7 +336,7 @@ export default function App() {
             isFollowing={library.followedCreators.includes(creatorName)}
             unlockedIds={library.unlockedIds}
             onToggleFollow={library.toggleFollowCreator}
-            onBackCatalog={() => goDiscover('all', false)}
+            onBackCatalog={() => goDiscover('all')}
             onOpenWork={openWork}
           />
         )}
@@ -381,7 +352,7 @@ export default function App() {
             onOpenWork={openWork}
             onResumeWork={(work, startPage) => openReader(work, startPage)}
             onOpenCreator={openCreator}
-            onGoDiscover={() => goDiscover('all', false)}
+            onGoDiscover={() => goDiscover('all')}
           />
         )}
 
@@ -393,20 +364,14 @@ export default function App() {
           />
         )}
 
-        {page === 'trust' && (
-          <TrustCenter language={language} topic={trustTopic} onBack={goHome} />
-        )}
+        {page === 'trust' && <TrustCenter language={language} topic={trustTopic} onBack={goHome} />}
 
         {page === 'not-found' && (
           <section className="not-found-page">
             <span className="section-kicker">{t.notFoundKicker}</span>
             <h1>{t.notFoundTitle}</h1>
             <p>{t.notFoundBody}</p>
-            <a
-              href="/"
-              className="btn-primary"
-              onClick={(e) => followInternalLink(e, goHome)}
-            >
+            <a href="/" className="btn-primary" onClick={(e) => followInternalLink(e, goHome)}>
               <ArrowLeft size={16} aria-hidden="true" />
               {t.notFoundHome}
             </a>
@@ -417,7 +382,8 @@ export default function App() {
       {page !== 'reader' && (
         <SiteFooter
           language={language}
-          onGoDiscover={() => goDiscover('all', false)}
+          onGoHome={goHome}
+          onGoDiscover={() => goDiscover('all')}
           onGoCreators={goCreators}
           onGoLibrary={goLibrary}
           onGoPublish={goPublish}
