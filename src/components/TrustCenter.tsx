@@ -73,7 +73,7 @@ const pageCopy = {
 export function TrustCenter({ language, topic, onBack }: { language: Language; topic: TrustTopic; onBack: () => void }) {
   const copy = pageCopy[language]
   const page = copy.pages[topic]
-  return <section className="trust-page">
+  return <section className="trust-page"><div className="trust-inner">
     <a className="back-link" href="/" onClick={(event) => {
       if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
       event.preventDefault()
@@ -81,5 +81,5 @@ export function TrustCenter({ language, topic, onBack }: { language: Language; t
     }}><ArrowLeft size={15} /> {copy.back}</a>
     <div className="trust-heading"><span className="section-kicker">TCHITCHAVI · {copy.draft}</span><h1>{page.title}</h1><p>{copy.intro}</p></div>
     <div className="trust-sections">{page.sections.map(([heading, body]) => <section key={heading}><h2>{heading}</h2><p>{body}</p></section>)}</div>
-  </section>
+  </div></section>
 }

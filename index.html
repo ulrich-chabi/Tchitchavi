@@ -2,24 +2,39 @@
 <html lang="fr">
   <head>
     <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
+    <script>
+      try {
+        var s = localStorage.getItem('tchitchavi:theme');
+        if (s === 'light' || s === 'dark') {
+          document.querySelector('meta[name="color-scheme"]').content = s;
+        }
+      } catch (e) {}
+    </script>
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
-    <meta name="theme-color" content="#203c32" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&family=Syne:wght@700;800&display=swap"
+      rel="stylesheet"
+    />
+    <meta name="theme-color" content="#090B10" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Tchitchavi" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-    <meta name="description" content="Mangas, BD, comics et webtoons imaginés par des créateurs africains." />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="description" content="Mangas, BD, comics et webtoons imaginés par des créateurs africains. Lisez un aperçu gratuit et construisez votre bibliothèque." />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Tchitchavi" />
-    <meta property="og:title" content="Tchitchavi — des histoires africaines à découvrir" />
+    <meta property="og:title" content="Tchitchavi — Mangas, BD & Webtoons africains" />
     <meta property="og:description" content="Découvrez des mangas, BD, comics et webtoons imaginés par des créateurs africains." />
     <meta property="og:image" content="/icon-512.png" />
-    <meta name="twitter:card" content="summary" />
-    <meta name="twitter:title" content="Tchitchavi — des histoires africaines à découvrir" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Tchitchavi — Mangas, BD & Webtoons africains" />
     <meta name="twitter:description" content="Découvrez des mangas, BD, comics et webtoons imaginés par des créateurs africains." />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Tchitchavi — des histoires africaines à découvrir</title>
+    <title>Tchitchavi — Mangas, BD &amp; Webtoons africains</title>
   </head>
   <body>
     <div id="root"></div>

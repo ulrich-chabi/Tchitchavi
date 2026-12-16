@@ -90,18 +90,23 @@ test('SPA deployment rewrites exist for Vercel, Netlify, and Cloudflare Pages', 
 })
 
 test('primary, footer, and trust navigation use addressable links', async () => {
-  const [app, trust] = await Promise.all([read('src/App.tsx'), read('src/components/TrustCenter.tsx')])
+  const [routing, header, footer, home, trust] = await Promise.all([
+    read('src/lib/routing.ts'),
+    read('src/components/SiteHeader.tsx'),
+    read('src/components/SiteFooter.tsx'),
+    read('src/pages/HomePage.tsx'),
+    read('src/components/TrustCenter.tsx'),
+  ])
   for (const path of ['/conditions', '/remboursements', '/confidentialite', '/cookies', '/regles-contenu', '/droits-auteur', '/createurs']) {
-    assert.ok(app.includes(`'${path}'`), `trust route ${path} must have a stable path`)
+    assert.ok(routing.includes(`'${path}'`), `trust route ${path} must have a stable path`)
   }
-  assert.match(app, /<a className=\{page === 'discover' \? 'active' : ''\}[^>]+href="\/decouvrir"/)
-  assert.match(app, /<a className="brand" href="\/"/)
-  assert.match(app, /<a key=\{topic\} href=\{trustPaths\[topic\]\}/)
+  assert.match(header, /href="\/decouvrir"/)
+  assert.match(header, /className="brand"[\s\S]*?href="\/"/)
+  assert.match(footer, /href=\{trustPaths\[topic\]\}/)
   assert.match(trust, /<a className="back-link" href="\/"/)
-  assert.match(app, /id="creators"/)
-  assert.match(app, /initialParams\.get\('createur'\)/)
-  assert.match(app, /url\.searchParams\.set\('createur', name\)/)
-  assert.match(app, /className="creator-spotlight-card" href=\{'\/\?createur='/)
+  assert.match(home, /id="creators"/)
+  assert.match(home, /className="creator-spotlight-card"/)
+  assert.match(routing, /\/\?createur=/)
 })
 
 test('referral credit settings start at zero in all requested currencies', async () => {
@@ -127,14 +132,14 @@ test('public popularity ordering exposes ranked public work IDs, not purchase co
   assert.match(catalog, /rpc\('get_public_work_popularity'\)/)
 })
 
-test('dark mode keeps high-contrast ink on lime accents and mobile menu does not float over content', async () => {
-  const [css, app] = await Promise.all([read('src/App.css'), read('src/App.tsx')])
+test('dark mode keeps high-contrast ink on gold/demo accents, avatars never squish, and mobile menu does not float', async () => {
+  const [css, dialog] = await Promise.all([read('src/App.css'), read('src/components/CheckoutModal.tsx')])
   assert.match(css, /--ink-on-lime:/)
-  assert.match(css, /\.demo-stamp\s*\{[^}]*color:var\(--ink-on-lime\)/)
-  assert.match(css, /\.button-light\s*\{[^}]*color:var\(--ink-on-lime\)/)
-  assert.doesNotMatch(css, /\.site-header\s+\.menu-toggle\s*\{[^}]*position:fixed/)
-  assert.match(app, /<Cover work=\{work\} className="card-cover" hideFormat \/>/)
-  assert.match(app, /<Cover work=\{work\} className="curated-cover" artOnly \/>/)
+  assert.match(css, /\.demo-stamp\s*\{[^}]*color:\s*var\(--ink-on-lime\)/)
+  assert.match(css, /\.creator-avatar\s*\{[^}]*flex:\s*0\s+0/)
+  assert.doesNotMatch(css, /\.site-header\s+\.menu-toggle\s*\{[^}]*position:\s*fixed/)
+  assert.match(dialog, /<dialog/)
+  assert.match(css, /dialog\.tc-dialog:modal\s*\{[^}]*overscroll-behavior:\s*contain/)
 })
 
 test('West Africa & Benin payment webhooks verify HMAC signatures and enforce idempotency', async () => {
