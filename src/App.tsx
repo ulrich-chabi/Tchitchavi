@@ -31,6 +31,7 @@ import { CreatorAnalytics } from './components/CreatorAnalytics'
 import { completeOfflineDownload, hasOfflinePage, prepareOfflineChapter, readOfflineChapter, saveOfflineProgress, storeEncryptedOfflinePage } from './lib/offlineReader'
 import { CommentReportPicker } from './components/CommentReportPicker'
 import { TrustCenter, type TrustTopic } from './components/TrustCenter'
+import { Analytics } from '@vercel/analytics/react'
 import './App.css'
 
 type Page = 'home' | 'discover' | 'work' | 'reader' | 'account' | 'creator' | 'trust' | 'shared-shelf' | 'reader-profile' | 'not-found'
@@ -1603,6 +1604,7 @@ function App() {
 
       <footer className="site-footer"><div className="footer-main"><a className="brand footer-brand" href="/" onClick={(event) => followInternalLink(event, goHome)}><span className="brand-symbol"><span /></span><span>Tchitchavi<span className="brand-period">.</span></span></a><p>{t.footer}</p><span>{t.footerNote}</span><small>{t.footerOperator}</small></div><div className="footer-links"><span>{t.footerExplore}</span><a href="/decouvrir" onClick={(event) => followInternalLink(event, goDiscover)}>{t.footerAllWorks}</a><a href="/decouvrir#genre-filter" onClick={(event) => followInternalLink(event, goDiscoverGenres)}>{t.footerGenres}</a><a href="/#creators" onClick={(event) => followInternalLink(event, () => goHomeSection('creators'))}>{t.footerApproach}</a></div><div className="footer-links"><span>{t.footerTrust}</span>{(['terms', 'refunds', 'privacy', 'cookies', 'content', 'copyright', 'creator'] as TrustTopic[]).map((topic) => <a key={topic} href={trustPaths[topic]} onClick={(event) => followInternalLink(event, () => openTrust(topic))}>{t[trustFooterLabels[topic]]}</a>)}</div><div className="footer-bottom"><span>© Tchitchavi 2026 · {language === 'fr' ? 'Prototype de démonstration' : 'Demo prototype'}</span><span>{language === 'fr' ? 'Ancré au Bénin · Afrique de l’Ouest (zone FCFA)' : 'Anchored in Benin · West Africa (CFA franc zone)'} <span className="footer-spark">✳</span></span></div></footer>
       <button className="floating-search" aria-label={t.searchWork} onClick={goDiscover}><Search size={18} /></button>
+      <Analytics />
     </div>
   )
 }
