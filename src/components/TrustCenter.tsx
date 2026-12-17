@@ -6,12 +6,12 @@ const trustCopy = {
   draft: 'DOCUMENTS DE TRAVAIL · PROTOTYPE N1',
   back: 'Retour à l’accueil',
   intro:
-    'Ces informations cadrent le prototype Web Label. Elles constituent des documents de travail qui seront finalisés et validés juridiquement avant toute commercialisation (Niveau 3).',
+    'Ces informations cadrent le prototype Afrocomics (édité par Web Label). Elles constituent des documents de travail qui seront finalisés et validés juridiquement avant toute commercialisation (Niveau 3).',
   pages: {
     terms: {
       title: 'Conditions d’utilisation',
       sections: [
-        ['Le service', 'Web Label est une plateforme de lecture numérique dédiée aux récits illustrés et créations vérifiées. En phase N1, le site fonctionne en mode prototype local sans débit réel.'],
+        ['Le service', 'Afrocomics est une plateforme de lecture numérique éditée par Web Label, dédiée aux récits illustrés et créations vérifiées. En phase N1, le site fonctionne en mode prototype local sans débit réel.'],
         ['Accès et comptes', 'Les fonctionnalités de compte et de synchronisation serveur seront activées lors de la phase N2. En N1, vos préférences et lectures de test restent enregistrées sur votre appareil.'],
         ['Propriété des œuvres', 'Chaque créateur conserve intégralement ses droits d’auteur sur ses créations. Les illustrations présentes dans cette démonstration sont des créations de prototype.'],
       ],
@@ -27,7 +27,7 @@ const trustCopy = {
     content: {
       title: 'Règles de contenu & transparence IA',
       sections: [
-        ['Contrôle préalable Web Label', 'Avant toute publication publique sur Web Label, chaque œuvre est vérifiée par notre équipe : qualité des planches, cohérence de l’offre et protection des lecteurs contre les contenus trompeurs ou frauduleux.'],
+        ['Contrôle préalable Web Label', 'Avant toute publication publique sur Afrocomics, chaque œuvre est vérifiée par Web Label : qualité des planches, cohérence de l’offre et protection des lecteurs contre les contenus trompeurs ou frauduleux.'],
         ['Transparence sur l’assistance IA', 'Les créations assistées par des outils d’intelligence artificielle sont acceptées à condition d’être déclarées honnêtement lors de la soumission afin d’être signalées clairement aux lecteurs. Toute assistance IA dissimulée entraîne le refus ou le retrait de l’œuvre.'],
         ['Respect de la communauté', 'Les contenus publiés doivent respecter les personnes et les lois applicables : zéro harcèlement, arnaque, plagiat ou incitation à la violence.'],
       ],
@@ -75,7 +75,7 @@ export function TrustCenter({ topic, onBack }: { topic: TrustTopic; onBack: () =
           <ArrowLeft size={15} /> {trustCopy.back}
         </a>
         <div className="trust-heading">
-          <span className="section-kicker">WEB LABEL · {trustCopy.draft}</span>
+          <span className="section-kicker">AFROCOMICS · WEB LABEL · {trustCopy.draft}</span>
           <h1>{page.title}</h1>
           <p>{trustCopy.intro}</p>
         </div>

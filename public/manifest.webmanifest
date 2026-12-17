@@ -1,7 +1,7 @@
 {
-  "name": "Web Label — Récits illustrés & créations vérifiées",
-  "short_name": "Web Label",
-  "description": "Découvrez des récits illustrés et créations vérifiées sur Web Label.",
+  "name": "Afrocomics — Récits illustrés & créations vérifiées",
+  "short_name": "Afrocomics",
+  "description": "Découvrez des récits illustrés et créations vérifiées sur Afrocomics, édité par Web Label.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#090B10",

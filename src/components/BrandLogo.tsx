@@ -1,12 +1,13 @@
 type BrandLogoProps = {
   size?: 'sm' | 'md' | 'lg'
+  showParent?: boolean
 }
 
-export function BrandLogo({ size = 'md' }: BrandLogoProps) {
+export function BrandLogo({ size = 'md', showParent = false }: BrandLogoProps) {
   const iconSize = size === 'sm' ? 28 : size === 'lg' ? 40 : 34
 
   return (
-    <span className={`tc-brand tc-brand--${size}`}>
+    <span className={`tc-brand tc-brand--${size}${showParent ? ' tc-brand--with-parent' : ''}`}>
       <svg
         className="tc-brand-emblem"
         width={iconSize}
@@ -24,18 +25,29 @@ export function BrandLogo({ size = 'md' }: BrandLogoProps) {
           strokeLinejoin="round"
         />
         <path
-          d="M18.4 17.5H23.1L21.1 31.8L24.7 23.8H28L30.2 31.8L36.2 17.5H41L31.8 38.5H27.2L25.4 30.2L21.1 38.5H16.2L18.4 17.5Z"
+          fillRule="evenodd"
+          clipRule="evenodd"
+          d="M27 17.5H34L31.8 37.5H26.8L27.3 33.5H22.3L20.6 37.5H15.5L27 17.5ZM29.3 22.3L24.9 29.7H28.5L29.3 22.3Z"
           fill="var(--logo-a)"
         />
         <path
-          d="M39.8 27.5H44.6L38.4 41.6H47.4L45.8 46H31.7L39.8 27.5Z"
+          d="M37 26.5H47.4L48.4 28L47 32.9H42.7L43.2 30.9H38.8L36.8 40.9H41.4L42 38.7H46.4L45 44L43 45.5H33.4L32 43.7L35 28.3L37 26.5Z"
           fill="var(--logo-c)"
         />
       </svg>
 
-      <span className="tc-brand-name">
-        Web Label<span className="tc-brand-dot">.</span>
-      </span>
+      {showParent ? (
+        <span className="tc-brand-stack">
+          <span className="tc-brand-name">
+            Afrocomics<span className="tc-brand-dot">.</span>
+          </span>
+          <span className="tc-brand-parent">BY WEB LABEL</span>
+        </span>
+      ) : (
+        <span className="tc-brand-name">
+          Afrocomics<span className="tc-brand-dot">.</span>
+        </span>
+      )}
     </span>
   )
 }

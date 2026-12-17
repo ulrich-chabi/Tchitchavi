@@ -1,20 +1,24 @@
-# Mémoire Vivante & Suivi du Projet — Web Label
+# Mémoire Vivante & Suivi du Projet — Afrocomics *(by Web Label)*
 
 - **Dernière mise à jour :** 2026-12-17
-- **Marque / Plateforme :** **`Web Label`** (ancien nom de code dossier/dépôt : `Tchitchavi`)
+- **Architecture de marque (définitive) :**
+  - **Entreprise mère :** **`WEB LABEL`** (logo ruban cyan → violet finalisé)
+  - **Marque commerciale / Plateforme :** **`Afrocomics`** (*by Web Label*) — ancien nom de code dossier/dépôt : `Tchitchavi`
 - **Type(s) Workflow Digital HBI :** `SITE` (`10_SITES_WEB/Tchitchavi/`)
 - **Capacités actives :** `CAP-SEO` (en préparation N2/N3) · Backend/Auth/Paiements reportés en **N2**
 - **Niveau actuel :** **`N1 — Prototype & Exploration (UI / UX / Direction Artistique)`**
-- **Statut d’usage & Licences (P09) :** **`Commercialisable`** (100 % licences commerciales vérifiées : polices système natives `Georgia` & `system-ui`, `lucide-react` MIT, illustrations originales générées sur mesure, SVG `WL` maison)
+- **Statut d’usage & Licences (P09) :** **`Commercialisable`** (100 % licences commerciales vérifiées : polices système natives `Georgia` & `system-ui`, `lucide-react` MIT, illustrations originales générées sur mesure, SVG `AC` maison)
 
 ---
 
 ## 1. Identité, Stack & Direction Artistique Active
-- **Promesse produit (1 phrase) :** Plateforme de lecture numérique et de publication **Web Label**, dédiée aux récits illustrés et créations vérifiées, classés simplement par genre — sobre, internationale, orientée créateurs et expérience de lecture.
+- **Promesse produit (1 phrase) :** Plateforme de lecture numérique et de publication **Afrocomics** (éditée par **Web Label**), dédiée aux récits illustrés et créations vérifiées, classés simplement par genre — sobre, internationale, orientée créateurs et expérience de lecture.
 - **Archétype(s) & Style retenus ([`GAB_02_DIRECTION_ARTISTIQUE.md`](GAB_02_DIRECTION_ARTISTIQUE.md)) :**
   - **Couleurs conservées :** Dark Obsidian par défaut (`#090B10`) + Mode Clair Papier (`#F7F5EF`), accents Vermillon (`#FF5336` / `#D9381E`) & Or Solaire (`#F5B82E`).
   - **Typographie sobre d’origine restaurée (pré-refonte) :** `Georgia, 'Times New Roman', serif` (titres éditoriaux sérieux) + `system-ui, -apple-system, 'Segoe UI', sans-serif` (interface & marque) + `ui-monospace` (repères chiffrés) — abandon définitif des polices typées manga/anime (`Syne` / `Plus Jakarta Sans`).
-- **Logo Web Label (`WL`) :** Emblème SVG vectoriel sur mesure (`public/icon.svg`, `src/components/BrandLogo.tsx`, `icon-192.png`, `icon-512.png`, `apple-touch-icon.png`) traduit directement depuis le croquis papier fondateur (`WL` diagonal dans un double cadre carré avec cadre intérieur Or Solaire à 4 coins rentrants, `W` blanc / obsidienne en mode clair, `L` vermillon) + wordmark **`Web Label.`** (zéro sous-titre).
+- **Logo Afrocomics (`AC` Proposition 1 validée) :** Emblème SVG vectoriel sur mesure (`public/icon.svg`, `src/components/BrandLogo.tsx`, `icon-192.png`, `icon-512.png`, `apple-touch-icon.png`) — double cadre carré (carré extérieur net + cadre intérieur Or Solaire à 4 coins rentrants) + monogramme diagonal **`A`** (blanc / obsidienne en mode clair) et **`C`** (vermillon).
+  - **En-tête (`SiteHeader`) :** `Afrocomics.` seul, zéro sous-titre.
+  - **Pied de page (`SiteFooter`) & Centre de confiance :** `Afrocomics.` + signature `BY WEB LABEL`.
 - **Langue :** **100 % français** avec `<html lang="fr">` et HTML sémantique propre (zéro sélecteur manuel FR/EN — les navigateurs modernes traduisent nativement).
 - **Stack technique & hébergement :** React 19, TypeScript, Vite 8, Tailwind CSS v4 + Design System CSS dédié (`src/App.css`, `src/index.css`), déployé automatiquement sur **Vercel** via `github.com/ulrich-chabi/Tchitchavi.git` (`main`). Backend Supabase existant conservé dans `supabase/` pour activation en **N2**.
 
@@ -28,8 +32,8 @@
 - `[2026-12-16]` **Lecteur 100 % pur-images :** modes `Défilement` et `Page par page`, barres fixes affleurantes `top: 0` (zéro espace au scroll), clic sur planche pour masquer/afficher les barres, **aucun texte ajouté sous les planches**, zéro `Éco data`, zéro taille de texte, zéro bouton `Plein cadre`.
 - `[2026-12-16]` **Catalogue N1 100 % illustré :** 11 œuvres avec vraies couvertures illustrées (dont 2 gratuites et 9 payantes).
 - `[2026-12-16]` **Workflow Digital HBI :** ajout de la règle de **finition méticuleuse & souci du détail**.
-- `[2026-12-17]` **Politique Qualité, Anti-Arnaque & Transparence IA :** chaque œuvre soumise est vérifiée par **Web Label** avant publication (qualité des planches, authenticité/anti-arnaque de l’offre, conformité de la déclaration **Création originale** vs **Assisté par IA**). Toute assistance IA non déclarée entraîne refus ou retrait.
-- `[2026-12-17]` **Nom unifié & logo `WL` :** la plateforme s’appelle désormais **`Web Label`** avec l’emblème `WL` issu du croquis dans la palette actuelle du site.
+- `[2026-12-17]` **Architecture de marque définitive :** **Web Label** = entreprise mère (logo finalisé) ; **Afrocomics** = plateforme commerciale (`AC` Proposition 1 validée).
+- `[2026-12-17]` **Politique Qualité, Anti-Arnaque & Transparence IA (Web Label) :** chaque œuvre soumise est vérifiée par **Web Label** avant publication sur **Afrocomics** (qualité des planches, authenticité/anti-arnaque de l’offre, conformité de la déclaration **Création originale** vs **Assisté par IA**). Toute assistance IA non déclarée entraîne refus ou retrait.
 - `[2026-12-17]` **Suppression totale des formats :** plus de distinction `Scans / Manhua / Comics / One-Shot` ; le classement par **Genre** (`Action`, `Fantasy`, `Science-fiction`, `Aventure`, `Humour`, `Romance`) suffit amplement.
 - `[2026-12-17]` **Polices sobres d’origine :** retour aux polices sérieuses pré-refonte (`Georgia` + `system-ui, 'Segoe UI', sans-serif`) tout en conservant le design visuel et les couleurs actuelles.
 - `[2026-12-17]` **Full français sans sélecteur de langue (+ règle Workflow HBI) :** suppression du switch FR/EN (les navigateurs modernes traduisent nativement via `<html lang="fr">`) et ajout de cette règle permanente dans `00_SOCLE/PROPRIETAIRE/RESSOURCES_PERSO.md` et `10_SITES_WEB/00_GUIDE_SITE.md`.
@@ -38,9 +42,9 @@
 
 ## 3. Avancement réel (Vérifié vs En cours)
 - **Fait et vérifié (avec preuve) :**
-  - [x] Règle mono-langue ajoutée au Workflow Digital HBI et validée par `python 99_MAINTENANCE/valider.py --strict` (`OK`, 0 erreur, 2 829 mots).
-  - [x] Refonte **v2.5 — Web Label** :
-    - Emblème SVG **`WL`** sur mesure (double cadre carré + cadre intérieur Or Solaire à coins rentrants + `W` blanc + `L` vermillon) + icônes PNG régénérées (`180 / 192 / 512 px`) + wordmark `Web Label.`.
+  - [x] Règle mono-langue ajoutée au Workflow Digital HBI (`b9659e7`) et validée par `python 99_MAINTENANCE/valider.py --strict` (`OK`, 0 erreur, 2 829 mots).
+  - [x] Refonte **v2.5 — Afrocomics *(by Web Label)*** :
+    - Logo vectoriel **`AC` Proposition 1** (`public/icon.svg`, `BrandLogo.tsx`, icônes PNG `180 / 192 / 512 px`), `Afrocomics.` sobre dans l’en-tête et `Afrocomics. · BY WEB LABEL` en pied de page.
     - Restauration des polices sobres pré-refonte (`Georgia` + `system-ui, 'Segoe UI', sans-serif`), retrait des polices externes Google Fonts.
     - Suppression intégrale des formats (`Scans / Manhua / Comics / One-Shot`) partout sur le site → exploration et filtrage direct par **Genre** + **Prix** + **Tri**.
     - Passage en **100 % français** (suppression du bouton de changement de langue desktop & mobile).
@@ -53,7 +57,7 @@
 
 ## 4. État du Registre de Purge (`GAB_05`) & Licences (`P09`)
 - **Éléments démo N1 actifs (à purger avant N3) :** 11 œuvres illustrées de démonstration (`is_demo: true`), état bibliothèque/déblocage local (`localStorage`), textes légaux brouillon.
-- **Licences vérifiées (`Commercialisable` — P09) :** polices système natives (`Georgia`, `system-ui`, `ui-monospace` — zéro dépendance tierce), `lucide-react` (MIT/ISC), logo SVG `WL` Web Label maison, illustrations originales `public/artworks/`.
+- **Licences vérifiées (`Commercialisable` — P09) :** polices système natives (`Georgia`, `system-ui`, `ui-monospace` — zéro dépendance tierce), `lucide-react` (MIT/ISC), logo SVG `AC` Afrocomics maison, illustrations originales `public/artworks/`.
 
 ---
 
@@ -62,4 +66,4 @@
 |---|---|---|---|
 | 2026-12-16 | Refonte N1 v2.2 (DA, 12 illustrations, découpage pages) | `ffec244` poussé sur `main` | Retours propriétaire |
 | 2026-12-16 | Règle « Travail méticuleux » ajoutée au Workflow HBI (`08db6d9`) + refonte v2.3 (lecteur pur-images, filtres Prix/Tri, sobriété pays, paiements universels, responsive 375/768/1440) | `c8f50dc` poussé sur `main` (`build` 818 ms · `oxlint` 0/0 · `test` 11/11) | Alignement marque & direction |
-| 2026-12-17 | Pivot **Web Label v2.5** : nom unifié `Web Label`, logo vectoriel `WL`, polices sobres pré-refonte (`Georgia` + `system-ui`), suppression des formats (Genre uniquement), full français sans sélecteur de langue (+ règle ajoutée au Workflow HBI), base contrôle qualité Web Label & transparence IA | `build` 1,38 s (95,55 Ko gzip) · `oxlint` 0/0 · `test` 11/11 · Audit 375/768/1440 Sombre & Clair PASS | Retour propriétaire sur Vercel puis travail approfondi sur la partie Créateurs |
+| 2026-12-17 | Règle mono-langue ajoutée au Workflow HBI (`b9659e7`) + **Afrocomics *(by Web Label)* v2.5** : logo vectoriel `AC` Proposition 1, polices sobres pré-refonte (`Georgia` + `system-ui`), suppression des formats (Genre uniquement), 100 % français, base contrôle qualité Web Label & transparence IA | Build, lint & 11/11 tests vérifiés + poussé sur `main` (Vercel) | Retour propriétaire sur Vercel puis chantier approfondi Créateurs |

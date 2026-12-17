@@ -1,6 +1,6 @@
-# Plan Produit Web Label — Juste Milieu V1 vs Fonctionnalités Futures (V2 / V3)
+# Plan Produit Afrocomics *(by Web Label)* — Juste Milieu V1 vs Fonctionnalités Futures (V2 / V3)
 
-Date : 2026-12-17 · Marque : **Web Label** · Statut : **Commercialisable** · Phase actuelle : **N1 (UI / UX / DA)**
+Date : 2026-12-17 · Entreprise mère : **Web Label** · Plateforme : **Afrocomics** · Statut : **Commercialisable** · Phase actuelle : **N1 (UI / UX / DA)**
 
 > **Principe directeur :** livrer une V1 sobre, internationale et irréprochable sur la boucle cœur (**Découvrir / Rechercher par genre → Lire en mode Défilement ou Page par page → Acheter par Carte bancaire / PayPal → Retrouver dans Ma Bibliothèque + Publier & former les créateurs**).
 

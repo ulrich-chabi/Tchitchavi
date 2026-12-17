@@ -22,8 +22,8 @@ type Page = 'home' | 'discover' | 'work' | 'reader' | 'creator' | 'library' | 'p
 function readInitialTheme(): 'dark' | 'light' {
   try {
     const saved =
-      window.localStorage.getItem('weblabel:theme') ??
       window.localStorage.getItem('afrocomics:theme') ??
+      window.localStorage.getItem('weblabel:theme') ??
       window.localStorage.getItem('tchitchavi:theme')
     if (saved === 'light' || saved === 'dark') return saved
   } catch {
@@ -104,16 +104,16 @@ export default function App() {
     const metaThemeColor = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
     if (metaThemeColor) metaThemeColor.content = theme === 'dark' ? '#090B10' : '#F7F5EF'
     try {
-      window.localStorage.setItem('weblabel:theme', theme)
+      window.localStorage.setItem('afrocomics:theme', theme)
     } catch {
       // Ignore storage errors
     }
   }, [theme])
 
   useEffect(() => {
-    const suffix = ' — Web Label'
+    const suffix = ' — Afrocomics'
     if (page === 'home') {
-      document.title = 'Web Label — Récits illustrés & créations vérifiées'
+      document.title = 'Afrocomics — Récits illustrés & créations vérifiées'
     } else if (page === 'discover') {
       document.title = uiCopy.navSearch + suffix
     } else if (page === 'work' && selectedWork) {

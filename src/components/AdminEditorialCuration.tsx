@@ -66,7 +66,7 @@ export function AdminEditorialCuration({ language = 'fr' }: { language?: 'fr' | 
     setBusy('')
   }
   return <section className="admin-curation">
-    <span className="section-kicker">{isFrench ? 'ÉDITORIAL' : 'EDITORIAL'}</span><h2>{isFrench ? 'Sélection Web Label' : 'Web Label selection'}</h2>
+    <span className="section-kicker">{isFrench ? 'ÉDITORIAL' : 'EDITORIAL'}</span><h2>{isFrench ? 'Sélection Afrocomics' : 'Afrocomics selection'}</h2>
     {message && <p className="auth-message" role="status">{message}</p>}
     {loadFailed && !loading && <button className="button-outline" onClick={() => { setLoading(true); setMessage(''); void reload().catch(() => undefined).finally(() => setLoading(false)) }}>{isFrench ? 'Réessayer' : 'Try again'}</button>}
     {loading ? <p className="account-intro" aria-live="polite">{isFrench ? 'Chargement de la sélection…' : 'Loading the selection…'}</p> : <>

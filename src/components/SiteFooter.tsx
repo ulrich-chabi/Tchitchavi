@@ -37,7 +37,7 @@ export function SiteFooter({
       <div className="tc-container">
         <div className="footer-grid">
           <div className="footer-main">
-            <BrandLogo size="md" />
+            <BrandLogo size="md" showParent />
             <p>{t.footerTagline}</p>
             <small>{t.footerOperatorNote}</small>
           </div>
@@ -76,7 +76,7 @@ export function SiteFooter({
         </div>
 
         <div className="footer-bottom">
-          <span>© 2026 Web Label</span>
+          <span>© 2026 Afrocomics · Web Label</span>
           <span>Récits illustrés &amp; créations vérifiées</span>
         </div>
       </div>

@@ -38,7 +38,7 @@ export function PublishPage({ onCreateDraft, onOpenWork }: PublishPageProps) {
       price: Math.round(parsedPrice * 100) / 100,
       chapters: 3,
       pages: 32,
-      description: summary.trim() || 'Une nouvelle œuvre proposée sur Web Label.',
+      description: summary.trim() || 'Une nouvelle œuvre proposée sur Afrocomics.',
       longDescription: summary.trim() || 'Œuvre de démonstration soumise localement dans le prototype N1.',
       art: 'coral',
       mark: '✦',

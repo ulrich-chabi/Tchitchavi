@@ -1,5 +1,5 @@
 /* ==========================================================================
-   WEB LABEL v2.5 — Editorial Design System
+   AFROCOMICS (by Web Label) v2.5 — Editorial Design System
    Dark Obsidian Default + Light Paper Mode · Sober Pre-Redesign Typography
    ========================================================================== */
 
@@ -170,7 +170,7 @@
   flex-shrink: 0;
 }
 
-/* Web Label WL Brand Logo */
+/* Afrocomics AC Brand Logo (Proposition 1) */
 .tc-brand {
   display: inline-flex;
   align-items: center;
@@ -187,6 +187,11 @@
   transform: scale(1.05);
 }
 
+.tc-brand-stack {
+  display: inline-grid;
+  gap: 3px;
+}
+
 .tc-brand-name {
   font-family: var(--font-sans);
   font-size: 20px;
@@ -199,6 +204,20 @@
 
 .tc-brand-dot {
   color: var(--accent);
+}
+
+.tc-brand-parent {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: var(--gold);
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.theme-light .tc-brand-parent {
+  color: var(--ink-muted);
 }
 
 /* Sticky Header */

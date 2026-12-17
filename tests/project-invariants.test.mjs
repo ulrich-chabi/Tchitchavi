@@ -149,7 +149,7 @@ test('dark mode keeps high-contrast ink on gold/demo accents, avatars never squi
   assert.match(header, /navHome/)
   assert.match(header, /navSearch/)
   assert.match(css, /dialog\.tc-dialog:modal\s*\{[^}]*overscroll-behavior:\s*contain/)
-  assert.ok(logo.includes('Web Label') && !logo.includes('lightning'), 'logo SVG should be Web Label WL emblem without lightning')
+  assert.ok(logo.includes('Afrocomics') && !logo.includes('lightning'), 'logo SVG should be Afrocomics AC emblem without lightning')
   assert.doesNotMatch(header, /onToggleLanguage/, 'header must not include a manual language switcher')
   assert.match(await read('src/pages/PublishPage.tsx'), /creationMode/)
   assert.match(await read('src/components/SiteFooter.tsx'), /Web Label/)
