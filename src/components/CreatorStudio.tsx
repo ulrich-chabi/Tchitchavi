@@ -1,4 +1,5 @@
 import {
+  AlertTriangle,
   ArrowDown,
   ArrowLeft,
   ArrowRight,
@@ -14,21 +15,22 @@ import {
   Layers,
   Lock,
   Plus,
+  Scissors,
   Send,
   ShieldCheck,
-  Sparkles,
   Trash2,
   Unlock,
-  Wand2,
   X,
 } from 'lucide-react'
 import { useEffect, useId, useMemo, useRef, useState, type ChangeEvent, type DragEvent } from 'react'
-import { COVER_PRESETS, type Work } from '../data/demoWorks'
+import { COVER_PRESETS, type PricingModel, type SubscriptionCadence, type Work } from '../data/demoWorks'
 import { formatWorkPrice, GENRES } from '../data/i18n'
 import {
-  AI_STYLE_PRESETS,
-  buildAiDemoStoryboard,
+  getCadenceLabel,
+  PURCHASE_PRICE_BOUNDS,
   studioProjectToWork,
+  SUBSCRIPTION_CADENCE_RULES,
+  validateCreatorPricing,
   type StudioChapter,
   type StudioPlate,
   type StudioProject,
@@ -36,8 +38,9 @@ import {
 import { readImageAsDataUrl, sortFilesNaturally } from '../lib/imageResize'
 import { slugify } from '../lib/routing'
 import { exportPlatesToPdf } from '../lib/studioPdf'
+import { extractPdfToPlates } from '../lib/studioPdfImport'
 
-type StudioTab = 'details' | 'chapters' | 'ai'
+export type StudioTab = 'details' | 'chapters'
 
 type CreatorStudioProps = {
   projects: StudioProject[]
@@ -87,17 +90,11 @@ export function CreatorStudio({
   const [activeProjectId, setActiveProjectId] = useState<string>(() => projects[0]?.id ?? '')
   const [activeChapterId, setActiveChapterId] = useState<string>(() => projects[0]?.chapters[0]?.id ?? '')
   const [isDragging, setIsDragging] = useState(false)
-  const [uploading, setUploading] = useState(false)
+  const [splitDoubleSpreads, setSplitDoubleSpreads] = useState(true)
+  const [importProgress, setImportProgress] = useState<string | null>(null)
   const [exportingPdf, setExportingPdf] = useState(false)
   const [feedback, setFeedback] = useState<{ kind: 'ok' | 'info' | 'warn'; text: string } | null>(null)
   const [previewOpen, setPreviewOpen] = useState(false)
-
-  // AI Atelier state
-  const [aiPitch, setAiPitch] = useState('')
-  const [aiStyleId, setAiStyleId] = useState(AI_STYLE_PRESETS[0].id)
-  const [aiCount, setAiCount] = useState<3 | 4 | 6>(4)
-  const [aiTargetChapterId, setAiTargetChapterId] = useState<string>('')
-  const [aiStoryboard, setAiStoryboard] = useState<ReturnType<typeof buildAiDemoStoryboard>>([])
 
   const previewDialogRef = useRef<HTMLDialogElement>(null)
   const previewTitleId = useId()
@@ -112,6 +109,11 @@ export function CreatorStudio({
     if (!project) return null
     return project.chapters.find((c) => c.id === activeChapterId) ?? project.chapters[0] ?? null
   }, [project, activeChapterId])
+
+  const priceCheck = useMemo(() => {
+    if (!project) return { valid: true }
+    return validateCreatorPricing(project.pricingModel, project.price, project.subscriptionCadence)
+  }, [project])
 
   useEffect(() => {
     const dialog = previewDialogRef.current
@@ -135,13 +137,12 @@ export function CreatorStudio({
     setActiveProjectId(created.id)
     setActiveChapterId(created.chapters[0]?.id ?? '')
     onChangeTab('details')
-    notify('ok', 'Nouveau brouillon d’œuvre créé. Complétez sa fiche puis ajoutez vos chapitres à votre rythme.')
+    notify('ok', 'Nouveau brouillon créé. Complétez sa fiche et sa tarification puis importez vos planches ou PDF.')
   }
 
   const handleSelectProject = (next: StudioProject) => {
     setActiveProjectId(next.id)
     setActiveChapterId(next.chapters[0]?.id ?? '')
-    setAiTargetChapterId(next.chapters[0]?.id ?? '')
     setFeedback(null)
   }
 
@@ -171,45 +172,81 @@ export function CreatorStudio({
     const pdfFiles = files.filter((f) => f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf'))
     const imageFiles = files.filter((f) => f.type.startsWith('image/'))
 
-    if (pdfFiles.length > 0) {
-      const pdf = pdfFiles[0]
-      const mb = (pdf.size / (1024 * 1024)).toFixed(2)
-      onUpdateChapter(project.id, activeChapter.id, { pdfAttachmentName: `${pdf.name} (${mb} Mo)` })
-      if (imageFiles.length === 0) {
-        notify(
-          'info',
-          `PDF « ${pdf.name} » attaché au brouillon. En phase N2, ses pages seront extraites automatiquement ; en prototype N1, importez des images JPG/PNG/WebP ou cliquez sur « + Planches démo » pour tester le lecteur tout de suite.`,
-        )
-        return
-      }
-    }
-
-    if (imageFiles.length === 0) {
+    if (pdfFiles.length === 0 && imageFiles.length === 0) {
       notify('warn', 'Formats acceptés : images JPG, PNG, WebP ou fichier PDF.')
       return
     }
 
-    setUploading(true)
+    const remainingSlots = Math.max(0, 40 - activeChapter.plates.length)
+    if (remainingSlots <= 0) {
+      notify('warn', 'Ce chapitre a atteint la limite de 40 planches. Créez un chapitre suivant pour continuer.')
+      return
+    }
+
+    const addedPlates: StudioPlate[] = []
+    let splitSpreadsCount = 0
+    let blankHintsCount = 0
+
     try {
-      const newPlates: StudioPlate[] = []
-      for (const file of imageFiles.slice(0, 12)) {
-        const dataUrl = await readImageAsDataUrl(file, 720, 0.8)
-        newPlates.push({
-          id: `pl-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-          src: dataUrl,
-          name: file.name,
-          origin: 'upload',
+      // 1. Real PDF extraction via pdfjs-dist (uniform 720px plates, optional double-page split, blank check)
+      for (const pdfFile of pdfFiles) {
+        setImportProgress(`Lecture du PDF « ${pdfFile.name} »…`)
+        const result = await extractPdfToPlates(pdfFile, {
+          splitDoubleSpreads,
+          remainingSlots: Math.max(1, remainingSlots - addedPlates.length),
+          onProgress: (current, total) => setImportProgress(`Extraction PDF : page ${current} / ${total}…`),
         })
+        splitSpreadsCount += result.splitSpreads
+        blankHintsCount += result.blankHints
+        for (const extracted of result.plates) {
+          addedPlates.push({
+            id: extracted.id,
+            src: extracted.src,
+            name: extracted.name,
+            origin: 'pdf',
+            fromDoubleSpread: extracted.fromDoubleSpread,
+            maybeBlank: extracted.maybeBlank,
+          })
+        }
       }
-      onAddPlates(project.id, activeChapter.id, newPlates)
+
+      // 2. Direct images (JPG / PNG / WebP) normalized to uniform 720px width
+      if (imageFiles.length > 0) {
+        const cap = Math.max(0, remainingSlots - addedPlates.length)
+        const batch = imageFiles.slice(0, cap)
+        for (let i = 0; i < batch.length; i += 1) {
+          const file = batch[i]
+          setImportProgress(`Optimisation image ${i + 1} / ${batch.length}…`)
+          const dataUrl = await readImageAsDataUrl(file, 720, 0.8)
+          addedPlates.push({
+            id: `img-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 6)}`,
+            src: dataUrl,
+            name: file.name,
+            origin: 'upload',
+          })
+        }
+      }
+
+      if (addedPlates.length > 0) {
+        onAddPlates(project.id, activeChapter.id, addedPlates)
+        const details: string[] = [
+          `${addedPlates.length} planche${addedPlates.length > 1 ? 's' : ''} prête${addedPlates.length > 1 ? 's' : ''} dans « ${activeChapter.title} »`,
+        ]
+        if (splitSpreadsCount > 0) {
+          details.push(`${splitSpreadsCount} double${splitSpreadsCount > 1 ? 's' : ''} page${splitSpreadsCount > 1 ? 's' : ''} découpée${splitSpreadsCount > 1 ? 's' : ''} pour mobile`)
+        }
+        if (blankHintsCount > 0) {
+          details.push(`${blankHintsCount} page${blankHintsCount > 1 ? 's' : ''} quasi blanche${blankHintsCount > 1 ? 's' : ''} repérée${blankHintsCount > 1 ? 's' : ''} (supprimable en 1 clic)`)
+        }
+        notify('ok', `${details.join(' · ')}.`)
+      }
+    } catch (err) {
       notify(
-        'ok',
-        `${newPlates.length} planche${newPlates.length > 1 ? 's' : ''} importée${newPlates.length > 1 ? 's' : ''} et triée${newPlates.length > 1 ? 's' : ''} dans « ${activeChapter.title} ».`,
+        'warn',
+        err instanceof Error ? err.message : 'Un fichier n’a pas pu être importé. Vérifiez son format PDF ou image.',
       )
-    } catch {
-      notify('warn', 'Une des images n’a pas pu être traitée. Vérifiez que les fichiers sont des JPG/PNG/WebP valides.')
     } finally {
-      setUploading(false)
+      setImportProgress(null)
     }
   }
 
@@ -237,17 +274,21 @@ export function CreatorStudio({
     if (!project) return
     if (!project.title.trim() || !project.creator.trim()) {
       onChangeTab('details')
-      notify('warn', 'Ajoutez au minimum un titre et un nom de créateur dans « Fiche & Identité » avant de publier.')
+      notify('warn', 'Ajoutez au minimum un titre et un nom de créateur dans « Fiche & Tarifs » avant de publier.')
+      return
+    }
+    if (!priceCheck.valid) {
+      onChangeTab('details')
+      notify('warn', priceCheck.reason ?? 'Veuillez ajuster la tarification aux standards Web Label avant de publier.')
       return
     }
     const hasPlates = project.chapters.some((c) => c.plates.length > 0)
     if (!hasPlates) {
       onChangeTab('chapters')
-      notify('warn', 'Ajoutez au moins une planche dans un chapitre (import libre ou Atelier IA) avant de publier.')
+      notify('warn', 'Importez au moins une planche (images ou PDF) dans un chapitre avant de publier.')
       return
     }
 
-    // Ensure at least chapter 1 is published when publishing the work
     const hasPublishedChapter = project.chapters.some((c) => c.status === 'published')
     const updatedChapters = hasPublishedChapter
       ? project.chapters
@@ -256,7 +297,7 @@ export function CreatorStudio({
     onUpdateProject(project.id, { status: 'published', chapters: updatedChapters })
     notify(
       'ok',
-      'Œuvre publiée dans le prototype ! Elle est désormais visible dans Rechercher et lisible dans le Lecteur (vos chapitres restés en Brouillon demeurent privés).',
+      'Œuvre publiée dans le prototype ! Elle est visible dans Rechercher avec sa tarification (les chapitres en Brouillon restent privés).',
     )
   }
 
@@ -276,40 +317,24 @@ export function CreatorStudio({
     }
   }
 
-  const handleGenerateAiStoryboard = () => {
-    const preset = AI_STYLE_PRESETS.find((s) => s.id === aiStyleId) ?? AI_STYLE_PRESETS[0]
-    const panels = buildAiDemoStoryboard(aiPitch, preset, aiCount)
-    setAiStoryboard(panels)
-    notify(
-      'info',
-      `Aperçu N1 généré (${panels.length} planches · style ${preset.label}). Injectez-les dans votre chapitre brouillon ou exportez directement en PDF.`,
-    )
-  }
-
-  const handleInjectAiIntoChapter = () => {
-    if (!project || aiStoryboard.length === 0) return
-    const targetChapter =
-      project.chapters.find((c) => c.id === aiTargetChapterId) ?? activeChapter ?? project.chapters[0]
-    if (!targetChapter) return
-
-    const now = Date.now()
-    const newPlates: StudioPlate[] = aiStoryboard.map((panel) => ({
-      id: `pl-ai-${now}-${panel.index}`,
-      src: panel.imageSrc,
-      name: `atelier-ia-planche-0${panel.index}.jpg`,
-      origin: 'ai-demo',
-    }))
-
-    onAddPlates(project.id, targetChapter.id, newPlates)
-    if (project.creationMode !== 'ai-assisted') {
-      onUpdateProject(project.id, { creationMode: 'ai-assisted' })
+  const handlePricingModelChange = (nextModel: PricingModel) => {
+    if (!project) return
+    if (nextModel === 'free') {
+      onUpdateProject(project.id, { pricingModel: 'free', price: 0 })
+    } else if (nextModel === 'purchase') {
+      onUpdateProject(project.id, {
+        pricingModel: 'purchase',
+        price: project.price >= PURCHASE_PRICE_BOUNDS.minEur && project.price <= PURCHASE_PRICE_BOUNDS.maxEur ? project.price : 2.99,
+      })
+    } else {
+      const rule =
+        SUBSCRIPTION_CADENCE_RULES.find((r) => r.id === project.subscriptionCadence) ?? SUBSCRIPTION_CADENCE_RULES[1]
+      onUpdateProject(project.id, {
+        pricingModel: 'subscription',
+        subscriptionCadence: rule.id,
+        price: rule.recommendedEur,
+      })
     }
-    setActiveChapterId(targetChapter.id)
-    onChangeTab('chapters')
-    notify(
-      'ok',
-      `${newPlates.length} planches injectées dans « ${targetChapter.title} ». La mention transparente « Assisté par IA (déclaré) » a été activée automatiquement sur l’œuvre.`,
-    )
   }
 
   const liveWorkPreview = useMemo(() => (project ? studioProjectToWork(project) : null), [project])
@@ -318,7 +343,7 @@ export function CreatorStudio({
     return (
       <div className="panel-card studio-empty-card">
         <h2>Votre Studio Créateur est prêt</h2>
-        <p>Créez votre premier brouillon d’œuvre, importez vos planches ou testez l’Atelier IA.</p>
+        <p>Créez votre premier brouillon d’œuvre et importez vos planches (images ou PDF).</p>
         <button type="button" className="btn-primary" onClick={handleCreateProject}>
           <FolderPlus size={17} aria-hidden="true" />
           Créer ma première œuvre
@@ -328,6 +353,8 @@ export function CreatorStudio({
   }
 
   const publishedChaptersCount = project.chapters.filter((c) => c.status === 'published').length
+  const currentCadenceRule =
+    SUBSCRIPTION_CADENCE_RULES.find((r) => r.id === project.subscriptionCadence) ?? SUBSCRIPTION_CADENCE_RULES[1]
 
   return (
     <div className="studio-workspace" id="creator-studio">
@@ -370,9 +397,13 @@ export function CreatorStudio({
                     >
                       {item.status === 'published' ? 'Publiée' : 'Brouillon'}
                     </span>
-                    {item.creationMode === 'ai-assisted' && (
-                      <span className="studio-ai-mini">IA déclarée</span>
-                    )}
+                    <span className="studio-pricing-mini">
+                      {item.pricingModel === 'free'
+                        ? 'Gratuit'
+                        : item.pricingModel === 'subscription'
+                          ? `${formatWorkPrice(item.price)}/mois`
+                          : formatWorkPrice(item.price)}
+                    </span>
                   </span>
                 </span>
               </button>
@@ -400,19 +431,11 @@ export function CreatorStudio({
           <div className="studio-topbar-actions">
             {project.status === 'published' && liveWorkPreview ? (
               <>
-                <button
-                  type="button"
-                  className="btn-secondary"
-                  onClick={() => onOpenWork(liveWorkPreview)}
-                >
+                <button type="button" className="btn-secondary" onClick={() => onOpenWork(liveWorkPreview)}>
                   <Eye size={16} aria-hidden="true" />
                   Voir la fiche
                 </button>
-                <button
-                  type="button"
-                  className="btn-primary"
-                  onClick={() => onOpenReader(liveWorkPreview, 1)}
-                >
+                <button type="button" className="btn-primary" onClick={() => onOpenReader(liveWorkPreview, 1)}>
                   <BookOpen size={16} aria-hidden="true" />
                   Lire
                 </button>
@@ -428,7 +451,12 @@ export function CreatorStudio({
                 </button>
               </>
             ) : (
-              <button type="button" className="btn-gold" onClick={handlePublishProject}>
+              <button
+                type="button"
+                className="btn-gold"
+                disabled={!priceCheck.valid}
+                onClick={handlePublishProject}
+              >
                 <Send size={16} aria-hidden="true" />
                 Publier l’œuvre
               </button>
@@ -443,7 +471,7 @@ export function CreatorStudio({
           </div>
         )}
 
-        {/* Studio Navigation Tabs */}
+        {/* Studio Navigation Tabs (2 clean, focused tabs — ZERO AI) */}
         <div className="studio-tabs" role="tablist" aria-label="Outils du studio créateur">
           <button
             type="button"
@@ -453,7 +481,7 @@ export function CreatorStudio({
             onClick={() => onChangeTab('details')}
           >
             <FileText size={16} aria-hidden="true" />
-            Fiche &amp; Identité
+            Fiche &amp; Tarifs
           </button>
           <button
             type="button"
@@ -464,19 +492,6 @@ export function CreatorStudio({
           >
             <Layers size={16} aria-hidden="true" />
             Chapitres &amp; Planches ({project.chapters.length})
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'ai'}
-            className={`studio-tab-btn ${activeTab === 'ai' ? 'is-active' : ''}`}
-            onClick={() => {
-              setAiTargetChapterId(activeChapter?.id ?? project.chapters[0]?.id ?? '')
-              onChangeTab('ai')
-            }}
-          >
-            <Wand2 size={16} aria-hidden="true" />
-            Atelier IA &amp; PDF
           </button>
         </div>
 
@@ -505,7 +520,7 @@ export function CreatorStudio({
         )}
 
         {/* ================================================================
-            TAB 1 : FICHE & IDENTITÉ
+            TAB 1 : FICHE, TARIFS & ABONNEMENTS (AVEC GARDE-FOU WEB LABEL)
            ================================================================ */}
         {activeTab === 'details' && (
           <div className="studio-details-grid">
@@ -533,37 +548,19 @@ export function CreatorStudio({
                 </div>
               </div>
 
-              <div className="tc-form-row">
-                <div className="tc-field">
-                  <label htmlFor="studio-genre">Genre</label>
-                  <select
-                    id="studio-genre"
-                    value={project.genre}
-                    onChange={(e) => onUpdateProject(project.id, { genre: e.target.value })}
-                  >
-                    {GENRES.map((item) => (
-                      <option key={item} value={item}>
-                        {item}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="tc-field">
-                  <label htmlFor="studio-price">Tarif (€ — 0 pour gratuit)</label>
-                  <input
-                    id="studio-price"
-                    type="number"
-                    min={0}
-                    max={99}
-                    step={0.01}
-                    inputMode="decimal"
-                    value={project.price}
-                    onChange={(e) => {
-                      const val = Number(e.target.value.replace(',', '.'))
-                      onUpdateProject(project.id, { price: Number.isFinite(val) ? Math.max(0, Math.min(99, val)) : 0 })
-                    }}
-                  />
-                </div>
+              <div className="tc-field">
+                <label htmlFor="studio-genre">Genre</label>
+                <select
+                  id="studio-genre"
+                  value={project.genre}
+                  onChange={(e) => onUpdateProject(project.id, { genre: e.target.value })}
+                >
+                  {GENRES.map((item) => (
+                    <option key={item} value={item}>
+                      {item}
+                    </option>
+                  ))}
+                </select>
               </div>
 
               <div className="tc-field">
@@ -577,38 +574,139 @@ export function CreatorStudio({
                 />
               </div>
 
-              <div className="tc-field">
-                <label>Origine créative &amp; transparence IA (obligatoire)</label>
-                <div className="creation-mode-grid" role="radiogroup" aria-label="Origine créative et transparence IA">
-                  <button
-                    type="button"
-                    role="radio"
-                    aria-checked={project.creationMode === 'original'}
-                    className={`creation-mode-option ${project.creationMode === 'original' ? 'is-selected' : ''}`}
-                    onClick={() => onUpdateProject(project.id, { creationMode: 'original' })}
-                  >
-                    <strong>Création originale</strong>
-                    <span>Dessinée par l’auteur sans génération d’images par IA.</span>
-                  </button>
-                  <button
-                    type="button"
-                    role="radio"
-                    aria-checked={project.creationMode === 'ai-assisted'}
-                    className={`creation-mode-option ${project.creationMode === 'ai-assisted' ? 'is-selected' : ''}`}
-                    onClick={() => onUpdateProject(project.id, { creationMode: 'ai-assisted' })}
-                  >
-                    <strong>Assisté par IA (déclaré)</strong>
-                    <span>Des outils IA ont assisté la création — mention affichée clairement aux lecteurs.</span>
-                  </button>
+              {/* 3-MODE PRICING & SUBSCRIPTION MODULE */}
+              <div className="studio-pricing-section">
+                <div className="tc-field">
+                  <label>Modèle d’accès &amp; tarification</label>
+                  <div className="pricing-mode-grid" role="radiogroup" aria-label="Modèle d’accès">
+                    <button
+                      type="button"
+                      role="radio"
+                      aria-checked={project.pricingModel === 'free'}
+                      className={`creation-mode-option ${project.pricingModel === 'free' ? 'is-selected' : ''}`}
+                      onClick={() => handlePricingModelChange('free')}
+                    >
+                      <strong>Gratuit</strong>
+                      <span>Accès libre à tous les chapitres publiés.</span>
+                    </button>
+                    <button
+                      type="button"
+                      role="radio"
+                      aria-checked={project.pricingModel === 'purchase'}
+                      className={`creation-mode-option ${project.pricingModel === 'purchase' ? 'is-selected' : ''}`}
+                      onClick={() => handlePricingModelChange('purchase')}
+                    >
+                      <strong>Achat définitif</strong>
+                      <span>Paiement unique · jusqu’à 9,99 € max.</span>
+                    </button>
+                    <button
+                      type="button"
+                      role="radio"
+                      aria-checked={project.pricingModel === 'subscription'}
+                      className={`creation-mode-option ${project.pricingModel === 'subscription' ? 'is-selected' : ''}`}
+                      onClick={() => handlePricingModelChange('subscription')}
+                    >
+                      <strong>Abonnement lecteur</strong>
+                      <span>Tarif mensuel + rythme de chapitres.</span>
+                    </button>
+                  </div>
                 </div>
+
+                {project.pricingModel === 'purchase' && (
+                  <div className="tc-field">
+                    <label htmlFor="studio-price">
+                      Tarif d’achat définitif (€ · entre 0,99 € et 9,99 €)
+                    </label>
+                    <input
+                      id="studio-price"
+                      type="number"
+                      min={0}
+                      max={99}
+                      step={0.01}
+                      inputMode="decimal"
+                      value={project.price}
+                      onChange={(e) => {
+                        const val = Number(e.target.value.replace(',', '.'))
+                        onUpdateProject(project.id, { price: Number.isFinite(val) ? Math.max(0, val) : 0 })
+                      }}
+                    />
+                  </div>
+                )}
+
+                {project.pricingModel === 'subscription' && (
+                  <div className="tc-form-row">
+                    <div className="tc-field">
+                      <label htmlFor="studio-cadence">Rythme inclus pour l’abonné</label>
+                      <select
+                        id="studio-cadence"
+                        value={project.subscriptionCadence}
+                        onChange={(e) =>
+                          onUpdateProject(project.id, {
+                            subscriptionCadence: e.target.value as SubscriptionCadence,
+                          })
+                        }
+                      >
+                        {SUBSCRIPTION_CADENCE_RULES.map((rule) => (
+                          <option key={rule.id} value={rule.id}>
+                            {rule.label} (max {rule.maxEur.toFixed(2).replace('.', ',')} €/mois)
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="tc-field">
+                      <label htmlFor="studio-price">
+                        Tarif mensuel (€ / mois · max {currentCadenceRule.maxEur.toFixed(2).replace('.', ',')} €)
+                      </label>
+                      <input
+                        id="studio-price"
+                        type="number"
+                        min={0}
+                        max={99}
+                        step={0.01}
+                        inputMode="decimal"
+                        value={project.price}
+                        onChange={(e) => {
+                          const val = Number(e.target.value.replace(',', '.'))
+                          onUpdateProject(project.id, { price: Number.isFinite(val) ? Math.max(0, val) : 0 })
+                        }}
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {/* LIVE WEB LABEL PRICE STANDARDS MODERATION BOX */}
+                {!priceCheck.valid ? (
+                  <div className="price-guard-error" role="alert">
+                    <AlertTriangle size={18} aria-hidden="true" />
+                    <div>
+                      <strong>Tarification refusée par les standards Web Label</strong>
+                      <p>{priceCheck.reason}</p>
+                    </div>
+                  </div>
+                ) : (
+                  project.pricingModel !== 'free' && (
+                    <div className="price-guard-ok" role="status">
+                      <CheckCircle2 size={17} aria-hidden="true" />
+                      <span>
+                        Tarif conforme aux standards Afrocomics (
+                        {project.pricingModel === 'subscription'
+                          ? `${formatWorkPrice(project.price)} / mois · ${getCadenceLabel(project.subscriptionCadence)}`
+                          : `${formatWorkPrice(project.price)} en achat définitif`}
+                        ).
+                      </span>
+                    </div>
+                  )
+                )}
               </div>
 
               <div className="weblabel-review-box">
                 <ShieldCheck size={18} aria-hidden="true" />
                 <span>
-                  <strong>Contrôle unique Web Label à la 1re mise en ligne :</strong> en production (N2/N3), seule la
-                  première publication d’une nouvelle œuvre est relue par Web Label (qualité, anti-arnaque et exactitude
-                  de la déclaration IA). Une fois validée, vos chapitres suivants paraissent directement.
+                  <strong>Validation unique Web Label à la 1re mise en ligne :</strong> lorsqu’une nouvelle œuvre est
+                  publiée pour la première fois, Web Label vérifie sa qualité, sa légitimité anti-arnaque et le respect
+                  de nos standards de prix (contrôlés aussi côté serveur en N2). Une fois validée, vos chapitres
+                  suivants paraissent directement.
                 </span>
               </div>
 
@@ -651,7 +749,13 @@ export function CreatorStudio({
                       {publishedChaptersCount || project.chapters.length}{' '}
                       {(publishedChaptersCount || project.chapters.length) === 1 ? 'chapitre' : 'chapitres'}
                     </span>
-                    <strong className="work-card-price">{formatWorkPrice(project.price)}</strong>
+                    <strong className="work-card-price">
+                      {project.pricingModel === 'free'
+                        ? 'Gratuit'
+                        : project.pricingModel === 'subscription'
+                          ? `${formatWorkPrice(project.price)}/mois`
+                          : formatWorkPrice(project.price)}
+                    </strong>
                   </div>
                 </div>
               </div>
@@ -687,7 +791,7 @@ export function CreatorStudio({
         )}
 
         {/* ================================================================
-            TAB 2 : CHAPITRES & PLANCHES (GESTIONNAIRE STUDIO)
+            TAB 2 : CHAPITRES & PLANCHES (IMPORT IMAGES + CONVERSION PDF RÉELLE)
            ================================================================ */}
         {activeTab === 'chapters' && (
           <div className="studio-chapters-layout">
@@ -713,10 +817,7 @@ export function CreatorStudio({
                 {project.chapters.map((ch, idx) => {
                   const isCurrent = ch.id === activeChapter?.id
                   return (
-                    <div
-                      key={ch.id}
-                      className={`studio-toc-row ${isCurrent ? 'is-active' : ''}`}
-                    >
+                    <div key={ch.id} className={`studio-toc-row ${isCurrent ? 'is-active' : ''}`}>
                       <button
                         type="button"
                         className="studio-toc-select"
@@ -727,7 +828,7 @@ export function CreatorStudio({
                           <strong>{ch.title.trim() || `Chapitre ${idx + 1}`}</strong>
                           <span>
                             {ch.plates.length} planche{ch.plates.length > 1 ? 's' : ''} ·{' '}
-                            {ch.isFree ? 'Gratuit' : 'Payant'}
+                            {ch.isFree ? 'Gratuit' : 'Abonnés / Payant'}
                           </span>
                         </span>
                         <span className={`studio-status-pill ${ch.status === 'published' ? 'is-published' : 'is-draft'}`}>
@@ -758,7 +859,7 @@ export function CreatorStudio({
                           type="button"
                           className="studio-icon-mini"
                           aria-label={ch.status === 'published' ? 'Mettre en brouillon' : 'Publier ce chapitre'}
-                          title={ch.status === 'published' ? 'Repasser en brouillon' : 'Marquer prêt / publié'}
+                          title={ch.status === 'published' ? 'Repasser en brouillon' : 'Marquer publié'}
                           onClick={() =>
                             onUpdateChapter(project.id, ch.id, {
                               status: ch.status === 'published' ? 'draft' : 'published',
@@ -788,7 +889,7 @@ export function CreatorStudio({
               </div>
             </div>
 
-            {/* Active Chapter Editor & Plate Uploader */}
+            {/* Active Chapter Editor & Real PDF/Image Importer */}
             {activeChapter && (
               <div className="studio-chapter-editor">
                 <div className="studio-chapter-editor-head">
@@ -824,7 +925,7 @@ export function CreatorStudio({
                   </div>
                 </div>
 
-                {/* Drag & Drop + Multi-file Upload Zone (Images OR PDF) */}
+                {/* Drag & Drop + Real PDF-to-Plates & Multi-Image Importer */}
                 <div
                   className={`studio-dropzone ${isDragging ? 'is-dragging' : ''}`}
                   onDragOver={(e) => {
@@ -836,21 +937,33 @@ export function CreatorStudio({
                 >
                   <FileUp size={24} aria-hidden="true" />
                   <div>
-                    <strong>Importez vos propres planches ou votre PDF</strong>
+                    <strong>Importez vos images ou votre fichier PDF</strong>
                     <p>
-                      Glissez-déposez vos images (JPG, PNG, WebP — tri numérique automatique) ou un fichier PDF. Aucune
-                      obligation d’utiliser l’IA.
+                      Les images (JPG, PNG, WebP) sont triées automatiquement et les PDF (jusqu’à 30 Mo / 40 pages)
+                      sont convertis page par page au format uniforme du lecteur.
                     </p>
                   </div>
+
+                  <label className="studio-pdf-option">
+                    <input
+                      type="checkbox"
+                      checked={splitDoubleSpreads}
+                      onChange={(e) => setSplitDoubleSpreads(e.target.checked)}
+                    />
+                    <Scissors size={14} aria-hidden="true" />
+                    <span>Découper automatiquement les doubles pages PDF (paysage → 2 planches lisibles sur mobile)</span>
+                  </label>
+
                   <div className="studio-dropzone-actions">
                     <label className="btn-primary studio-file-label">
                       <ImagePlus size={16} aria-hidden="true" />
-                      <span>{uploading ? 'Import en cours…' : 'Choisir images ou PDF'}</span>
+                      <span>{importProgress ?? 'Choisir images ou PDF'}</span>
                       <input
                         type="file"
                         accept="image/*,application/pdf"
                         multiple
                         hidden
+                        disabled={Boolean(importProgress)}
                         onChange={(e) => {
                           if (e.target.files) void processChapterFiles(e.target.files)
                           e.target.value = ''
@@ -860,31 +973,14 @@ export function CreatorStudio({
                     <button type="button" className="btn-secondary" onClick={handleAddSamplePlates}>
                       + Planches démo
                     </button>
-                    <button
-                      type="button"
-                      className="btn-ghost"
-                      onClick={() => {
-                        setAiTargetChapterId(activeChapter.id)
-                        onChangeTab('ai')
-                      }}
-                    >
-                      <Wand2 size={15} aria-hidden="true" />
-                      Créer avec l’IA
-                    </button>
                   </div>
-                  {activeChapter.pdfAttachmentName && (
-                    <span className="studio-pdf-chip">
-                      <FileText size={14} aria-hidden="true" />
-                      PDF attaché : {activeChapter.pdfAttachmentName}
-                    </span>
-                  )}
                 </div>
 
                 {/* Plates Grid & Action Toolbar */}
                 <div className="studio-plates-bar">
                   <span>
                     <strong>{activeChapter.plates.length}</strong> planche{activeChapter.plates.length > 1 ? 's' : ''}{' '}
-                    dans ce chapitre
+                    dans ce chapitre (max 40)
                   </span>
                   <div className="studio-plates-bar-actions">
                     <button
@@ -915,7 +1011,7 @@ export function CreatorStudio({
 
                 {activeChapter.plates.length === 0 ? (
                   <div className="studio-plates-empty">
-                    <p>Aucune planche dans ce chapitre pour le moment. Importez vos fichiers ou ouvrez l’Atelier IA.</p>
+                    <p>Aucune planche dans ce chapitre. Glissez vos images ou un PDF ci-dessus pour commencer.</p>
                   </div>
                 ) : (
                   <div className="studio-plates-grid">
@@ -924,7 +1020,13 @@ export function CreatorStudio({
                         <div className="studio-plate-thumb">
                           <img src={plate.src} alt={`Planche ${idx + 1}`} width={320} height={480} loading="lazy" />
                           <span className="studio-plate-num">P.{String(idx + 1).padStart(2, '0')}</span>
-                          {plate.origin === 'ai-demo' && <span className="studio-plate-origin">IA</span>}
+                          {plate.maybeBlank ? (
+                            <span className="studio-plate-origin studio-plate-origin--warn">Blanche ?</span>
+                          ) : plate.origin === 'pdf' ? (
+                            <span className="studio-plate-origin">
+                              {plate.fromDoubleSpread ? 'PDF ½' : 'PDF'}
+                            </span>
+                          ) : null}
                         </div>
                         <div className="studio-plate-actions">
                           <button
@@ -973,141 +1075,9 @@ export function CreatorStudio({
             )}
           </div>
         )}
-
-        {/* ================================================================
-            TAB 3 : ATELIER IA & EXPORT PDF (PRÊT POUR GEMINI API EN N2)
-           ================================================================ */}
-        {activeTab === 'ai' && (
-          <div className="studio-ai-panel">
-            <div className="weblabel-review-box">
-              <Sparkles size={18} aria-hidden="true" />
-              <span>
-                <strong>Atelier IA Afrocomics · Aperçu interactif N1 :</strong> testez ici le parcours complet (brief →
-                découpage en planches → injection dans vos brouillons + export PDF réel). Le moteur{' '}
-                <strong>Gemini API</strong> sera branché de façon sécurisée côté serveur en phase <strong>N2</strong>{' '}
-                (aucune clé API exposée côté navigateur).
-              </span>
-            </div>
-
-            <div className="tc-form">
-              <div className="tc-field">
-                <label htmlFor="ai-pitch">Décrivez la scène ou le chapitre à illustrer</label>
-                <textarea
-                  id="ai-pitch"
-                  rows={3}
-                  placeholder="Ex. Au lever du soleil au-dessus d’une cité lagunaire futuriste, une jeune messagère esquive des drones pour livrer un parchemin lumineux…"
-                  value={aiPitch}
-                  onChange={(e) => setAiPitch(e.target.value)}
-                />
-              </div>
-
-              <div className="tc-field">
-                <label>Direction visuelle</label>
-                <div className="studio-ai-styles">
-                  {AI_STYLE_PRESETS.map((preset) => (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      className={`creation-mode-option ${aiStyleId === preset.id ? 'is-selected' : ''}`}
-                      aria-pressed={aiStyleId === preset.id}
-                      onClick={() => setAiStyleId(preset.id)}
-                    >
-                      <strong>{preset.label}</strong>
-                      <span>{preset.desc}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="tc-form-row">
-                <div className="tc-field">
-                  <label htmlFor="ai-count">Nombre de planches</label>
-                  <select
-                    id="ai-count"
-                    value={aiCount}
-                    onChange={(e) => setAiCount(Number(e.target.value) as 3 | 4 | 6)}
-                  >
-                    <option value={3}>3 planches (scène courte)</option>
-                    <option value={4}>4 planches (épisode standard)</option>
-                    <option value={6}>6 planches (chapitre étendu)</option>
-                  </select>
-                </div>
-
-                <div className="tc-field">
-                  <label htmlFor="ai-target-chapter">Chapitre de destination</label>
-                  <select
-                    id="ai-target-chapter"
-                    value={aiTargetChapterId || activeChapter?.id || ''}
-                    onChange={(e) => setAiTargetChapterId(e.target.value)}
-                  >
-                    {project.chapters.map((ch, idx) => (
-                      <option key={ch.id} value={ch.id}>
-                        CH.{String(idx + 1).padStart(2, '0')} — {ch.title}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div className="studio-ai-actions">
-                <button type="button" className="btn-gold" onClick={handleGenerateAiStoryboard}>
-                  <Wand2 size={17} aria-hidden="true" />
-                  Générer le storyboard &amp; les planches (démo N1)
-                </button>
-              </div>
-            </div>
-
-            {aiStoryboard.length > 0 && (
-              <div className="studio-ai-results">
-                <div className="studio-ai-results-head">
-                  <div>
-                    <span className="section-kicker">RÉSULTAT DE L’ATELIER</span>
-                    <h3>{aiStoryboard.length} planches prêtes pour votre chapitre</h3>
-                  </div>
-                  <div className="studio-ai-results-ctas">
-                    <button type="button" className="btn-primary" onClick={handleInjectAiIntoChapter}>
-                      <Layers size={16} aria-hidden="true" />
-                      Ajouter au chapitre brouillon
-                    </button>
-                    <button
-                      type="button"
-                      className="btn-secondary"
-                      disabled={exportingPdf}
-                      onClick={() =>
-                        void handleExportPdf(
-                          `${project.title}-atelier-ia`,
-                          aiStoryboard.map((p) => p.imageSrc),
-                        )
-                      }
-                    >
-                      <Download size={16} aria-hidden="true" />
-                      {exportingPdf ? 'Export PDF…' : 'Télécharger en PDF'}
-                    </button>
-                  </div>
-                </div>
-
-                <div className="studio-storyboard-grid">
-                  {aiStoryboard.map((panel) => (
-                    <article key={panel.index} className="studio-storyboard-card">
-                      <div className="studio-storyboard-img">
-                        <img src={panel.imageSrc} alt={`Planche ${panel.index}`} width={400} height={600} />
-                        <span className="studio-plate-num">P.{String(panel.index).padStart(2, '0')}</span>
-                      </div>
-                      <div className="studio-storyboard-copy">
-                        <strong>Planche {panel.index}</strong>
-                        <p>{panel.direction}</p>
-                        <small>{panel.caption}</small>
-                      </div>
-                    </article>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-        )}
       </div>
 
-      {/* SEAMLESS MOBILE-STYLE READER PREVIEW <dialog> */}
+      {/* SEAMLESS READER PREVIEW <dialog> */}
       <dialog
         ref={previewDialogRef}
         className="tc-dialog studio-preview-dialog"

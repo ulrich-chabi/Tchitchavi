@@ -2,6 +2,7 @@ import { Check, CreditCard, ShieldCheck, Wallet, X } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import type { Work } from '../data/demoWorks'
 import { formatWorkPrice, uiCopy, type Currency } from '../data/i18n'
+import { getCadenceLabel } from '../data/studioTypes'
 
 type CheckoutModalProps = {
   work: Work | null
@@ -80,7 +81,9 @@ export function CheckoutModal({ work, onClose, onConfirmUnlock }: CheckoutModalP
               <span className="demo-stamp" style={{ marginBottom: 8 }}>
                 PROTOTYPE N1
               </span>
-              <h1 id={titleId}>{t.checkoutTitle}</h1>
+              <h1 id={titleId}>
+                {work.pricingModel === 'subscription' ? t.checkoutSubscribeTitle : t.checkoutTitle}
+              </h1>
             </div>
             <form method="dialog">
               <button type="submit" className="tc-dialog-close" aria-label={t.checkoutCancel}>
@@ -98,10 +101,15 @@ export function CheckoutModal({ work, onClose, onConfirmUnlock }: CheckoutModalP
             <div>
               <strong style={{ display: 'block', fontSize: 16 }}>{work.title}</strong>
               <span style={{ fontSize: 13, color: 'var(--ink-soft)' }}>
-                {work.creator} · {work.chapters} {work.chapters === 1 ? t.chapterSingular : t.chaptersWord}
+                {work.pricingModel === 'subscription'
+                  ? `Abonnement · ${getCadenceLabel(work.subscriptionCadence)} · résiliable librement`
+                  : `${work.creator} · Achat définitif (${work.chapters} ${work.chapters === 1 ? t.chapterSingular : t.chaptersWord})`}
               </span>
             </div>
-            <span className="tc-dialog-price">{formatWorkPrice(work.price, currency)}</span>
+            <span className="tc-dialog-price">
+              {formatWorkPrice(work.price, currency)}
+              {work.pricingModel === 'subscription' ? '/mois' : ''}
+            </span>
           </div>
 
           <div className="tc-field">
@@ -165,7 +173,7 @@ export function CheckoutModal({ work, onClose, onConfirmUnlock }: CheckoutModalP
                 dialogRef.current?.close('unlocked')
               }}
             >
-              {t.checkoutConfirm}
+              {work.pricingModel === 'subscription' ? t.checkoutSubscribeConfirm : t.checkoutConfirm}
             </button>
           </div>
         </div>

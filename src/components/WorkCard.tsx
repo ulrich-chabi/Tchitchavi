@@ -89,7 +89,11 @@ export function WorkCard({
             {work.chapters} {work.chapters === 1 ? t.chapterSingular : t.chaptersWord}
           </span>
           <span className={`work-card-price ${isFree ? 'is-free' : ''}`}>
-            {formatWorkPrice(work.price)}
+            {isFree
+              ? formatWorkPrice(0)
+              : work.pricingModel === 'subscription'
+                ? `${formatWorkPrice(work.price)}/mois`
+                : formatWorkPrice(work.price)}
           </span>
         </div>
       </div>

@@ -180,7 +180,9 @@ export function ReaderPage({
                   onClick={() => onOpenCheckout(work)}
                 >
                   <ShoppingBag size={17} aria-hidden="true" />
-                  {t.buyWork} · {formatWorkPrice(work.price)}
+                  {work.pricingModel === 'subscription'
+                    ? `${t.subscribeWork} · ${formatWorkPrice(work.price)} / mois`
+                    : `${t.buyWork} · ${formatWorkPrice(work.price)}`}
                 </button>
               )}
               <button type="button" className="btn-secondary" onClick={onBackWork}>

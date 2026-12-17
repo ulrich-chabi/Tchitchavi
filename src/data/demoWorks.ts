@@ -10,7 +10,8 @@ export type Creator = {
   is_demo: true
 }
 
-export type CreationMode = 'original' | 'ai-assisted'
+export type PricingModel = 'free' | 'purchase' | 'subscription'
+export type SubscriptionCadence = 'unlimited' | 'daily-1' | 'weekly-3' | 'weekly-1'
 
 export type CustomChapterData = {
   id: string
@@ -27,7 +28,9 @@ export type Work = {
   genre: string
   format: string
   language: string
-  price: number // EUR cents or simple EUR float (e.g. 0, 2.99, 3.99, 4.99)
+  price: number // EUR float (0 for free, one-time EUR or monthly EUR for subscription)
+  pricingModel?: PricingModel
+  subscriptionCadence?: SubscriptionCadence
   chapters: number
   pages: number
   description: string
@@ -45,7 +48,6 @@ export type Work = {
   preorder_open?: boolean
   featured?: boolean
   reader_effect?: 'none' | 'fade' | 'slide'
-  creationMode?: CreationMode
   verifiedByWebLabel?: boolean
   customChapters?: CustomChapterData[]
 }
@@ -186,7 +188,8 @@ export const demoWorks: Work[] = [
     popularityRank: 1,
     featured: true,
     reader_effect: 'fade',
-    creationMode: 'original',
+    pricingModel: 'subscription',
+    subscriptionCadence: 'daily-1',
     verifiedByWebLabel: true,
   },
   {
@@ -213,7 +216,7 @@ export const demoWorks: Work[] = [
     popularityRank: 2,
     featured: true,
     reader_effect: 'slide',
-    creationMode: 'original',
+    pricingModel: 'purchase',
     verifiedByWebLabel: true,
   },
   {
@@ -240,7 +243,7 @@ export const demoWorks: Work[] = [
     popularityRank: 3,
     featured: true,
     reader_effect: 'none',
-    creationMode: 'original',
+    pricingModel: 'free',
     verifiedByWebLabel: true,
   },
   {
@@ -267,7 +270,7 @@ export const demoWorks: Work[] = [
     popularityRank: 4,
     featured: true,
     reader_effect: 'fade',
-    creationMode: 'original',
+    pricingModel: 'purchase',
     verifiedByWebLabel: true,
   },
   {
@@ -294,7 +297,8 @@ export const demoWorks: Work[] = [
     popularityRank: 5,
     featured: true,
     reader_effect: 'slide',
-    creationMode: 'ai-assisted',
+    pricingModel: 'subscription',
+    subscriptionCadence: 'unlimited',
     verifiedByWebLabel: true,
   },
   {
@@ -321,7 +325,7 @@ export const demoWorks: Work[] = [
     popularityRank: 6,
     featured: false,
     reader_effect: 'none',
-    creationMode: 'original',
+    pricingModel: 'purchase',
     verifiedByWebLabel: true,
   },
   {
@@ -348,7 +352,7 @@ export const demoWorks: Work[] = [
     popularityRank: 7,
     featured: false,
     reader_effect: 'fade',
-    creationMode: 'ai-assisted',
+    pricingModel: 'purchase',
     verifiedByWebLabel: true,
   },
   {
@@ -375,7 +379,7 @@ export const demoWorks: Work[] = [
     popularityRank: 8,
     featured: false,
     reader_effect: 'slide',
-    creationMode: 'original',
+    pricingModel: 'purchase',
     verifiedByWebLabel: true,
   },
   {
@@ -402,7 +406,7 @@ export const demoWorks: Work[] = [
     popularityRank: 9,
     featured: false,
     reader_effect: 'none',
-    creationMode: 'original',
+    pricingModel: 'free',
     verifiedByWebLabel: true,
   },
   {
@@ -413,7 +417,7 @@ export const demoWorks: Work[] = [
     genre: 'Fantasy',
     format: 'Série',
     language: 'Français',
-    price: 3.49,
+    price: 2.49,
     chapters: 11,
     pages: 66,
     description: 'Au sommet des falaises dorées, un apprenti tisserand apprend à filer de vrais nuages de pluie.',
@@ -429,7 +433,8 @@ export const demoWorks: Work[] = [
     popularityRank: 10,
     featured: false,
     reader_effect: 'fade',
-    creationMode: 'original',
+    pricingModel: 'subscription',
+    subscriptionCadence: 'weekly-3',
     verifiedByWebLabel: true,
   },
   {
@@ -456,7 +461,7 @@ export const demoWorks: Work[] = [
     popularityRank: 11,
     featured: false,
     reader_effect: 'slide',
-    creationMode: 'original',
+    pricingModel: 'purchase',
     verifiedByWebLabel: true,
   },
 ]

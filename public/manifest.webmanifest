@@ -4,8 +4,8 @@
   "description": "Découvrez des récits illustrés et créations vérifiées sur Afrocomics, édité par Web Label.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#090B10",
-  "theme_color": "#090B10",
+  "background_color": "#F7F5EF",
+  "theme_color": "#F7F5EF",
   "lang": "fr",
   "icons": [
     { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" },

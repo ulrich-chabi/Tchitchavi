@@ -1,6 +1,6 @@
-import { BookOpen, CheckCircle2, FileUp, Layers, ShieldCheck, Sparkles, Wand2 } from 'lucide-react'
+import { BookOpen, CheckCircle2, FileText, FileUp, Layers, ShieldCheck, Sparkles } from 'lucide-react'
 import { useState } from 'react'
-import { CreatorStudio } from '../components/CreatorStudio'
+import { CreatorStudio, type StudioTab } from '../components/CreatorStudio'
 import type { Work } from '../data/demoWorks'
 import { uiCopy } from '../data/i18n'
 import type { StudioChapter, StudioPlate, StudioProject } from '../data/studioTypes'
@@ -39,9 +39,9 @@ export function PublishPage({
   onOpenReader,
 }: PublishPageProps) {
   const t = uiCopy
-  const [requestedTab, setRequestedTab] = useState<'details' | 'chapters' | 'ai'>('chapters')
+  const [requestedTab, setRequestedTab] = useState<StudioTab>('chapters')
 
-  const scrollToStudio = (tab: 'details' | 'chapters' | 'ai') => {
+  const scrollToStudio = (tab: StudioTab) => {
     setRequestedTab(tab)
     window.requestAnimationFrame(() => {
       document.getElementById('creator-studio')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
@@ -63,9 +63,9 @@ export function PublishPage({
                 <Layers size={17} aria-hidden="true" />
                 Ouvrir mon Studio &amp; Brouillons
               </button>
-              <button type="button" className="btn-gold" onClick={() => scrollToStudio('ai')}>
-                <Wand2 size={17} aria-hidden="true" />
-                Essayer l’Atelier IA &amp; PDF
+              <button type="button" className="btn-gold" onClick={() => scrollToStudio('details')}>
+                <FileText size={17} aria-hidden="true" />
+                Configurer mes tarifs &amp; abonnements
               </button>
             </div>
           </div>
@@ -111,7 +111,7 @@ export function PublishPage({
         </div>
       </section>
 
-      {/* INTERACTIVE CREATOR STUDIO (DRAFTS, CHAPTERS, UPLOAD, AI & PDF) */}
+      {/* INTERACTIVE CREATOR STUDIO (DRAFTS, CHAPTERS, IMAGES & REAL PDF CONVERSION, SUBSCRIPTIONS) */}
       <section className="tc-section" style={{ paddingTop: 16 }}>
         <div className="tc-container">
           <div className="section-header" style={{ marginBottom: 22 }}>
@@ -122,8 +122,9 @@ export function PublishPage({
               </span>
               <h2>Vos brouillons, chapitres et planches au même endroit</h2>
               <p>
-                Créez librement, gardez vos chapitres en brouillon autant de temps que voulu, importez vos propres
-                planches ou générez avec l’Atelier IA — puis publiez quand vous êtes prêt.
+                Importez vos images ou vos PDF (convertis automatiquement pour la lecture mobile et PC), gardez vos
+                chapitres en brouillon, fixez un achat définitif ou un abonnement lecteur juste et publiez à votre
+                rythme.
               </p>
             </div>
           </div>

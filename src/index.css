@@ -27,13 +27,13 @@
   body {
     min-width: 320px;
     margin: 0;
-    background: #090b10;
-    color: #f7f6f2;
-  }
-
-  :root:has(> head > meta[name="color-scheme"][content="light"]) body {
     background: #f7f5ef;
     color: #111319;
+  }
+
+  :root:has(> head > meta[name="color-scheme"][content="dark"]) body {
+    background: #090b10;
+    color: #f7f6f2;
   }
 
   img {

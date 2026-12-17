@@ -28,8 +28,8 @@ type PersistedLibrary = {
   studioProjects: StudioProject[]
 }
 
-const STORAGE_KEY = 'afrocomics:n1:library:v2'
-const LEGACY_KEYS = ['afrocomics:n1:library:v1', 'tchitchavi:n1:library:v3']
+const STORAGE_KEY = 'afrocomics:n1:library:v3'
+const LEGACY_KEYS = ['afrocomics:n1:library:v2', 'afrocomics:n1:library:v1', 'tchitchavi:n1:library:v3']
 
 const defaultState: PersistedLibrary = {
   favoriteIds: ['demo-work-01', 'demo-work-03'],
@@ -56,7 +56,11 @@ function loadState(): PersistedLibrary {
     const mode = parsed.readerPrefs?.mode === 'page' ? 'page' : 'scroll'
     const studioProjects =
       Array.isArray(parsed.studioProjects) && parsed.studioProjects.length > 0
-        ? parsed.studioProjects
+        ? parsed.studioProjects.map((proj) => ({
+            ...proj,
+            pricingModel: proj.pricingModel ?? (proj.price <= 0 ? 'free' : 'purchase'),
+            subscriptionCadence: proj.subscriptionCadence ?? 'daily-1',
+          }))
         : DEFAULT_STUDIO_PROJECTS
     return {
       favoriteIds: Array.isArray(parsed.favoriteIds) ? parsed.favoriteIds : defaultState.favoriteIds,
@@ -152,11 +156,12 @@ export function useLibraryState() {
       title: 'Nouvelle œuvre',
       creator: 'Votre Studio',
       genre: 'Action',
-      price: 2.99,
+      pricingModel: 'subscription',
+      price: 2.49,
+      subscriptionCadence: 'daily-1',
       summary: '',
       coverImage: preset.src,
       accentHex: preset.accent,
-      creationMode: 'original',
       status: 'draft',
       updatedAt: now,
       chapters: [

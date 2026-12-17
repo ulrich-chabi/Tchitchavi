@@ -1,8 +1,9 @@
-import { ArrowLeft, BookOpen, CheckCircle2, Heart, Layers, Lock, ShieldCheck, ShoppingBag, Sparkles } from 'lucide-react'
+import { ArrowLeft, BookOpen, CalendarClock, CheckCircle2, Heart, Layers, Lock, ShieldCheck, ShoppingBag } from 'lucide-react'
 import type { CSSProperties } from 'react'
 import { WorkCard, WorkCoverVisual } from '../components/WorkCard'
 import { demoCreators, type Work } from '../data/demoWorks'
 import { formatWorkPrice, uiCopy } from '../data/i18n'
+import { getCadenceLabel } from '../data/studioTypes'
 import { creatorPath, followInternalLink, genreClass } from '../lib/routing'
 import type { ReadingProgressEntry } from '../state/useLibraryState'
 
@@ -145,10 +146,10 @@ export function WorkDetailPage({
                     <strong>{t.workVerifiedLabel}</strong>
                   </span>
                 )}
-                {work.creationMode === 'ai-assisted' && (
-                  <span className="detail-stat-item detail-stat-item--ai">
-                    <Sparkles size={14} aria-hidden="true" />
-                    <strong>{t.workAiAssistedLabel}</strong>
+                {work.pricingModel === 'subscription' && work.price > 0 && (
+                  <span className="detail-stat-item detail-stat-item--sub">
+                    <CalendarClock size={14} aria-hidden="true" />
+                    <strong>Abonnement · {getCadenceLabel(work.subscriptionCadence)}</strong>
                   </span>
                 )}
               </div>
@@ -182,7 +183,9 @@ export function WorkDetailPage({
                         onClick={() => onOpenCheckout(work)}
                       >
                         <ShoppingBag size={17} aria-hidden="true" />
-                        {t.buyWork} · {formatWorkPrice(work.price)}
+                        {work.pricingModel === 'subscription'
+                          ? `${t.subscribeWork} · ${formatWorkPrice(work.price)} / mois`
+                          : `${t.buyWork} · ${formatWorkPrice(work.price)}`}
                       </button>
                     ))}
 
@@ -255,7 +258,9 @@ export function WorkDetailPage({
                       style={{ minHeight: 38, padding: '0 16px', fontSize: 13 }}
                       onClick={() => onOpenCheckout(work)}
                     >
-                      {formatWorkPrice(work.price)}
+                      {work.pricingModel === 'subscription'
+                        ? `${formatWorkPrice(work.price)}/mois`
+                        : formatWorkPrice(work.price)}
                     </button>
                   )}
                 </div>

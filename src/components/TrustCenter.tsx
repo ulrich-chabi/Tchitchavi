@@ -25,10 +25,10 @@ const trustCopy = {
       ],
     },
     content: {
-      title: 'Règles de contenu & transparence IA',
+      title: 'Règles de contenu & qualité',
       sections: [
-        ['Contrôle préalable Web Label', 'Avant toute publication publique sur Afrocomics, chaque œuvre est vérifiée par Web Label : qualité des planches, cohérence de l’offre et protection des lecteurs contre les contenus trompeurs ou frauduleux.'],
-        ['Transparence sur l’assistance IA', 'Les créations assistées par des outils d’intelligence artificielle sont acceptées à condition d’être déclarées honnêtement lors de la soumission afin d’être signalées clairement aux lecteurs. Toute assistance IA dissimulée entraîne le refus ou le retrait de l’œuvre.'],
+        ['Validation unique Web Label à la 1re publication', 'Lorsqu’une nouvelle œuvre est publiée pour la première fois sur Afrocomics, Web Label contrôle la qualité des planches, la conformité technique (images / PDF), la légitimité de l’offre et le respect des standards tarifaires. Une fois l’œuvre approuvée, les chapitres suivants sont publiés directement.'],
+        ['Standards de tarification juste', 'Les créateurs choisissent librement entre accès gratuit, achat définitif (plafond 9,99 €) ou abonnement mensuel adapté au rythme d’accès (ex. 1 chapitre/semaine plafonné à 1,99 €/mois, jusqu’à 4,99 €/mois en illimité). Toute tarification abusive est refusée automatiquement et lors de la revue Web Label.'],
         ['Respect de la communauté', 'Les contenus publiés doivent respecter les personnes et les lois applicables : zéro harcèlement, arnaque, plagiat ou incitation à la violence.'],
       ],
     },
@@ -49,7 +49,7 @@ const trustCopy = {
       title: 'Guide créateurs',
       sections: [
         ['Vos droits', 'Vous restez propriétaire de vos œuvres. Les modalités d’hébergement, de rémunération et de retrait seront présentées dans un contrat créateur validé avant l’ouverture commerciale.'],
-        ['Validation Web Label', 'Chaque soumission fait l’objet d’une revue préalable par Web Label (qualité éditoriale, authenticité de l’offre et exactitude de la mention Création originale / Assisté par IA).'],
+        ['Formats d’import & 1re validation Web Label', 'Importez vos planches (JPG, PNG, WebP) ou vos PDF (convertis automatiquement page par page avec option de découpe des doubles pages). Seule la première mise en ligne d’une nouvelle œuvre passe par la validation Web Label (qualité, anti-arnaque et standards tarifaires).'],
       ],
     },
     cookies: {

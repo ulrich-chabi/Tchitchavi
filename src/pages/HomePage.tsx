@@ -93,7 +93,13 @@ export function HomePage({
                     {heroWork.chapters === 1 ? t.chapterSingular : t.chaptersWord}
                   </span>
                   <span>·</span>
-                  <strong className="hero-meta-price">{formatWorkPrice(heroWork.price)}</strong>
+                  <strong className="hero-meta-price">
+                    {heroWork.price <= 0
+                      ? formatWorkPrice(0)
+                      : heroWork.pricingModel === 'subscription'
+                        ? `${formatWorkPrice(heroWork.price)} / mois`
+                        : formatWorkPrice(heroWork.price)}
+                  </strong>
                 </div>
 
                 <div className="hero-ctas">

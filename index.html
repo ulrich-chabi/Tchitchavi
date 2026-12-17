@@ -3,13 +3,10 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="color-scheme" content="dark" />
+    <meta name="color-scheme" content="light" />
     <script>
       try {
-        var s =
-          localStorage.getItem('afrocomics:theme') ||
-          localStorage.getItem('weblabel:theme') ||
-          localStorage.getItem('tchitchavi:theme');
+        var s = localStorage.getItem('afrocomics:theme:v2');
         if (s === 'light' || s === 'dark') {
           document.querySelector('meta[name="color-scheme"]').content = s;
         }
@@ -18,7 +15,7 @@
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
-    <meta name="theme-color" content="#090B10" />
+    <meta name="theme-color" content="#F7F5EF" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Afrocomics" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />

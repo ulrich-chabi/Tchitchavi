@@ -1,10 +1,12 @@
-import { COVER_PRESETS, type CreationMode, type Work } from './demoWorks'
+import { COVER_PRESETS, type PricingModel, type SubscriptionCadence, type Work } from './demoWorks'
 
 export type StudioPlate = {
   id: string
   src: string
   name: string
-  origin: 'upload' | 'ai-demo' | 'preset'
+  origin: 'upload' | 'pdf' | 'preset'
+  fromDoubleSpread?: boolean
+  maybeBlank?: boolean
 }
 
 export type StudioChapter = {
@@ -14,7 +16,6 @@ export type StudioChapter = {
   isFree: boolean
   authorNote: string
   plates: StudioPlate[]
-  pdfAttachmentName?: string
   updatedAt: number
 }
 
@@ -23,54 +24,119 @@ export type StudioProject = {
   title: string
   creator: string
   genre: string
+  pricingModel: PricingModel
   price: number
+  subscriptionCadence: SubscriptionCadence
   summary: string
   coverImage: string
   accentHex: string
-  creationMode: CreationMode
   status: 'draft' | 'published'
   chapters: StudioChapter[]
   updatedAt: number
 }
 
-export type AiStylePreset = {
-  id: string
+export type CadenceRule = {
+  id: SubscriptionCadence
   label: string
-  desc: string
-  samplePlates: string[]
-  accent: string
+  shortLabel: string
+  minEur: number
+  maxEur: number
+  recommendedEur: number
 }
 
-export const AI_STYLE_PRESETS: AiStylePreset[] = [
+export const SUBSCRIPTION_CADENCE_RULES: CadenceRule[] = [
   {
-    id: 'cinematic-solar',
-    label: 'Cinématique Solaire',
-    desc: 'Contrastes chauds, architecture monumentale et cadrages grand écran.',
-    samplePlates: ['/artworks/page-niani-01.jpg', '/artworks/cover-niani.jpg', '/artworks/cover-kora.jpg', '/artworks/cover-train.jpg'],
-    accent: '#FF5336',
+    id: 'unlimited',
+    label: 'Accès illimité (tous les chapitres publiés)',
+    shortLabel: 'Accès illimité',
+    minEur: 0.99,
+    maxEur: 4.99,
+    recommendedEur: 2.99,
   },
   {
-    id: 'celestial-ink',
-    label: 'Encre & Or Céleste',
-    desc: 'Atmosphère nocturne, jeux d’ombres et accents dorés pour la fantasy.',
-    samplePlates: ['/artworks/cover-tambour.jpg', '/artworks/cover-carnaval.jpg', '/artworks/cover-palais.jpg', '/artworks/page-niani-01.jpg'],
-    accent: '#F5B82E',
+    id: 'daily-1',
+    label: '1 chapitre débloqué par jour',
+    shortLabel: '1 chapitre / jour',
+    minEur: 0.99,
+    maxEur: 3.99,
+    recommendedEur: 2.49,
   },
   {
-    id: 'sunlit-line',
-    label: 'Ligne Claire Lumineuse',
-    desc: 'Traits nets, couleurs éclatantes pour aventure, humour ou romance.',
-    samplePlates: ['/artworks/cover-sable.jpg', '/artworks/cover-nuages.jpg', '/artworks/cover-lucioles.jpg', '/artworks/cover-gombo.jpg'],
-    accent: '#25C4A4',
+    id: 'weekly-3',
+    label: '3 chapitres par semaine',
+    shortLabel: '3 chapitres / semaine',
+    minEur: 0.99,
+    maxEur: 2.99,
+    recommendedEur: 1.99,
   },
   {
-    id: 'neon-action',
-    label: 'Action Nocturne Néon',
-    desc: 'Découpage dynamique, effets d’énergie et rythme urbain soutenu.',
-    samplePlates: ['/artworks/cover-gardienne.jpg', '/artworks/cover-train.jpg', '/artworks/cover-kora.jpg', '/artworks/page-niani-01.jpg'],
-    accent: '#1ED2A0',
+    id: 'weekly-1',
+    label: '1 chapitre par semaine',
+    shortLabel: '1 chapitre / semaine',
+    minEur: 0.99,
+    maxEur: 1.99,
+    recommendedEur: 1.49,
   },
 ]
+
+export const PURCHASE_PRICE_BOUNDS = { minEur: 0.99, maxEur: 9.99 } as const
+
+export type PriceValidationResult = {
+  valid: boolean
+  reason?: string
+  maxAllowed?: number
+}
+
+export function getCadenceLabel(cadence?: SubscriptionCadence): string {
+  return SUBSCRIPTION_CADENCE_RULES.find((r) => r.id === cadence)?.shortLabel ?? 'Accès illimité'
+}
+
+export function validateCreatorPricing(
+  pricingModel: PricingModel,
+  price: number,
+  cadence: SubscriptionCadence,
+): PriceValidationResult {
+  if (pricingModel === 'free') {
+    return { valid: true }
+  }
+
+  const rounded = Math.round(price * 100) / 100
+
+  if (pricingModel === 'purchase') {
+    if (rounded < PURCHASE_PRICE_BOUNDS.minEur) {
+      return {
+        valid: false,
+        reason: `Le tarif minimum d’un achat définitif est de ${PURCHASE_PRICE_BOUNDS.minEur.toFixed(2).replace('.', ',')} € (ou choisissez le mode Gratuit).`,
+        maxAllowed: PURCHASE_PRICE_BOUNDS.maxEur,
+      }
+    }
+    if (rounded > PURCHASE_PRICE_BOUNDS.maxEur) {
+      return {
+        valid: false,
+        reason: `Tarif refusé par les standards Web Label : un achat définitif ne peut pas dépasser ${PURCHASE_PRICE_BOUNDS.maxEur.toFixed(2).replace('.', ',')} € afin de rester accessible aux lecteurs.`,
+        maxAllowed: PURCHASE_PRICE_BOUNDS.maxEur,
+      }
+    }
+    return { valid: true, maxAllowed: PURCHASE_PRICE_BOUNDS.maxEur }
+  }
+
+  const rule = SUBSCRIPTION_CADENCE_RULES.find((r) => r.id === cadence) ?? SUBSCRIPTION_CADENCE_RULES[0]
+  if (rounded < rule.minEur) {
+    return {
+      valid: false,
+      reason: `Le tarif minimum d’un abonnement est de ${rule.minEur.toFixed(2).replace('.', ',')} € / mois.`,
+      maxAllowed: rule.maxEur,
+    }
+  }
+  if (rounded > rule.maxEur) {
+    return {
+      valid: false,
+      reason: `Tarif hors standards Afrocomics : pour « ${rule.shortLabel} », le plafond autorisé par Web Label est de ${rule.maxEur.toFixed(2).replace('.', ',')} € / mois. Baissez le tarif ou offrez un rythme d’accès plus généreux.`,
+      maxAllowed: rule.maxEur,
+    }
+  }
+  return { valid: true, maxAllowed: rule.maxEur }
+}
 
 export const DEFAULT_STUDIO_PROJECTS: StudioProject[] = [
   {
@@ -78,12 +144,13 @@ export const DEFAULT_STUDIO_PROJECTS: StudioProject[] = [
     title: 'Les Chroniques du Phare',
     creator: 'Votre Studio',
     genre: 'Aventure',
-    price: 2.99,
+    pricingModel: 'subscription',
+    price: 2.49,
+    subscriptionCadence: 'daily-1',
     summary:
       'Une jeune cartographe découvre un phare oublié qui projette la carte d’îles invisibles à chaque marée haute.',
     coverImage: COVER_PRESETS[2].src,
     accentHex: COVER_PRESETS[2].accent,
-    creationMode: 'original',
     status: 'draft',
     updatedAt: 1797520000000,
     chapters: [
@@ -105,7 +172,7 @@ export const DEFAULT_STUDIO_PROJECTS: StudioProject[] = [
         title: 'La tour des courants',
         status: 'draft',
         isFree: false,
-        authorNote: 'Brouillon en cours — reste à ajouter les planches finales avant publication.',
+        authorNote: 'Brouillon en cours — prêt à recevoir vos images ou un PDF découpé automatiquement.',
         plates: [
           { id: 'pl-4', src: '/artworks/cover-palais.jpg', name: '01-entree.jpg', origin: 'preset' },
         ],
@@ -119,6 +186,7 @@ export function studioProjectToWork(project: StudioProject): Work {
   const publishedChapters = project.chapters.filter((ch) => ch.status === 'published')
   const effectiveChapters = publishedChapters.length > 0 ? publishedChapters : project.chapters
   const totalPlates = effectiveChapters.reduce((sum, ch) => sum + Math.max(ch.plates.length, 1), 0)
+  const finalPrice = project.pricingModel === 'free' ? 0 : Math.max(0, Math.round(project.price * 100) / 100)
 
   return {
     id: project.id,
@@ -128,7 +196,9 @@ export function studioProjectToWork(project: StudioProject): Work {
     genre: project.genre,
     format: 'Série',
     language: 'Français',
-    price: Math.max(0, Math.round(project.price * 100) / 100),
+    price: finalPrice,
+    pricingModel: project.pricingModel,
+    subscriptionCadence: project.pricingModel === 'subscription' ? project.subscriptionCadence : undefined,
     chapters: Math.max(1, effectiveChapters.length),
     pages: Math.max(1, totalPlates),
     description: project.summary.trim() || 'Une nouvelle œuvre publiée depuis le Studio Créateur Afrocomics.',
@@ -143,7 +213,6 @@ export function studioProjectToWork(project: StudioProject): Work {
     popularityRank: 0,
     featured: true,
     reader_effect: 'fade',
-    creationMode: project.creationMode,
     verifiedByWebLabel: true,
     customChapters: effectiveChapters.map((ch) => ({
       id: ch.id,
@@ -152,23 +221,4 @@ export function studioProjectToWork(project: StudioProject): Work {
       plates: ch.plates.map((p) => p.src),
     })),
   }
-}
-
-export function buildAiDemoStoryboard(pitch: string, style: AiStylePreset, count: number) {
-  const cleanPitch = pitch.trim() || 'Une héroïne affronte une tempête mystérieuse au-dessus d’une cité côtière.'
-  const shots = [
-    'Plan d’ensemble cinématique — installation du décor et de la lumière principale.',
-    'Plan rapproché — entrée du personnage principal, tension narrative immédiate.',
-    'Séquence rythmée en 3 cases — déclenchement de l’action et premier dialogue clé.',
-    'Plan dramatique — révélation visuelle et cliffhanger vers la page suivante.',
-    'Contre-plongée dynamique — confrontation et point de bascule émotionnel.',
-    'Plan final suspendu — ouverture vers le chapitre suivant.',
-  ]
-
-  return Array.from({ length: count }, (_, idx) => ({
-    index: idx + 1,
-    direction: shots[idx % shots.length],
-    caption: idx === 0 ? cleanPitch : `Suite directe de la scène ${idx} dans le style « ${style.label} ».`,
-    imageSrc: style.samplePlates[idx % style.samplePlates.length],
-  }))
 }

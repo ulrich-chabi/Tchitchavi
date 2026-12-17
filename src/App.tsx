@@ -21,15 +21,12 @@ type Page = 'home' | 'discover' | 'work' | 'reader' | 'creator' | 'library' | 'p
 
 function readInitialTheme(): 'dark' | 'light' {
   try {
-    const saved =
-      window.localStorage.getItem('afrocomics:theme') ??
-      window.localStorage.getItem('weblabel:theme') ??
-      window.localStorage.getItem('tchitchavi:theme')
+    const saved = window.localStorage.getItem('afrocomics:theme:v2')
     if (saved === 'light' || saved === 'dark') return saved
   } catch {
     // Ignore storage errors
   }
-  return 'dark'
+  return 'light'
 }
 
 function parseRoute(allWorks: Work[]): {
@@ -108,7 +105,7 @@ export default function App() {
     const metaThemeColor = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
     if (metaThemeColor) metaThemeColor.content = theme === 'dark' ? '#090B10' : '#F7F5EF'
     try {
-      window.localStorage.setItem('afrocomics:theme', theme)
+      window.localStorage.setItem('afrocomics:theme:v2', theme)
     } catch {
       // Ignore storage errors
     }
@@ -245,6 +242,7 @@ export default function App() {
           menuOpen={menuOpen}
           libraryCount={libraryBadgeCount}
           onToggleMenu={() => setMenuOpen((prev) => !prev)}
+          onCloseMenu={() => setMenuOpen(false)}
           onToggleTheme={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
           onGoHome={goHome}
           onGoDiscover={() => goDiscover('all')}
