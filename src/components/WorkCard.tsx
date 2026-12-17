@@ -1,11 +1,10 @@
 import { BookOpen, CheckCircle2 } from 'lucide-react'
 import type { Work } from '../data/demoWorks'
-import { formatLabels, formatWorkPrice, genreLabels, uiCopy, type Language } from '../data/i18n'
-import { followInternalLink, formatClass, workPath } from '../lib/routing'
+import { formatWorkPrice, uiCopy } from '../data/i18n'
+import { followInternalLink, genreClass, workPath } from '../lib/routing'
 
 type WorkCardProps = {
   work: Work
-  language: Language
   onOpen: (work: Work) => void
   rank?: number
   unlocked?: boolean
@@ -38,14 +37,13 @@ export function WorkCoverVisual({
 
 export function WorkCard({
   work,
-  language,
   onOpen,
   rank,
   unlocked = false,
   priority = false,
   eager = false,
 }: WorkCardProps) {
-  const t = uiCopy[language]
+  const t = uiCopy
   const isFree = work.price <= 0
 
   return (
@@ -58,9 +56,7 @@ export function WorkCard({
         <WorkCoverVisual work={work} priority={priority} eager={eager} />
 
         <div className="work-card-top-badges">
-          <span className={formatClass(work.format)}>
-            {formatLabels[language][work.format] ?? work.format}
-          </span>
+          <span className={genreClass(work.genre)}>{work.genre}</span>
           {unlocked ? (
             <span className="work-card-unlocked-badge">
               <CheckCircle2 size={11} aria-hidden="true" />
@@ -89,9 +85,11 @@ export function WorkCard({
         <h3 className="work-card-title">{work.title}</h3>
         <span className="work-card-creator">{work.creator}</span>
         <div className="work-card-meta">
-          <span>{genreLabels[language][work.genre] ?? work.genre}</span>
+          <span>
+            {work.chapters} {work.chapters === 1 ? t.chapterSingular : t.chaptersWord}
+          </span>
           <span className={`work-card-price ${isFree ? 'is-free' : ''}`}>
-            {formatWorkPrice(work.price, language)}
+            {formatWorkPrice(work.price)}
           </span>
         </div>
       </div>

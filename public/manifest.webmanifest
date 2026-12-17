@@ -1,7 +1,7 @@
 {
-  "name": "Tchitchavi — Scans, Manhuas & Comics",
-  "short_name": "Tchitchavi",
-  "description": "Découvrez des scans, manhuas, comics et one-shots originaux.",
+  "name": "Web Label — Récits illustrés & créations vérifiées",
+  "short_name": "Web Label",
+  "description": "Découvrez des récits illustrés et créations vérifiées sur Web Label.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#090B10",

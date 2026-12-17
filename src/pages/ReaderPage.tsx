@@ -1,12 +1,11 @@
 import { ArrowLeft, ChevronLeft, ChevronRight, ShoppingBag } from 'lucide-react'
 import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { getReaderPlatesForWork, type Work } from '../data/demoWorks'
-import { formatWorkPrice, uiCopy, type Language } from '../data/i18n'
+import { formatWorkPrice, uiCopy } from '../data/i18n'
 import type { ReaderPrefs } from '../state/useLibraryState'
 
 type ReaderPageProps = {
   work: Work
-  language: Language
   initialPage?: number
   isUnlocked: boolean
   prefs: ReaderPrefs
@@ -18,7 +17,6 @@ type ReaderPageProps = {
 
 export function ReaderPage({
   work,
-  language,
   initialPage = 1,
   isUnlocked,
   prefs,
@@ -27,7 +25,7 @@ export function ReaderPage({
   onBackWork,
   onOpenCheckout,
 }: ReaderPageProps) {
-  const t = uiCopy[language]
+  const t = uiCopy
   const plates = useMemo(() => getReaderPlatesForWork(work), [work])
   const [currentPage, setCurrentPage] = useState(() => Math.min(Math.max(1, initialPage), plates.length))
   const [barsVisible, setBarsVisible] = useState(true)
@@ -36,12 +34,10 @@ export function ReaderPage({
   const mode = prefs.mode
   const hasFullAccess = work.price <= 0 || isUnlocked
 
-  // Save reading progress cleanly
   useEffect(() => {
     onSaveProgress(work.id, 1, currentPage, plates.length)
   }, [work.id, currentPage, plates.length, onSaveProgress])
 
-  // Keyboard navigation in Single Page mode + Escape to show controls
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (
@@ -67,7 +63,6 @@ export function ReaderPage({
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [mode, plates.length])
 
-  // Track visible page & scroll fallback in continuous Scroll mode
   useEffect(() => {
     if (mode !== 'scroll') return
     const nodes = Array.from(document.querySelectorAll<HTMLElement>('[data-reader-page]'))
@@ -107,7 +102,6 @@ export function ReaderPage({
 
   return (
     <div className="reader-shell">
-      {/* Flush 0px fixed top bar — ZERO gap when scrolling! */}
       <header className={`reader-fixed-top ${barsVisible ? '' : 'is-hidden'}`}>
         <div className="reader-fixed-top-inner">
           <button type="button" className="reader-back-btn" aria-label={t.readerBack} onClick={onBackWork}>
@@ -122,7 +116,7 @@ export function ReaderPage({
             </span>
           </div>
 
-          <div className="reader-segmented" role="group" aria-label={language === 'fr' ? 'Mode de lecture' : 'Reading mode'}>
+          <div className="reader-segmented" role="group" aria-label="Mode de lecture">
             <button
               type="button"
               className={mode === 'scroll' ? 'is-active' : ''}
@@ -140,7 +134,6 @@ export function ReaderPage({
           </div>
         </div>
 
-        {/* Flush hairline progress bar at bottom edge of header */}
         <div className="reader-progress-track" aria-hidden="true">
           <div
             className={`reader-progress-fill ${mode === 'scroll' ? 'reader-progress-fill--native-scroll' : ''}`}
@@ -149,7 +142,6 @@ export function ReaderPage({
         </div>
       </header>
 
-      {/* Pure Image Canvas — ZERO text captions, ZERO banners under images! */}
       <div
         className={`reader-canvas ${mode === 'scroll' ? 'reader-canvas--scroll' : 'reader-canvas--page'}`}
         onClick={() => setBarsVisible((prev) => !prev)}
@@ -172,7 +164,6 @@ export function ReaderPage({
         ))}
       </div>
 
-      {/* End-of-chapter / preview card */}
       {showEndCard && (
         <div className="reader-end-wrap">
           <section className="reader-end-card">
@@ -187,7 +178,7 @@ export function ReaderPage({
                   onClick={() => onOpenCheckout(work)}
                 >
                   <ShoppingBag size={17} aria-hidden="true" />
-                  {t.buyWork} · {formatWorkPrice(work.price, language)}
+                  {t.buyWork} · {formatWorkPrice(work.price)}
                 </button>
               )}
               <button type="button" className="btn-secondary" onClick={onBackWork}>
@@ -199,11 +190,10 @@ export function ReaderPage({
         </div>
       )}
 
-      {/* Minimal Floating Bottom Dock for Single Page navigation (and tap hint in scroll mode) */}
       {mode === 'page' && (
         <nav
           className={`reader-floating-dock ${barsVisible ? '' : 'is-hidden'}`}
-          aria-label={language === 'fr' ? 'Navigation des pages' : 'Page navigation'}
+          aria-label="Navigation des pages"
         >
           <button
             type="button"

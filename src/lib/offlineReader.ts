@@ -45,7 +45,7 @@ function openDatabase(): Promise<IDBDatabase> {
     }
     request.onsuccess = () => resolve(request.result)
     request.onerror = () => reject(request.error ?? new Error('Le stockage hors ligne est indisponible.'))
-    request.onblocked = () => reject(new Error('Fermez un autre onglet Tchitchavi pour préparer le stockage hors ligne.'))
+    request.onblocked = () => reject(new Error('Fermez un autre onglet Web Label pour préparer le stockage hors ligne.'))
   })
 }
 

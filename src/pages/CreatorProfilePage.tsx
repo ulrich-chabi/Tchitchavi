@@ -1,13 +1,12 @@
 import { ArrowLeft, MapPin, UserCheck, UserPlus } from 'lucide-react'
 import { WorkCard } from '../components/WorkCard'
 import { demoCreators, type Work } from '../data/demoWorks'
-import { uiCopy, type Language } from '../data/i18n'
+import { uiCopy } from '../data/i18n'
 import { followInternalLink } from '../lib/routing'
 
 type CreatorProfilePageProps = {
   creatorName: string
   works: Work[]
-  language: Language
   isFollowing: boolean
   unlockedIds: string[]
   onToggleFollow: (name: string) => void
@@ -18,14 +17,13 @@ type CreatorProfilePageProps = {
 export function CreatorProfilePage({
   creatorName,
   works,
-  language,
   isFollowing,
   unlockedIds,
   onToggleFollow,
   onBackCatalog,
   onOpenWork,
 }: CreatorProfilePageProps) {
-  const t = uiCopy[language]
+  const t = uiCopy
   const creator = demoCreators.find((c) => c.name === creatorName)
   const creatorWorks = works.filter((w) => w.creator === creatorName)
 
@@ -65,7 +63,7 @@ export function CreatorProfilePage({
                 )}
                 {creator && (
                   <p style={{ margin: '8px 0 0', maxWidth: 560, color: 'var(--ink-soft)' }}>
-                    {language === 'fr' ? creator.bio : creator.bioEn}
+                    {creator.bio}
                   </p>
                 )}
               </div>
@@ -99,7 +97,6 @@ export function CreatorProfilePage({
               <WorkCard
                 key={work.id}
                 work={work}
-                language={language}
                 unlocked={unlockedIds.includes(work.id)}
                 eager
                 onOpen={onOpenWork}

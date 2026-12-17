@@ -3,7 +3,7 @@ type BrandLogoProps = {
 }
 
 export function BrandLogo({ size = 'md' }: BrandLogoProps) {
-  const iconSize = size === 'sm' ? 28 : size === 'lg' ? 38 : 32
+  const iconSize = size === 'sm' ? 28 : size === 'lg' ? 40 : 34
 
   return (
     <span className={`tc-brand tc-brand--${size}`}>
@@ -15,33 +15,26 @@ export function BrandLogo({ size = 'md' }: BrandLogoProps) {
         fill="none"
         aria-hidden="true"
       >
-        <defs>
-          <linearGradient id={`tc-emblem-border-${size}`} x1="6" y1="6" x2="58" y2="58" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#FF5A36" />
-            <stop offset="100%" stopColor="#D93218" />
-          </linearGradient>
-          <linearGradient id={`tc-emblem-t-${size}`} x1="16" y1="15" x2="46" y2="52" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#FF6847" />
-            <stop offset="100%" stopColor="#E0381C" />
-          </linearGradient>
-        </defs>
-        <rect
-          x="4"
-          y="4"
-          width="56"
-          height="56"
-          rx="14"
-          fill="#0B0D14"
-          stroke={`url(#tc-emblem-border-${size})`}
-          strokeWidth="3.2"
+        <rect x="2" y="2" width="60" height="60" rx="4" fill="var(--logo-bg)" />
+        <rect x="4" y="4" width="56" height="56" rx="1.5" stroke="var(--logo-frame)" strokeWidth="2.6" />
+        <path
+          d="M17.5 11.5H46.5L51.5 9.8L49.4 14.6L54.2 12.5L52.5 17.5V46.5L54.2 51.5L49.4 49.4L51.5 54.2L46.5 52.5H17.5L12.5 54.2L14.6 49.4L9.8 51.5L11.5 46.5V17.5L9.8 12.5L14.6 14.6L12.5 9.8Z"
+          stroke="var(--logo-gold)"
+          strokeWidth="1.8"
+          strokeLinejoin="round"
         />
         <path
-          d="M16 17H48L45.5 25.5H36.2V49H27.8V25.5H16V17Z"
-          fill={`url(#tc-emblem-t-${size})`}
+          d="M18.4 17.5H23.1L21.1 31.8L24.7 23.8H28L30.2 31.8L36.2 17.5H41L31.8 38.5H27.2L25.4 30.2L21.1 38.5H16.2L18.4 17.5Z"
+          fill="var(--logo-a)"
+        />
+        <path
+          d="M39.8 27.5H44.6L38.4 41.6H47.4L45.8 46H31.7L39.8 27.5Z"
+          fill="var(--logo-c)"
         />
       </svg>
+
       <span className="tc-brand-name">
-        Tchitchavi<span className="tc-brand-dot">.</span>
+        Web Label<span className="tc-brand-dot">.</span>
       </span>
     </span>
   )

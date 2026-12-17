@@ -1,23 +1,22 @@
-import { BookOpen, CheckCircle2, Globe2, Layers, ShieldCheck, Sparkles } from 'lucide-react'
+import { BookOpen, CheckCircle2, Globe2, ShieldCheck, Sparkles } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
-import { COVER_PRESETS, type Work } from '../data/demoWorks'
-import { formatLabels, genreLabels, uiCopy, type Language } from '../data/i18n'
+import { COVER_PRESETS, type CreationMode, type Work } from '../data/demoWorks'
+import { GENRES, uiCopy } from '../data/i18n'
 
 type PublishPageProps = {
-  language: Language
   onCreateDraft: (work: Work) => void
   onOpenWork: (work: Work) => void
 }
 
-export function PublishPage({ language, onCreateDraft, onOpenWork }: PublishPageProps) {
-  const t = uiCopy[language]
+export function PublishPage({ onCreateDraft, onOpenWork }: PublishPageProps) {
+  const t = uiCopy
 
   const [title, setTitle] = useState('')
   const [creator, setCreator] = useState('')
-  const [format, setFormat] = useState('Scans')
-  const [genre, setGenre] = useState('Action')
+  const [genre, setGenre] = useState<string>('Action')
   const [price, setPrice] = useState('2.99')
   const [presetId, setPresetId] = useState(COVER_PRESETS[0].id)
+  const [creationMode, setCreationMode] = useState<CreationMode>('original')
   const [summary, setSummary] = useState('')
   const [createdDraft, setCreatedDraft] = useState<Work | null>(null)
 
@@ -34,17 +33,13 @@ export function PublishPage({ language, onCreateDraft, onOpenWork }: PublishPage
       creator: creator.trim(),
       country: '',
       genre,
-      format,
-      language: language === 'fr' ? 'Français' : 'English',
+      format: 'Série',
+      language: 'Français',
       price: Math.round(parsedPrice * 100) / 100,
-      chapters: format === 'One-Shot' ? 1 : 3,
+      chapters: 3,
       pages: 32,
-      description:
-        summary.trim() ||
-        (language === 'fr' ? 'Une nouvelle série originale proposée sur Tchitchavi.' : 'A new original title submitted on Tchitchavi.'),
-      longDescription:
-        summary.trim() ||
-        (language === 'fr' ? 'Série de démonstration publiée localement dans le prototype N1.' : 'Demo title published locally in the N1 prototype.'),
+      description: summary.trim() || 'Une nouvelle œuvre proposée sur Web Label.',
+      longDescription: summary.trim() || 'Œuvre de démonstration soumise localement dans le prototype N1.',
       art: 'coral',
       mark: '✦',
       coverImage: preset.src,
@@ -54,6 +49,8 @@ export function PublishPage({ language, onCreateDraft, onOpenWork }: PublishPage
       popularityRank: 0,
       featured: true,
       reader_effect: 'fade',
+      creationMode,
+      verifiedByWebLabel: true,
     }
 
     onCreateDraft(newWork)
@@ -64,7 +61,6 @@ export function PublishPage({ language, onCreateDraft, onOpenWork }: PublishPage
 
   return (
     <div style={{ paddingBottom: 72 }}>
-      {/* Clean Modern Creator Hero */}
       <section className="page-hero-compact">
         <div className="tc-container">
           <span className="section-kicker">{t.publishPageKicker}</span>
@@ -73,7 +69,6 @@ export function PublishPage({ language, onCreateDraft, onOpenWork }: PublishPage
         </div>
       </section>
 
-      {/* 4-Card Bento Creator Benefits (Modern 2026 Creator Hub Pattern) */}
       <section className="tc-section tc-section--compact">
         <div className="tc-container">
           <div className="creator-bento-grid">
@@ -103,7 +98,7 @@ export function PublishPage({ language, onCreateDraft, onOpenWork }: PublishPage
 
             <article className="bento-perk-card">
               <span className="bento-perk-icon">
-                <Layers size={20} aria-hidden="true" />
+                <CheckCircle2 size={20} aria-hidden="true" />
               </span>
               <h3>{t.publishPerk4Title}</h3>
               <p>{t.publishPerk4Body}</p>
@@ -112,7 +107,6 @@ export function PublishPage({ language, onCreateDraft, onOpenWork }: PublishPage
         </div>
       </section>
 
-      {/* Centered Clean Submission Form — no awkward side-by-side revenue gadget */}
       <section className="tc-section" style={{ paddingTop: 20 }}>
         <div className="tc-container">
           <div className="panel-card publish-form-centered">
@@ -148,7 +142,7 @@ export function PublishPage({ language, onCreateDraft, onOpenWork }: PublishPage
                     id="pub-title"
                     required
                     maxLength={70}
-                    placeholder={language === 'fr' ? 'Ex. L’Éclipse d’obsidienne' : 'e.g. Obsidian Eclipse'}
+                    placeholder="Ex. L’Éclipse d’obsidienne"
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
                   />
@@ -159,7 +153,7 @@ export function PublishPage({ language, onCreateDraft, onOpenWork }: PublishPage
                     id="pub-creator"
                     required
                     maxLength={50}
-                    placeholder={language === 'fr' ? 'Ex. Studio Kora' : 'e.g. Studio Kora'}
+                    placeholder="Ex. Studio Kora"
                     value={creator}
                     onChange={(e) => setCreator(e.target.value)}
                   />
@@ -168,28 +162,15 @@ export function PublishPage({ language, onCreateDraft, onOpenWork }: PublishPage
 
               <div className="tc-form-row">
                 <div className="tc-field">
-                  <label htmlFor="pub-format">{t.publishFieldFormat}</label>
-                  <select id="pub-format" value={format} onChange={(e) => setFormat(e.target.value)}>
-                    {(['Scans', 'Manhua', 'Comics', 'One-Shot'] as const).map((item) => (
-                      <option key={item} value={item}>
-                        {formatLabels[language][item] ?? item}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="tc-field">
                   <label htmlFor="pub-genre">{t.publishFieldGenre}</label>
                   <select id="pub-genre" value={genre} onChange={(e) => setGenre(e.target.value)}>
-                    {(['Action', 'Science-fiction', 'Fantasy', 'Aventure', 'Humour', 'Romance'] as const).map((item) => (
+                    {GENRES.map((item) => (
                       <option key={item} value={item}>
-                        {genreLabels[language][item] ?? item}
+                        {item}
                       </option>
                     ))}
                   </select>
                 </div>
-              </div>
-
-              <div className="tc-form-row">
                 <div className="tc-field">
                   <label htmlFor="pub-price">{t.publishFieldPrice}</label>
                   <input
@@ -202,15 +183,42 @@ export function PublishPage({ language, onCreateDraft, onOpenWork }: PublishPage
                     onChange={(e) => setPrice(e.target.value)}
                   />
                 </div>
-                <div className="tc-field">
-                  <label htmlFor="pub-cover">{t.publishFieldCover}</label>
-                  <select id="pub-cover" value={presetId} onChange={(e) => setPresetId(e.target.value)}>
-                    {COVER_PRESETS.map((preset) => (
-                      <option key={preset.id} value={preset.id}>
-                        {language === 'fr' ? preset.labelFr : preset.labelEn}
-                      </option>
-                    ))}
-                  </select>
+              </div>
+
+              <div className="tc-field">
+                <label htmlFor="pub-cover">{t.publishFieldCover}</label>
+                <select id="pub-cover" value={presetId} onChange={(e) => setPresetId(e.target.value)}>
+                  {COVER_PRESETS.map((preset) => (
+                    <option key={preset.id} value={preset.id}>
+                      {preset.labelFr}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="tc-field">
+                <label>{t.publishFieldCreationMode}</label>
+                <div className="creation-mode-grid" role="radiogroup" aria-label={t.publishFieldCreationMode}>
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={creationMode === 'original'}
+                    className={`creation-mode-option ${creationMode === 'original' ? 'is-selected' : ''}`}
+                    onClick={() => setCreationMode('original')}
+                  >
+                    <strong>{t.publishModeOriginalTitle}</strong>
+                    <span>{t.publishModeOriginalDesc}</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={creationMode === 'ai-assisted'}
+                    className={`creation-mode-option ${creationMode === 'ai-assisted' ? 'is-selected' : ''}`}
+                    onClick={() => setCreationMode('ai-assisted')}
+                  >
+                    <strong>{t.publishModeAiTitle}</strong>
+                    <span>{t.publishModeAiDesc}</span>
+                  </button>
                 </div>
               </div>
 
@@ -219,14 +227,15 @@ export function PublishPage({ language, onCreateDraft, onOpenWork }: PublishPage
                 <textarea
                   id="pub-summary"
                   maxLength={240}
-                  placeholder={
-                    language === 'fr'
-                      ? 'Présentez votre univers en deux phrases.'
-                      : 'Introduce your story in two sentences.'
-                  }
+                  placeholder="Présentez votre univers en deux phrases."
                   value={summary}
                   onChange={(e) => setSummary(e.target.value)}
                 />
+              </div>
+
+              <div className="weblabel-review-box">
+                <ShieldCheck size={18} aria-hidden="true" />
+                <span>{t.publishWebLabelNotice}</span>
               </div>
 
               <button type="submit" className="btn-primary" style={{ justifySelf: 'start' }}>

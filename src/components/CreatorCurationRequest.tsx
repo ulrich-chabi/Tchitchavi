@@ -43,7 +43,7 @@ export function CreatorCurationRequest({ creatorId, userId, works, language }: {
     setBusy(false)
   }
   return <section className="creator-curation-request">
-    <span className="section-kicker">{en ? 'EDITORIAL' : 'ÉDITORIAL'}</span><h3>{en ? 'Request Tchitchavi Selection' : 'Demander la Sélection Tchitchavi'}</h3>
+    <span className="section-kicker">{en ? 'EDITORIAL' : 'ÉDITORIAL'}</span><h3>{en ? 'Request Web Label Selection' : 'Demander la Sélection Web Label'}</h3>
     <p>{en ? 'Submit a published story for editorial review. The team makes the selection decision, and a selected story may be removed later.' : 'Proposez une œuvre publiée à l’équipe éditoriale. La sélection est décidée par l’administration et peut être retirée ultérieurement.'}</p>
     <form onSubmit={(event) => void submit(event)}><label htmlFor="curation-work">{en ? 'Story to submit' : 'Œuvre à proposer'}<select id="curation-work" required value={workId} onChange={(event) => setWorkId(event.target.value)}><option value="">{en ? 'Choose a published story' : 'Choisir une œuvre publiée'}</option>{available.map((work) => <option key={work.id} value={work.id}>{work.title}</option>)}</select></label><button className="button-outline" type="submit" disabled={busy || !workId}>{busy ? (en ? 'Sending…' : 'Envoi…') : (en ? 'Send request' : 'Envoyer la demande')}</button></form>
     {error && <p className="auth-error" role="alert">{error}</p>}

@@ -5,7 +5,7 @@ import { SiteFooter } from './components/SiteFooter'
 import { SiteHeader } from './components/SiteHeader'
 import { TrustCenter, type TrustTopic } from './components/TrustCenter'
 import { demoWorks, type Work } from './data/demoWorks'
-import { uiCopy, type Language } from './data/i18n'
+import { uiCopy } from './data/i18n'
 import { creatorPath, followInternalLink, trustPaths, trustTopicByPath, workPath } from './lib/routing'
 import { CreatorProfilePage } from './pages/CreatorProfilePage'
 import { DiscoverPage } from './pages/DiscoverPage'
@@ -19,19 +19,12 @@ import './App.css'
 
 type Page = 'home' | 'discover' | 'work' | 'reader' | 'creator' | 'library' | 'publish' | 'trust' | 'not-found'
 
-function readInitialLanguage(): Language {
-  try {
-    const saved = window.localStorage.getItem('tchitchavi:lang')
-    if (saved === 'fr' || saved === 'en') return saved
-  } catch {
-    // Ignore storage errors
-  }
-  return 'fr'
-}
-
 function readInitialTheme(): 'dark' | 'light' {
   try {
-    const saved = window.localStorage.getItem('tchitchavi:theme')
+    const saved =
+      window.localStorage.getItem('weblabel:theme') ??
+      window.localStorage.getItem('afrocomics:theme') ??
+      window.localStorage.getItem('tchitchavi:theme')
     if (saved === 'light' || saved === 'dark') return saved
   } catch {
     // Ignore storage errors
@@ -44,7 +37,7 @@ function parseRoute(allWorks: Work[]): {
   work?: Work
   creatorName?: string
   trustTopic?: TrustTopic
-  discoverFormat?: string
+  discoverGenre?: string
 } {
   const path = window.location.pathname.replace(/\/+$/, '') || '/'
   const params = new URLSearchParams(window.location.search)
@@ -57,7 +50,7 @@ function parseRoute(allWorks: Work[]): {
   if (path === '/') return { page: 'home' }
 
   if (path === '/decouvrir') {
-    return { page: 'discover', discoverFormat: params.get('format') || 'all' }
+    return { page: 'discover', discoverGenre: params.get('genre') || 'all' }
   }
 
   if (path === '/bibliotheque') return { page: 'library' }
@@ -88,7 +81,6 @@ export default function App() {
   const library = useLibraryState()
   const allWorks = useMemo(() => [...library.draftWorks, ...demoWorks], [library.draftWorks])
 
-  const [language, setLanguage] = useState<Language>(readInitialLanguage)
   const [theme, setTheme] = useState<'dark' | 'light'>(readInitialTheme)
   const [menuOpen, setMenuOpen] = useState(false)
 
@@ -98,7 +90,7 @@ export default function App() {
   const [readerStartPage, setReaderStartPage] = useState(1)
   const [creatorName, setCreatorName] = useState<string>(initialRoute.creatorName ?? '')
   const [trustTopic, setTrustTopic] = useState<TrustTopic>(initialRoute.trustTopic ?? 'terms')
-  const [discoverFormat, setDiscoverFormat] = useState<string>(initialRoute.discoverFormat ?? 'all')
+  const [discoverGenre, setDiscoverGenre] = useState<string>(initialRoute.discoverGenre ?? 'all')
   const [checkoutWork, setCheckoutWork] = useState<Work | null>(null)
 
   const selectedWork = useMemo(
@@ -112,46 +104,34 @@ export default function App() {
     const metaThemeColor = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
     if (metaThemeColor) metaThemeColor.content = theme === 'dark' ? '#090B10' : '#F7F5EF'
     try {
-      window.localStorage.setItem('tchitchavi:theme', theme)
+      window.localStorage.setItem('weblabel:theme', theme)
     } catch {
       // Ignore storage errors
     }
   }, [theme])
 
   useEffect(() => {
-    document.documentElement.lang = language
-    try {
-      window.localStorage.setItem('tchitchavi:lang', language)
-    } catch {
-      // Ignore storage errors
-    }
-  }, [language])
-
-  useEffect(() => {
-    const suffix = ' — Tchitchavi'
+    const suffix = ' — Web Label'
     if (page === 'home') {
-      document.title =
-        language === 'fr'
-          ? 'Tchitchavi — Scans, Manhuas & Comics'
-          : 'Tchitchavi — Scans, Manhuas & Comics'
+      document.title = 'Web Label — Récits illustrés & créations vérifiées'
     } else if (page === 'discover') {
-      document.title = uiCopy[language].navSearch + suffix
+      document.title = uiCopy.navSearch + suffix
     } else if (page === 'work' && selectedWork) {
       document.title = selectedWork.title + suffix
     } else if (page === 'reader' && selectedWork) {
-      document.title = (language === 'fr' ? `Lecture · ${selectedWork.title}` : `Reading · ${selectedWork.title}`) + suffix
+      document.title = `Lecture · ${selectedWork.title}${suffix}`
     } else if (page === 'creator' && creatorName) {
       document.title = creatorName + suffix
     } else if (page === 'library') {
-      document.title = uiCopy[language].libraryTitle + suffix
+      document.title = uiCopy.libraryTitle + suffix
     } else if (page === 'publish') {
-      document.title = uiCopy[language].navPublish + suffix
+      document.title = uiCopy.navPublish + suffix
     } else if (page === 'trust') {
-      document.title = uiCopy[language].footerInfo + suffix
+      document.title = uiCopy.footerInfo + suffix
     } else {
       document.title = '404' + suffix
     }
-  }, [page, language, selectedWork, creatorName])
+  }, [page, selectedWork, creatorName])
 
   useEffect(() => {
     const onPopState = () => {
@@ -160,7 +140,7 @@ export default function App() {
       if (next.work) setSelectedWorkId(next.work.id)
       if (next.creatorName) setCreatorName(next.creatorName)
       if (next.trustTopic) setTrustTopic(next.trustTopic)
-      if (next.discoverFormat) setDiscoverFormat(next.discoverFormat)
+      if (next.discoverGenre) setDiscoverGenre(next.discoverGenre)
       setMenuOpen(false)
     }
     window.addEventListener('popstate', onPopState)
@@ -189,11 +169,11 @@ export default function App() {
     })
   }, [])
 
-  const goDiscover = useCallback((presetFormat = 'all') => {
+  const goDiscover = useCallback((presetGenre = 'all') => {
     setMenuOpen(false)
-    setDiscoverFormat(presetFormat)
+    setDiscoverGenre(presetGenre)
     setPage('discover')
-    pushPath(presetFormat !== 'all' ? `/decouvrir?format=${encodeURIComponent(presetFormat)}` : '/decouvrir')
+    pushPath(presetGenre !== 'all' ? `/decouvrir?genre=${encodeURIComponent(presetGenre)}` : '/decouvrir')
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }, [])
 
@@ -244,7 +224,7 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }, [])
 
-  const t = uiCopy[language]
+  const t = uiCopy
   const libraryBadgeCount = library.favoriteIds.length + library.unlockedIds.length
 
   return (
@@ -256,12 +236,10 @@ export default function App() {
       {page !== 'reader' && (
         <SiteHeader
           page={page}
-          language={language}
           theme={theme}
           menuOpen={menuOpen}
           libraryCount={libraryBadgeCount}
           onToggleMenu={() => setMenuOpen((prev) => !prev)}
-          onToggleLanguage={() => setLanguage((prev) => (prev === 'fr' ? 'en' : 'fr'))}
           onToggleTheme={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
           onGoHome={goHome}
           onGoDiscover={() => goDiscover('all')}
@@ -275,11 +253,10 @@ export default function App() {
         {page === 'home' && (
           <HomePage
             works={allWorks}
-            language={language}
             unlockedIds={library.unlockedIds}
             onOpenWork={openWork}
             onReadPreview={(work) => openReader(work, 1)}
-            onOpenDiscover={(fmt) => goDiscover(fmt ?? 'all')}
+            onOpenDiscover={(genre) => goDiscover(genre ?? 'all')}
             onOpenCreator={openCreator}
             onOpenPublish={goPublish}
           />
@@ -287,11 +264,10 @@ export default function App() {
 
         {page === 'discover' && (
           <DiscoverPage
-            key={discoverFormat}
+            key={discoverGenre}
             works={allWorks}
-            language={language}
             unlockedIds={library.unlockedIds}
-            initialFormat={discoverFormat}
+            initialGenre={discoverGenre}
             onOpenWork={openWork}
           />
         )}
@@ -300,7 +276,6 @@ export default function App() {
           <WorkDetailPage
             work={selectedWork}
             allWorks={allWorks}
-            language={language}
             isFavorite={library.favoriteIds.includes(selectedWork.id)}
             isUnlocked={library.unlockedIds.includes(selectedWork.id)}
             progress={library.progressByWork[selectedWork.id]}
@@ -317,7 +292,6 @@ export default function App() {
           <ReaderPage
             key={`${selectedWork.id}-${readerStartPage}`}
             work={selectedWork}
-            language={language}
             initialPage={readerStartPage}
             isUnlocked={library.unlockedIds.includes(selectedWork.id)}
             prefs={library.readerPrefs}
@@ -332,7 +306,6 @@ export default function App() {
           <CreatorProfilePage
             creatorName={creatorName}
             works={allWorks}
-            language={language}
             isFollowing={library.followedCreators.includes(creatorName)}
             unlockedIds={library.unlockedIds}
             onToggleFollow={library.toggleFollowCreator}
@@ -344,7 +317,6 @@ export default function App() {
         {page === 'library' && (
           <LibraryPage
             works={allWorks}
-            language={language}
             favoriteIds={library.favoriteIds}
             unlockedIds={library.unlockedIds}
             followedCreators={library.followedCreators}
@@ -358,13 +330,12 @@ export default function App() {
 
         {page === 'publish' && (
           <PublishPage
-            language={language}
             onCreateDraft={library.addDraftWork}
             onOpenWork={openWork}
           />
         )}
 
-        {page === 'trust' && <TrustCenter language={language} topic={trustTopic} onBack={goHome} />}
+        {page === 'trust' && <TrustCenter topic={trustTopic} onBack={goHome} />}
 
         {page === 'not-found' && (
           <section className="not-found-page">
@@ -381,7 +352,6 @@ export default function App() {
 
       {page !== 'reader' && (
         <SiteFooter
-          language={language}
           onGoHome={goHome}
           onGoDiscover={() => goDiscover('all')}
           onGoCreators={goCreators}
@@ -393,7 +363,6 @@ export default function App() {
 
       <CheckoutModal
         work={checkoutWork}
-        language={language}
         onClose={() => setCheckoutWork(null)}
         onConfirmUnlock={library.unlockWork}
       />

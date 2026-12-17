@@ -2,30 +2,30 @@ import { ArrowRight, BookOpen, Flame, Sparkles } from 'lucide-react'
 import { useState, type CSSProperties } from 'react'
 import { WorkCard } from '../components/WorkCard'
 import { demoCreators, HERO_SPOTLIGHT_IDS, type Work } from '../data/demoWorks'
-import { formatLabels, formatWorkPrice, genreLabels, uiCopy, type Language } from '../data/i18n'
-import { creatorPath, followInternalLink, formatClass, workPath } from '../lib/routing'
+import { formatWorkPrice, uiCopy } from '../data/i18n'
+import { creatorPath, followInternalLink, genreClass, workPath } from '../lib/routing'
 
 type HomePageProps = {
   works: Work[]
-  language: Language
   unlockedIds: string[]
   onOpenWork: (work: Work) => void
   onReadPreview: (work: Work) => void
-  onOpenDiscover: (presetFormat?: string) => void
+  onOpenDiscover: (presetGenre?: string) => void
   onOpenCreator: (name: string) => void
   onOpenPublish: () => void
 }
 
-const FORMAT_TILES = [
-  { key: 'Scans', color: '#FF5336' },
-  { key: 'Manhua', color: '#1ED2A0' },
-  { key: 'Comics', color: '#9280FF' },
-  { key: 'One-Shot', color: '#F5B82E' },
+const GENRE_TILES = [
+  { key: 'Action', color: '#FF5336' },
+  { key: 'Fantasy', color: '#9280FF' },
+  { key: 'Science-fiction', color: '#38BDF8' },
+  { key: 'Aventure', color: '#1ED2A0' },
+  { key: 'Humour', color: '#F5B82E' },
+  { key: 'Romance', color: '#F472B6' },
 ]
 
 export function HomePage({
   works,
-  language,
   unlockedIds,
   onOpenWork,
   onReadPreview,
@@ -33,7 +33,7 @@ export function HomePage({
   onOpenCreator,
   onOpenPublish,
 }: HomePageProps) {
-  const t = uiCopy[language]
+  const t = uiCopy
   const spotlightWorks = HERO_SPOTLIGHT_IDS
     .map((id) => works.find((w) => w.id === id))
     .filter((w): w is Work => Boolean(w))
@@ -75,19 +75,13 @@ export function HomePage({
                 <span className="section-kicker">{t.heroKicker}</span>
 
                 <div className="hero-badges">
-                  <span className={formatClass(heroWork.format)}>
-                    {formatLabels[language][heroWork.format] ?? heroWork.format}
-                  </span>
-                  <span className="hero-genre-pill">
-                    {genreLabels[language][heroWork.genre] ?? heroWork.genre}
-                  </span>
+                  <span className={genreClass(heroWork.genre)}>{heroWork.genre}</span>
+                  {heroWork.price <= 0 && <span className="work-card-unlocked-badge">{t.freeBadge}</span>}
                   {heroWork.is_demo && <span className="demo-stamp">{t.demoTag}</span>}
                 </div>
 
                 <h1 className="hero-title">{heroWork.title}</h1>
-                <p className="hero-synopsis">
-                  {language === 'en' ? heroWork.longDescriptionEn ?? heroWork.longDescription : heroWork.longDescription}
-                </p>
+                <p className="hero-synopsis">{heroWork.longDescription}</p>
 
                 <div className="hero-meta-row">
                   <span>
@@ -99,9 +93,7 @@ export function HomePage({
                     {heroWork.chapters === 1 ? t.chapterSingular : t.chaptersWord}
                   </span>
                   <span>·</span>
-                  <strong className="hero-meta-price">
-                    {formatWorkPrice(heroWork.price, language)}
-                  </strong>
+                  <strong className="hero-meta-price">{formatWorkPrice(heroWork.price)}</strong>
                 </div>
 
                 <div className="hero-ctas">
@@ -156,9 +148,7 @@ export function HomePage({
                   onClick={(e) => followInternalLink(e, () => onOpenWork(heroWork))}
                 >
                   <div className="hero-float-badge">
-                    <span className={formatClass(heroWork.format)}>
-                      {formatLabels[language][heroWork.format] ?? heroWork.format}
-                    </span>
+                    <span className={genreClass(heroWork.genre)}>{heroWork.genre}</span>
                   </div>
                   <img
                     src={heroWork.coverImage}
@@ -181,31 +171,29 @@ export function HomePage({
         </section>
       )}
 
-      {/* 2. EXPLORE BY FORMAT STRIP */}
+      {/* 2. EXPLORE BY GENRE STRIP */}
       <section className="tc-section tc-section--compact">
         <div className="tc-container">
           <div className="section-header" style={{ marginBottom: 20 }}>
             <div>
-              <h2>{t.formatsHeading}</h2>
-              <p>{t.formatsSub}</p>
+              <h2>{t.genresHeading}</h2>
+              <p>{t.genresSub}</p>
             </div>
           </div>
 
-          <div className="format-strip">
-            {FORMAT_TILES.map((tile) => {
-              const count = works.filter((w) => w.format === tile.key).length
+          <div className="genre-strip">
+            {GENRE_TILES.map((tile) => {
+              const count = works.filter((w) => w.genre === tile.key).length
               return (
                 <a
                   key={tile.key}
-                  href={`/decouvrir?format=${encodeURIComponent(tile.key)}`}
+                  href={`/decouvrir?genre=${encodeURIComponent(tile.key)}`}
                   className="format-tile"
                   style={{ '--tile-color': tile.color } as CSSProperties}
                   onClick={(e) => followInternalLink(e, () => onOpenDiscover(tile.key))}
                 >
                   <div>
-                    <span className="format-tile-title">
-                      {formatLabels[language][tile.key] ?? tile.key}
-                    </span>
+                    <span className="format-tile-title">{tile.key}</span>
                     <span className="format-tile-count">
                       {count} {count === 1 ? t.creatorWorkSingular : t.creatorWorksPlural}
                     </span>
@@ -242,7 +230,6 @@ export function HomePage({
               <WorkCard
                 key={work.id}
                 work={work}
-                language={language}
                 rank={idx + 1}
                 unlocked={unlockedIds.includes(work.id)}
                 eager
@@ -277,7 +264,6 @@ export function HomePage({
               <WorkCard
                 key={work.id}
                 work={work}
-                language={language}
                 unlocked={unlockedIds.includes(work.id)}
                 eager
                 onOpen={onOpenWork}
@@ -319,9 +305,7 @@ export function HomePage({
                 </span>
                 <span className="creator-spotlight-copy">
                   <strong>{creator.name}</strong>
-                  <p className="creator-spotlight-bio">
-                    {language === 'fr' ? creator.bio : creator.bioEn}
-                  </p>
+                  <p className="creator-spotlight-bio">{creator.bio}</p>
                   <span className="creator-spotlight-count">
                     {creator.count} {creator.count === 1 ? t.creatorWorkSingular : t.creatorWorksPlural}
                     <ArrowRight size={14} aria-hidden="true" />
@@ -333,7 +317,7 @@ export function HomePage({
         </div>
       </section>
 
-      {/* 6. CREATOR CALLOUT — clean, zero premature payment method strip */}
+      {/* 6. CREATOR CALLOUT */}
       <section className="tc-section tc-section--bottom-callout">
         <div className="tc-container">
           <div className="publish-callout">

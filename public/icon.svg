@@ -1,14 +1,18 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" role="img" aria-label="Tchitchavi">
-  <defs>
-    <linearGradient id="tc-border" x1="6" y1="6" x2="58" y2="58" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#FF5A36"/>
-      <stop offset="100%" stop-color="#D93218"/>
-    </linearGradient>
-    <linearGradient id="tc-letter" x1="16" y1="15" x2="46" y2="52" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#FF6847"/>
-      <stop offset="100%" stop-color="#E0381C"/>
-    </linearGradient>
-  </defs>
-  <rect x="4" y="4" width="56" height="56" rx="14" fill="#0B0D14" stroke="url(#tc-border)" stroke-width="3.2"/>
-  <path d="M16 17H48L45.5 25.5H36.2V49L27.8 49V25.5H16V17Z" fill="url(#tc-letter)"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" role="img" aria-label="Web Label">
+  <rect x="2" y="2" width="60" height="60" rx="4" fill="#090B10" />
+  <rect x="4" y="4" width="56" height="56" rx="1.5" stroke="#F7F5EF" stroke-width="2.6" />
+  <path
+    d="M17.5 11.5H46.5L51.5 9.8L49.4 14.6L54.2 12.5L52.5 17.5V46.5L54.2 51.5L49.4 49.4L51.5 54.2L46.5 52.5H17.5L12.5 54.2L14.6 49.4L9.8 51.5L11.5 46.5V17.5L9.8 12.5L14.6 14.6L12.5 9.8Z"
+    stroke="#F5B82E"
+    stroke-width="1.8"
+    stroke-linejoin="round"
+  />
+  <path
+    d="M18.4 17.5H23.1L21.1 31.8L24.7 23.8H28L30.2 31.8L36.2 17.5H41L31.8 38.5H27.2L25.4 30.2L21.1 38.5H16.2L18.4 17.5Z"
+    fill="#F7F5EF"
+  />
+  <path
+    d="M39.8 27.5H44.6L38.4 41.6H47.4L45.8 46H31.7L39.8 27.5Z"
+    fill="#FF5336"
+  />
 </svg>

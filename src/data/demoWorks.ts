@@ -10,7 +10,7 @@ export type Creator = {
   is_demo: true
 }
 
-export type WorkFormat = 'Scans' | 'Manhua' | 'Comics' | 'One-Shot'
+export type CreationMode = 'original' | 'ai-assisted'
 
 export type Work = {
   id: string
@@ -38,6 +38,8 @@ export type Work = {
   preorder_open?: boolean
   featured?: boolean
   reader_effect?: 'none' | 'fade' | 'slide'
+  creationMode?: CreationMode
+  verifiedByWebLabel?: boolean
 }
 
 export type ReaderPlate = {
@@ -86,8 +88,8 @@ export const demoCreators: Creator[] = [
     name: 'Zuri Nwosu',
     country: 'Nigeria',
     city: 'Lagos',
-    bio: 'Dessinatrice à Lagos oscillant entre comics d’action nocturnes ultra-dynamiques et comédies spatiales décalées.',
-    bioEn: 'Lagos artist alternating between dynamic nocturnal action comics and offbeat cosmic comedies.',
+    bio: 'Dessinatrice à Lagos oscillant entre récits d’action nocturnes ultra-dynamiques et comédies spatiales décalées.',
+    bioEn: 'Lagos artist alternating between dynamic nocturnal action stories and offbeat cosmic comedies.',
     accentHex: '#1ED2A0',
     avatarArt: '/artworks/cover-gardienne.jpg',
     is_demo: true,
@@ -158,7 +160,7 @@ export const demoWorks: Work[] = [
     creator: 'Nafi Sarr',
     country: 'Sénégal',
     genre: 'Science-fiction',
-    format: 'Manhua',
+    format: 'Série',
     language: 'Français',
     price: 2.99,
     chapters: 12,
@@ -176,6 +178,8 @@ export const demoWorks: Work[] = [
     popularityRank: 1,
     featured: true,
     reader_effect: 'fade',
+    creationMode: 'original',
+    verifiedByWebLabel: true,
   },
   {
     id: 'demo-work-02',
@@ -183,7 +187,7 @@ export const demoWorks: Work[] = [
     creator: 'Kofi Armah',
     country: 'Ghana',
     genre: 'Fantasy',
-    format: 'Scans',
+    format: 'Série',
     language: 'Français · English',
     price: 3.99,
     chapters: 14,
@@ -201,6 +205,8 @@ export const demoWorks: Work[] = [
     popularityRank: 2,
     featured: true,
     reader_effect: 'slide',
+    creationMode: 'original',
+    verifiedByWebLabel: true,
   },
   {
     id: 'demo-work-03',
@@ -208,7 +214,7 @@ export const demoWorks: Work[] = [
     creator: 'Amara Diop',
     country: 'Bénin',
     genre: 'Aventure',
-    format: 'One-Shot',
+    format: 'Récit complet',
     language: 'Français',
     price: 0,
     chapters: 1,
@@ -226,6 +232,8 @@ export const demoWorks: Work[] = [
     popularityRank: 3,
     featured: true,
     reader_effect: 'none',
+    creationMode: 'original',
+    verifiedByWebLabel: true,
   },
   {
     id: 'demo-work-04',
@@ -233,7 +241,7 @@ export const demoWorks: Work[] = [
     creator: 'Zuri Nwosu',
     country: 'Nigeria',
     genre: 'Action',
-    format: 'Comics',
+    format: 'Série',
     language: 'English · Français',
     price: 4.99,
     chapters: 10,
@@ -251,6 +259,8 @@ export const demoWorks: Work[] = [
     popularityRank: 4,
     featured: true,
     reader_effect: 'fade',
+    creationMode: 'original',
+    verifiedByWebLabel: true,
   },
   {
     id: 'demo-work-05',
@@ -258,7 +268,7 @@ export const demoWorks: Work[] = [
     creator: 'Nafi Sarr',
     country: 'Sénégal',
     genre: 'Action',
-    format: 'Manhua',
+    format: 'Série',
     language: 'Français',
     price: 2.99,
     chapters: 16,
@@ -276,6 +286,8 @@ export const demoWorks: Work[] = [
     popularityRank: 5,
     featured: true,
     reader_effect: 'slide',
+    creationMode: 'ai-assisted',
+    verifiedByWebLabel: true,
   },
   {
     id: 'demo-work-06',
@@ -283,7 +295,7 @@ export const demoWorks: Work[] = [
     creator: 'Sira Diallo',
     country: 'Bénin',
     genre: 'Fantasy',
-    format: 'One-Shot',
+    format: 'Récit complet',
     language: 'Français',
     price: 3.99,
     chapters: 1,
@@ -301,6 +313,8 @@ export const demoWorks: Work[] = [
     popularityRank: 6,
     featured: false,
     reader_effect: 'none',
+    creationMode: 'original',
+    verifiedByWebLabel: true,
   },
   {
     id: 'demo-work-07',
@@ -308,7 +322,7 @@ export const demoWorks: Work[] = [
     creator: 'Tunde Okafor',
     country: 'Nigeria',
     genre: 'Science-fiction',
-    format: 'Comics',
+    format: 'Série',
     language: 'English',
     price: 4.99,
     chapters: 7,
@@ -326,6 +340,8 @@ export const demoWorks: Work[] = [
     popularityRank: 7,
     featured: false,
     reader_effect: 'fade',
+    creationMode: 'ai-assisted',
+    verifiedByWebLabel: true,
   },
   {
     id: 'demo-work-08',
@@ -333,7 +349,7 @@ export const demoWorks: Work[] = [
     creator: 'Aïcha Kaboré',
     country: 'Burkina Faso',
     genre: 'Fantasy',
-    format: 'Comics',
+    format: 'Série',
     language: 'Français',
     price: 4.99,
     chapters: 9,
@@ -351,6 +367,8 @@ export const demoWorks: Work[] = [
     popularityRank: 8,
     featured: false,
     reader_effect: 'slide',
+    creationMode: 'original',
+    verifiedByWebLabel: true,
   },
   {
     id: 'demo-work-09',
@@ -358,7 +376,7 @@ export const demoWorks: Work[] = [
     creator: 'Zuri Nwosu',
     country: 'Nigeria',
     genre: 'Humour',
-    format: 'Manhua',
+    format: 'Série',
     language: 'English',
     price: 0,
     chapters: 18,
@@ -376,6 +394,8 @@ export const demoWorks: Work[] = [
     popularityRank: 9,
     featured: false,
     reader_effect: 'none',
+    creationMode: 'original',
+    verifiedByWebLabel: true,
   },
   {
     id: 'demo-work-10',
@@ -383,7 +403,7 @@ export const demoWorks: Work[] = [
     creator: 'Idrissa Traoré',
     country: 'Niger',
     genre: 'Fantasy',
-    format: 'Scans',
+    format: 'Série',
     language: 'Français',
     price: 3.49,
     chapters: 11,
@@ -401,6 +421,8 @@ export const demoWorks: Work[] = [
     popularityRank: 10,
     featured: false,
     reader_effect: 'fade',
+    creationMode: 'original',
+    verifiedByWebLabel: true,
   },
   {
     id: 'demo-work-11',
@@ -408,7 +430,7 @@ export const demoWorks: Work[] = [
     creator: 'Lina Mensah',
     country: 'Côte d’Ivoire',
     genre: 'Romance',
-    format: 'Scans',
+    format: 'Série',
     language: 'Français · English',
     price: 3.49,
     chapters: 8,
@@ -426,6 +448,8 @@ export const demoWorks: Work[] = [
     popularityRank: 11,
     featured: false,
     reader_effect: 'slide',
+    creationMode: 'original',
+    verifiedByWebLabel: true,
   },
 ]
 

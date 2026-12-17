@@ -2,13 +2,12 @@ import { ArrowRight, BookOpen } from 'lucide-react'
 import { useState } from 'react'
 import { WorkCard } from '../components/WorkCard'
 import { demoCreators, type Work } from '../data/demoWorks'
-import { uiCopy, type Language } from '../data/i18n'
+import { uiCopy } from '../data/i18n'
 import { creatorPath, followInternalLink } from '../lib/routing'
 import type { ReadingProgressEntry } from '../state/useLibraryState'
 
 type LibraryPageProps = {
   works: Work[]
-  language: Language
   favoriteIds: string[]
   unlockedIds: string[]
   followedCreators: string[]
@@ -21,7 +20,6 @@ type LibraryPageProps = {
 
 export function LibraryPage({
   works,
-  language,
   favoriteIds,
   unlockedIds,
   followedCreators,
@@ -31,7 +29,7 @@ export function LibraryPage({
   onOpenCreator,
   onGoDiscover,
 }: LibraryPageProps) {
-  const t = uiCopy[language]
+  const t = uiCopy
   const [tab, setTab] = useState<'continue' | 'unlocked' | 'favorites' | 'following'>('favorites')
 
   const continueItems = Object.entries(progressByWork)
@@ -52,7 +50,7 @@ export function LibraryPage({
     const count = works.filter((w) => w.creator === name).length
     return {
       name,
-      bio: found ? (language === 'fr' ? found.bio : found.bioEn) : '',
+      bio: found?.bio ?? '',
       avatarArt: found?.avatarArt,
       count,
     }
@@ -60,7 +58,6 @@ export function LibraryPage({
 
   return (
     <div style={{ paddingBottom: 72 }}>
-      {/* Single clean heading — zero redundant "Mon espace lecteur" + "Ma Bibliothèque" */}
       <section className="page-hero-compact">
         <div className="tc-container">
           <h1>{t.libraryTitle}</h1>
@@ -162,7 +159,7 @@ export function LibraryPage({
           ) : (
             <div className="work-grid work-grid--4">
               {unlockedWorks.map((work) => (
-                <WorkCard key={work.id} work={work} language={language} unlocked eager onOpen={onOpenWork} />
+                <WorkCard key={work.id} work={work} unlocked eager onOpen={onOpenWork} />
               ))}
             </div>
           ))}
@@ -181,7 +178,6 @@ export function LibraryPage({
                 <WorkCard
                   key={work.id}
                   work={work}
-                  language={language}
                   unlocked={unlockedIds.includes(work.id)}
                   eager
                   onOpen={onOpenWork}

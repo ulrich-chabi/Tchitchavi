@@ -1,54 +1,65 @@
-# Mémoire Vivante du Projet — Tchitchavi
+# Mémoire Vivante & Suivi du Projet — Web Label
 
-- **Dernière mise à jour :** 2026-12-16
+- **Dernière mise à jour :** 2026-12-17
+- **Marque / Plateforme :** **`Web Label`** (ancien nom de code dossier/dépôt : `Tchitchavi`)
 - **Type(s) Workflow Digital HBI :** `SITE` (`10_SITES_WEB/Tchitchavi/`)
 - **Capacités actives :** `CAP-SEO` (en préparation N2/N3) · Backend/Auth/Paiements reportés en **N2**
 - **Niveau actuel :** **`N1 — Prototype & Exploration (UI / UX / Direction Artistique)`**
-- **Statut d’usage & Licences (P09) :** **`Commercialisable`** (100 % licences commerciales vérifiées : Google Fonts OFL, Lucide MIT, illustrations originales générées sur mesure, SVG maison)
+- **Statut d’usage & Licences (P09) :** **`Commercialisable`** (100 % licences commerciales vérifiées : polices système natives `Georgia` & `system-ui`, `lucide-react` MIT, illustrations originales générées sur mesure, SVG `WL` maison)
 
 ---
 
 ## 1. Identité, Stack & Direction Artistique Active
-- **Promesse produit (1 phrase) :** Plateforme de lecture numérique dédiée aux **Scans**, **Manhuas**, **Comics** et **One-Shots** originaux — sobre, internationale, centrée sur l’immersion de lecture.
-- **Archétype(s) & Style retenus ([`GAB_02_DIRECTION_ARTISTIQUE.md`](GAB_02_DIRECTION_ARTISTIQUE.md)) :** Dark Obsidian par défaut (`#090B10`) + Mode Clair Papier (`#F7F5EF`), accents Vermillon (`#FF5336` / `#E03C20`) & Or Solaire (`#F5B82E`), typo `Syne` + `Plus Jakarta Sans` + `JetBrains Mono`, animations maîtrisées.
-- **Logo :** Emblème SVG minimaliste Tchitchavi (`public/icon.svg` + `BrandLogo.tsx`) — **uniquement un « T » net et affûté** dans son cadre sombre biseauté (zéro foudre, zéro sous-titre superflu).
+- **Promesse produit (1 phrase) :** Plateforme de lecture numérique et de publication **Web Label**, dédiée aux récits illustrés et créations vérifiées, classés simplement par genre — sobre, internationale, orientée créateurs et expérience de lecture.
+- **Archétype(s) & Style retenus ([`GAB_02_DIRECTION_ARTISTIQUE.md`](GAB_02_DIRECTION_ARTISTIQUE.md)) :**
+  - **Couleurs conservées :** Dark Obsidian par défaut (`#090B10`) + Mode Clair Papier (`#F7F5EF`), accents Vermillon (`#FF5336` / `#D9381E`) & Or Solaire (`#F5B82E`).
+  - **Typographie sobre d’origine restaurée (pré-refonte) :** `Georgia, 'Times New Roman', serif` (titres éditoriaux sérieux) + `system-ui, -apple-system, 'Segoe UI', sans-serif` (interface & marque) + `ui-monospace` (repères chiffrés) — abandon définitif des polices typées manga/anime (`Syne` / `Plus Jakarta Sans`).
+- **Logo Web Label (`WL`) :** Emblème SVG vectoriel sur mesure (`public/icon.svg`, `src/components/BrandLogo.tsx`, `icon-192.png`, `icon-512.png`, `apple-touch-icon.png`) traduit directement depuis le croquis papier fondateur (`WL` diagonal dans un double cadre carré avec cadre intérieur Or Solaire à 4 coins rentrants, `W` blanc / obsidienne en mode clair, `L` vermillon) + wordmark **`Web Label.`** (zéro sous-titre).
+- **Langue :** **100 % français** avec `<html lang="fr">` et HTML sémantique propre (zéro sélecteur manuel FR/EN — les navigateurs modernes traduisent nativement).
 - **Stack technique & hébergement :** React 19, TypeScript, Vite 8, Tailwind CSS v4 + Design System CSS dédié (`src/App.css`, `src/index.css`), déployé automatiquement sur **Vercel** via `github.com/ulrich-chabi/Tchitchavi.git` (`main`). Backend Supabase existant conservé dans `supabase/` pour activation en **N2**.
 
 ---
 
 ## 2. Décisions déjà tranchées (ne pas remettre en question sans raison)
 - `[2026-12-16]` **Niveau & rythme :** rester en **N1** tant que l’UI/UX n’est pas 100 % validée ; backend reporté en **N2**.
-- `[2026-12-16]` **Catégories officielles :** **`Scans`**, **`Manhua`**, **`Comics`**, **`One-Shot`** (jamais `Webtoon` ni `BD`).
 - `[2026-12-16]` **Sobriété géographique :** pas de filtre par pays ni de tags pays collés aux œuvres ou en gros sur les cartes créateurs ; la ville/origine d’un auteur vit sobrement dans sa bio / page profil créateur.
-- `[2026-12-16]` **Paiements universels uniquement au moment d’acheter :** aucune liste de moyens de paiement affichée avant le clic sur `Acheter` ; dans la modale d’achat, uniquement des moyens universels internationaux (**Carte bancaire Visa/Mastercard**, **PayPal**, **Apple Pay**, **Google Pay** — aucun moyen restrictif local).
-- `[2026-12-16]` **Navigation & Recherche :** menu principal `Accueil`, `Rechercher` (mène au catalogue), `Créateurs`, `Bibliothèque`, `Publier` — aucune barre de recherche séparée dans l’en-tête.
-- `[2026-12-16]` **Filtres Rechercher :** Format (`Scans`, `Manhua`, `Comics`, `One-Shot`), Genre, Prix (`Tous les prix`, `Gratuit`, `Payant · Prix croissant`, `Payant · Prix décroissant` avec tri alphabétique à prix égal) et Tri (`Populaires`, `Nouveautés`, `Alphabétique A–Z`).
+- `[2026-12-16]` **Paiements universels uniquement au moment d’acheter :** aucune liste de moyens de paiement affichée avant le clic sur `Acheter` ; dans la modale d’achat, uniquement des moyens universels internationaux (**Carte bancaire Visa/Mastercard**, **PayPal**, **Apple Pay**, **Google Pay**).
+- `[2026-12-16]` **Navigation & Recherche :** menu principal `Accueil`, `Rechercher`, `Créateurs`, `Bibliothèque`, `Publier` — aucune barre de recherche séparée dans l’en-tête.
 - `[2026-12-16]` **Lecteur 100 % pur-images :** modes `Défilement` et `Page par page`, barres fixes affleurantes `top: 0` (zéro espace au scroll), clic sur planche pour masquer/afficher les barres, **aucun texte ajouté sous les planches**, zéro `Éco data`, zéro taille de texte, zéro bouton `Plein cadre`.
-- `[2026-12-16]` **Catalogue N1 100 % illustré :** uniquement des titres dotés de vraies couvertures illustrées (11 œuvres dont 2 gratuites et 9 payantes).
-- `[2026-12-16]` **Workflow Digital HBI :** ajout de la règle de **finition méticuleuse & souci du détail** dans `00_SOCLE/01_NOYAU_ET_PLANCHER.md`, `00_SOCLE/03_MOTEUR_DIRECTION_ARTISTIQUE.md`, `00_SOCLE/PROPRIETAIRE/RESSOURCES_PERSO.md` et `90_PLAYBOOKS_ET_GABARITS/GABARITS/GAB_06_CRITIQUE_VISUELLE_ET_UX.md`.
+- `[2026-12-16]` **Catalogue N1 100 % illustré :** 11 œuvres avec vraies couvertures illustrées (dont 2 gratuites et 9 payantes).
+- `[2026-12-16]` **Workflow Digital HBI :** ajout de la règle de **finition méticuleuse & souci du détail**.
+- `[2026-12-17]` **Politique Qualité, Anti-Arnaque & Transparence IA :** chaque œuvre soumise est vérifiée par **Web Label** avant publication (qualité des planches, authenticité/anti-arnaque de l’offre, conformité de la déclaration **Création originale** vs **Assisté par IA**). Toute assistance IA non déclarée entraîne refus ou retrait.
+- `[2026-12-17]` **Nom unifié & logo `WL` :** la plateforme s’appelle désormais **`Web Label`** avec l’emblème `WL` issu du croquis dans la palette actuelle du site.
+- `[2026-12-17]` **Suppression totale des formats :** plus de distinction `Scans / Manhua / Comics / One-Shot` ; le classement par **Genre** (`Action`, `Fantasy`, `Science-fiction`, `Aventure`, `Humour`, `Romance`) suffit amplement.
+- `[2026-12-17]` **Polices sobres d’origine :** retour aux polices sérieuses pré-refonte (`Georgia` + `system-ui, 'Segoe UI', sans-serif`) tout en conservant le design visuel et les couleurs actuelles.
+- `[2026-12-17]` **Full français sans sélecteur de langue (+ règle Workflow HBI) :** suppression du switch FR/EN (les navigateurs modernes traduisent nativement via `<html lang="fr">`) et ajout de cette règle permanente dans `00_SOCLE/PROPRIETAIRE/RESSOURCES_PERSO.md` et `10_SITES_WEB/00_GUIDE_SITE.md`.
 
 ---
 
 ## 3. Avancement réel (Vérifié vs En cours)
 - **Fait et vérifié (avec preuve) :**
-  - [x] Évolution du Workflow Digital HBI validée par `python 99_MAINTENANCE/valider.py --strict` (`OK`, 0 erreur).
-  - [x] Refonte complète v2.3 selon tous les retours du propriétaire : logo T pur, en-tête `Accueil` + `Rechercher`, catégories `Scans / Manhua / Comics / One-Shot`, sobriété géographique, paiements universels Carte/PayPal uniquement dans la modale d’achat, catalogue 100 % illustré avec filtres Prix/Tri intelligents, lecteur pur-images sans espace au scroll, page `Publier` Bento sans simulateur gadget, `Ma Bibliothèque` sans doublon de titre.
-  - [x] Contrôles techniques : `npm run build` (`818 ms`, 98,5 Ko gzip), `npm run lint` (`0` erreur, `0` avertissement), `npm test` (`11/11` invariants PASS).
-  - [x] Audit visuel & responsive complet sur **375×812 (téléphone)**, **768×1024 (tablette)** et **1440×900 (PC)** en modes Sombre & Clair sur les 7 routes : **0 débordement horizontal, 0 erreur réseau**, et 4 micro-détails supplémentaires (barre lecteur 375 px, onglets Bibliothèque en 2×2 mobile, Bento 2×2 tablette, header opaque) corrigés et contre-vérifiés `PASS`.
-- **En cours / À faire ensuite :**
-  - [ ] Validation finale de l’interface N1 sur Vercel par le propriétaire.
-  - [ ] Passage en **N2** (connexion Supabase, Auth, stockage privé planches, checkout Stripe / PayPal sandbox).
+  - [x] Règle mono-langue ajoutée au Workflow Digital HBI et validée par `python 99_MAINTENANCE/valider.py --strict` (`OK`, 0 erreur, 2 829 mots).
+  - [x] Refonte **v2.5 — Web Label** :
+    - Emblème SVG **`WL`** sur mesure (double cadre carré + cadre intérieur Or Solaire à coins rentrants + `W` blanc + `L` vermillon) + icônes PNG régénérées (`180 / 192 / 512 px`) + wordmark `Web Label.`.
+    - Restauration des polices sobres pré-refonte (`Georgia` + `system-ui, 'Segoe UI', sans-serif`), retrait des polices externes Google Fonts.
+    - Suppression intégrale des formats (`Scans / Manhua / Comics / One-Shot`) partout sur le site → exploration et filtrage direct par **Genre** + **Prix** + **Tri**.
+    - Passage en **100 % français** (suppression du bouton de changement de langue desktop & mobile).
+    - Socle créateur v1 déjà amorcé : page `/publier` avec 4 bénéfices Bento (incluant **Contrôle qualité Web Label**), déclaration obligatoire **Création originale** vs **Assisté par IA (déclaré)**, encart de validation pré-publication Web Label, badges discrets sur les fiches œuvres et règles IA dans `/regles-contenu`.
+- **Prochaine grande étape (priorité immédiate après validation de ce commit) :**
+  - [ ] **Approfondissement solide de l’espace & parcours Créateurs** (vision resserrée créateurs : formation / accompagnement création y compris assistée par IA façon Chariow, soumission complète, profil créateur enrichi, tableau de bord / ressources créateurs en N1 avant branchement N2).
+  - [ ] Passage en **N2** (connexion Supabase, Auth, stockage privé planches `work-pages`, file de revue manuelle Web Label avant publication, checkout Stripe / PayPal sandbox).
 
 ---
 
 ## 4. État du Registre de Purge (`GAB_05`) & Licences (`P09`)
-- **Éléments démo N1 actifs (à purger avant N3) :** 11 séries illustrées de démonstration (`is_demo: true`), état bibliothèque/déblocage local (`localStorage`), textes légaux brouillon.
-- **Licences vérifiées (`Commercialisable` — P09) :** `Syne`, `Plus Jakarta Sans`, `JetBrains Mono` (OFL 1.1), `lucide-react` (MIT/ISC), logo SVG maison, illustrations originales `public/artworks/`.
+- **Éléments démo N1 actifs (à purger avant N3) :** 11 œuvres illustrées de démonstration (`is_demo: true`), état bibliothèque/déblocage local (`localStorage`), textes légaux brouillon.
+- **Licences vérifiées (`Commercialisable` — P09) :** polices système natives (`Georgia`, `system-ui`, `ui-monospace` — zéro dépendance tierce), `lucide-react` (MIT/ISC), logo SVG `WL` Web Label maison, illustrations originales `public/artworks/`.
 
 ---
 
-## 5. Journal court des sessions
+## 5. Journal chronologique des sessions
 | Date | Ce qui a été fait | Commit / Preuve | Prochaine action exacte |
 |---|---|---|---|
 | 2026-12-16 | Refonte N1 v2.2 (DA, 12 illustrations, découpage pages) | `ffec244` poussé sur `main` | Retours propriétaire |
-| 2026-12-16 | Règle « Travail méticuleux » ajoutée au Workflow HBI + refonte v2.3 (logo T pur, catégories Scans/Manhua/Comics/One-Shot, lecteur pur-images, filtres Prix/Tri, sobriété pays, paiements universels Carte/PayPal, responsive 375/768/1440 vérifié) | `build` 818 ms · `oxlint` 0/0 · `test` 11/11 · Audit 375/768/1440 PASS | Retour propriétaire sur Vercel puis passage N2 |
+| 2026-12-16 | Règle « Travail méticuleux » ajoutée au Workflow HBI (`08db6d9`) + refonte v2.3 (lecteur pur-images, filtres Prix/Tri, sobriété pays, paiements universels, responsive 375/768/1440) | `c8f50dc` poussé sur `main` (`build` 818 ms · `oxlint` 0/0 · `test` 11/11) | Alignement marque & direction |
+| 2026-12-17 | Pivot **Web Label v2.5** : nom unifié `Web Label`, logo vectoriel `WL`, polices sobres pré-refonte (`Georgia` + `system-ui`), suppression des formats (Genre uniquement), full français sans sélecteur de langue (+ règle ajoutée au Workflow HBI), base contrôle qualité Web Label & transparence IA | `build` 1,38 s (95,55 Ko gzip) · `oxlint` 0/0 · `test` 11/11 · Audit 375/768/1440 Sombre & Clair PASS | Retour propriétaire sur Vercel puis travail approfondi sur la partie Créateurs |

@@ -1,17 +1,17 @@
-# Fiche Direction Artistique — Tchitchavi (v2.3)
+# Fiche Direction Artistique — Web Label (v2.5)
 
-- **Date :** 2026-12-16
-- **Type de produit & Niveau :** `SITE` (Plateforme Scans, Manhuas, Comics & One-Shots) · **`N1 — Prototype`** · **Statut : Commercialisable**
-- **Ambiance en 3 mots :** **Sobre · Immersif · Cinématographique**
-- **Idée directrice (1 phrase) :** Une scène sombre et raffinée qui s’efface devant les planches et les couvertures illustrées, accessible sur téléphone comme sur grand écran.
+- **Date :** 2026-12-17
+- **Marque :** **Web Label**
+- **Type de produit & Niveau :** `SITE` (Plateforme de récits illustrés & créations vérifiées) · **`N1 — Prototype`** · **Statut : Commercialisable**
+- **Ambiance en 3 mots :** **Sobre · Éditorial · Immersif**
+- **Idée directrice (1 phrase) :** Une maison d’édition numérique sobre et contemporaine qui s’efface devant les planches, alliant la profondeur de la palette sombre actuelle à la rigueur des polices éditoriales d’origine.
 
 ---
 
 ## 1. Archétype(s) & Différenciation
-- **Archétype socle (70 %) :** **Tech / Dark / Cinéma-Média** (Obsidienne `#090B10` + mode clair Papier `#F7F5EF`).
-- **Archétype d’accent (30 %) :** **Éditorial Culturel Moderne** (typographie géométrique affûtée, badges formats colorés `Scans`, `Manhua`, `Comics`, `One-Shot`, animations sobres et maîtrisées).
-- **Logo :** Emblème SVG minimaliste au **« T » pur** dans un cadre sombre biseauté bordé de vermillon, accompagné de `Tchitchavi.` sans sous-titre superflu.
-- **Gestes signatures :**
-  1. **Hero Spotlight Interactif** : atmosphère teintée par la série sélectionnée, rail de 5 couvertures illustrées cliquables.
-  2. **Lecteur 100 % Pur-Images** : modes `Défilement` et `Page par page`, barres flottantes `top: 0` sans espace parasite, masquage/affichage au clic sur les planches.
-- **Garde-fous méticuleux :** zéro mention de `Webtoon` / `BD`, zéro tag pays sur les œuvres, zéro liste de paiements avant le clic sur `Acheter`, zéro carte sans illustration dans le catalogue, typographie mobile proportionnée (`24–30px` H1 sur 375 px).
+- **Palette conservée :** Dark Obsidian par défaut (`#090B10`) + Mode Clair Papier (`#F7F5EF`), accents Vermillon (`#FF5336` / `#D9381E`) & Or Solaire (`#F5B82E`).
+- **Typographie sobre restaurée :** `Georgia, 'Times New Roman', serif` (titres et noms d’œuvres), `system-ui, -apple-system, 'Segoe UI', sans-serif` (interface, boutons, marque `Web Label.`) et `ui-monospace` (prix, numéros de chapitres, badges) — zéro police typée manga/anime.
+- **Logo (`WL`) :** Emblème SVG vectoriel inspiré du croquis fondateur — double cadre carré (cadre extérieur blanc/obsidienne + cadre intérieur à 4 coins rentrants en Or Solaire) + monogramme diagonal **`W`** (blanc/obsidienne) et **`L`** (vermillon), accompagné de `Web Label.` sans sous-titre.
+- **Taxonomie simplifiée :** classement direct par **Genre** (`Action`, `Fantasy`, `Science-fiction`, `Aventure`, `Humour`, `Romance`) — zéro catégorie de format inutile.
+- **Langue :** **100 % français** (`<html lang="fr">`), sans bouton de changement de langue manuel.
+- **Confiance éditoriale :** badges discrets `Vérifié par Web Label` et `Assisté par IA (déclaré)` sur les fiches œuvres ; déclaration obligatoire dans `/publier`.

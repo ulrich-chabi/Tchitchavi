@@ -1,16 +1,14 @@
-import { BookMarked, Globe2, Home, Menu, Moon, Search, Sparkles, Sun, Users, X } from 'lucide-react'
-import { uiCopy, type Language } from '../data/i18n'
+import { BookMarked, Home, Menu, Moon, Search, Sparkles, Sun, Users, X } from 'lucide-react'
+import { uiCopy } from '../data/i18n'
 import { followInternalLink } from '../lib/routing'
 import { BrandLogo } from './BrandLogo'
 
 type SiteHeaderProps = {
   page: string
-  language: Language
   theme: 'dark' | 'light'
   menuOpen: boolean
   libraryCount: number
   onToggleMenu: () => void
-  onToggleLanguage: () => void
   onToggleTheme: () => void
   onGoHome: () => void
   onGoDiscover: () => void
@@ -21,12 +19,10 @@ type SiteHeaderProps = {
 
 export function SiteHeader({
   page,
-  language,
   theme,
   menuOpen,
   libraryCount,
   onToggleMenu,
-  onToggleLanguage,
   onToggleTheme,
   onGoHome,
   onGoDiscover,
@@ -34,7 +30,7 @@ export function SiteHeader({
   onGoLibrary,
   onGoPublish,
 }: SiteHeaderProps) {
-  const t = uiCopy[language]
+  const t = uiCopy
 
   return (
     <>
@@ -48,7 +44,7 @@ export function SiteHeader({
           <a
             className="brand"
             href="/"
-            aria-label={language === 'fr' ? 'Tchitchavi — accueil' : 'Tchitchavi — home'}
+            aria-label="Web Label — accueil"
             onClick={(event) => followInternalLink(event, onGoHome)}
           >
             <BrandLogo size="md" />
@@ -57,7 +53,7 @@ export function SiteHeader({
           <nav
             id="primary-navigation"
             className={`main-nav ${menuOpen ? 'is-open' : ''}`}
-            aria-label={language === 'fr' ? 'Navigation principale' : 'Main navigation'}
+            aria-label="Navigation principale"
           >
             <a
               className={page === 'home' ? 'active' : ''}
@@ -106,32 +102,13 @@ export function SiteHeader({
             </a>
 
             <div className="mobile-drawer-controls">
-              <button type="button" onClick={onToggleLanguage}>
-                {language === 'fr' ? 'English (EN)' : 'Français (FR)'}
-              </button>
               <button type="button" onClick={onToggleTheme}>
-                {theme === 'dark'
-                  ? language === 'fr'
-                    ? 'Mode clair'
-                    : 'Light mode'
-                  : language === 'fr'
-                    ? 'Mode sombre'
-                    : 'Dark mode'}
+                {theme === 'dark' ? 'Mode clair' : 'Mode sombre'}
               </button>
             </div>
           </nav>
 
           <div className="header-actions">
-            <button
-              type="button"
-              className="icon-btn header-lang-desktop"
-              aria-label={t.languageSwitch}
-              onClick={onToggleLanguage}
-            >
-              <Globe2 size={15} aria-hidden="true" />
-              <span>{language.toUpperCase()}</span>
-            </button>
-
             <button
               type="button"
               className="icon-btn header-theme-desktop"

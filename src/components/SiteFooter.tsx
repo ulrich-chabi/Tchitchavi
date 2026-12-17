@@ -1,10 +1,9 @@
-import { uiCopy, type Language } from '../data/i18n'
+import { uiCopy } from '../data/i18n'
 import { followInternalLink, trustPaths } from '../lib/routing'
 import { BrandLogo } from './BrandLogo'
 import type { TrustTopic } from './TrustCenter'
 
 type SiteFooterProps = {
-  language: Language
   onGoHome: () => void
   onGoDiscover: () => void
   onGoCreators: () => void
@@ -13,7 +12,7 @@ type SiteFooterProps = {
   onOpenTrust: (topic: TrustTopic) => void
 }
 
-const trustOrder: Array<{ topic: TrustTopic; key: keyof typeof uiCopy.fr }> = [
+const trustOrder: Array<{ topic: TrustTopic; key: keyof typeof uiCopy }> = [
   { topic: 'terms', key: 'footerTerms' },
   { topic: 'refunds', key: 'footerRefunds' },
   { topic: 'privacy', key: 'footerPrivacy' },
@@ -24,7 +23,6 @@ const trustOrder: Array<{ topic: TrustTopic; key: keyof typeof uiCopy.fr }> = [
 ]
 
 export function SiteFooter({
-  language,
   onGoHome,
   onGoDiscover,
   onGoCreators,
@@ -32,7 +30,7 @@ export function SiteFooter({
   onGoPublish,
   onOpenTrust,
 }: SiteFooterProps) {
-  const t = uiCopy[language]
+  const t = uiCopy
 
   return (
     <footer className="site-footer">
@@ -78,8 +76,8 @@ export function SiteFooter({
         </div>
 
         <div className="footer-bottom">
-          <span>© 2026 Tchitchavi</span>
-          <span>{language === 'fr' ? 'Scans · Manhuas · Comics · One-Shots' : 'Scans · Manhuas · Comics · One-Shots'}</span>
+          <span>© 2026 Web Label</span>
+          <span>Récits illustrés &amp; créations vérifiées</span>
         </div>
       </div>
     </footer>

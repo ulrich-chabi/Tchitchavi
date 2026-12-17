@@ -1,8 +1,8 @@
-# Plan Produit Tchitchavi — Juste Milieu V1 vs Fonctionnalités Futures (V2 / V3)
+# Plan Produit Web Label — Juste Milieu V1 vs Fonctionnalités Futures (V2 / V3)
 
-Date : 2026-12-16 · Statut : **Commercialisable** · Phase actuelle : **N1 (UI / UX / DA)**
+Date : 2026-12-17 · Marque : **Web Label** · Statut : **Commercialisable** · Phase actuelle : **N1 (UI / UX / DA)**
 
-> **Principe directeur :** livrer une V1 sobre, internationale et irréprochable sur la boucle cœur (**Découvrir / Rechercher → Lire en mode Défilement ou Page par page → Acheter par Carte bancaire / PayPal → Retrouver dans Ma Bibliothèque + Publier côté créateur**).
+> **Principe directeur :** livrer une V1 sobre, internationale et irréprochable sur la boucle cœur (**Découvrir / Rechercher par genre → Lire en mode Défilement ou Page par page → Acheter par Carte bancaire / PayPal → Retrouver dans Ma Bibliothèque + Publier & former les créateurs**).
 
 ---
 
@@ -10,14 +10,14 @@ Date : 2026-12-16 · Statut : **Commercialisable** · Phase actuelle : **N1 (UI 
 
 | Module V1 | Rôle utilisateur | N1 (Prototype actuel) | N2 (Produit Test) |
 |---|---|---|---|
-| **Accueil (`/`)** | Hero spotlight interactif, 4 formats (`Scans`, `Manhua`, `Comics`, `One-Shot`), tendances, nouveautés, créateurs, appel créateurs. | 100 % illustré & interactif. | Données Supabase en temps réel. |
-| **Rechercher (`/decouvrir`)** | Recherche instantanée + filtres Format, Genre, Prix (`Gratuit`, `Payant croissant/décroissant` avec tri alphabétique à prix égal) et Tri (`Populaires`, `Nouveautés`, `A–Z`). | 11 titres 100 % illustrés (gratuits + payants). | Requêtes indexées Supabase + pagination. |
-| **Fiche Œuvre (`/oeuvre/...`)** | Couverture, synopsis, créateur cliquable, chapitres, favoris, bouton `Acheter` ouvrant la modale de paiement (Carte bancaire, PayPal, Apple Pay, Google Pay). | Modale `<dialog>` interactive N1 (aucun débit réel). | Stripe / PayPal sandbox + webhooks signés. |
+| **Accueil (`/`)** | Hero spotlight interactif, exploration directe par **Genre**, tendances, nouveautés, créateurs, appel créateurs. | 100 % illustré & interactif, full français, polices sobres. | Données Supabase en temps réel. |
+| **Rechercher (`/decouvrir`)** | Recherche instantanée + filtres **Genre** (puces directes), **Prix** (`Gratuit`, `Payant croissant/décroissant` avec tri alphabétique à prix égal) et **Tri** (`Populaires`, `Nouveautés`, `A–Z`). | 11 œuvres 100 % illustrées (gratuites + payantes). | Requêtes indexées Supabase + pagination. |
+| **Fiche Œuvre (`/oeuvre/...`)** | Couverture, synopsis, créateur cliquable, badges `Vérifié par Web Label` / `Assisté par IA (déclaré)`, chapitres, favoris, bouton `Acheter` ouvrant la modale de paiement (Carte bancaire, PayPal, Apple Pay, Google Pay). | Modale `<dialog>` interactive N1 (aucun débit réel). | Stripe / PayPal sandbox + webhooks signés. |
 | **Lecteur (`/lire/...`)** | Lecture 100 % pur-images en `Défilement` continu ou `Page par page`, barres fixes `top: 0` escamotables au clic, barre de progression fine. | Planches illustrées pures sans texte ajouté. | Bucket privé `work-pages` + URL signées courtes. |
 | **Ma Bibliothèque (`/bibliotheque`)** | Lectures en cours (reprise exacte), titres débloqués, favoris et créateurs suivis. | Sauvegarde locale (`localStorage`). | Comptes Auth Supabase + synchro multi-appareils. |
 | **Profil Créateur (`/?createur=...`)** | Présentation, localisation discrète (ville/pays), bouton Suivre et œuvres publiées. | Interactif localement. | Profils créateurs & suivis sous RLS. |
-| **Publier (`/publier`)** | Hub créateur moderne (4 avantages Bento) + soumission de série. | Brouillon démo visible aussitôt au catalogue. | Studio upload privé + gestion de chapitres. |
-| **Pages Infos (`/conditions`, `/confidentialite`…)** | Cadre légal transparent (brouillon de travail jusqu’en N3). | 7 routes navigables. | Validation juridique avant N3. |
+| **Espace Créateur (`/publier`)** | Hub créateur (à approfondir dans le prochain chantier : accompagnement / formation création + IA, dépôt structuré), déclaration obligatoire `Création originale` vs `Assisté par IA` et contrôle pré-publication Web Label. | Socle v1 actif (Bento + formulaire + notice contrôle IA). | Studio upload privé + file de validation manuelle Web Label avant mise en ligne. |
+| **Pages Infos (`/conditions`, `/confidentialite`…)** | Cadre légal transparent et règles de contrôle qualité / transparence IA (brouillon jusqu’en N3). | 7 routes navigables. | Validation juridique avant N3. |
 
 ---
 
@@ -35,4 +35,4 @@ Date : 2026-12-16 · Statut : **Commercialisable** · Phase actuelle : **N1 (UI 
 1. **Abonnement / Pass Lecture mensuel** (après validation d’un modèle juste de partage de revenus créateurs).
 2. **Parrainage & crédits** multi-devises.
 3. **Listes de lecture partagées & profils lecteurs opt-in**.
-4. **Back-office multi-admin avancé** (curation éditoriale, modération graduée, analytique créateur).
+4. **Back-office multi-admin avancé** (file de contrôle qualité & IA Web Label, curation éditoriale, modération graduée, analytique créateur).

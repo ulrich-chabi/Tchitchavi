@@ -1,15 +1,14 @@
-import { ArrowLeft, BookOpen, CheckCircle2, Globe2, Heart, Layers, Lock, ShoppingBag } from 'lucide-react'
+import { ArrowLeft, BookOpen, CheckCircle2, Heart, Layers, Lock, ShieldCheck, ShoppingBag, Sparkles } from 'lucide-react'
 import type { CSSProperties } from 'react'
 import { WorkCard, WorkCoverVisual } from '../components/WorkCard'
 import { demoCreators, type Work } from '../data/demoWorks'
-import { formatLabels, formatWorkPrice, genreLabels, uiCopy, workLanguageLabels, type Language } from '../data/i18n'
-import { creatorPath, followInternalLink, formatClass } from '../lib/routing'
+import { formatWorkPrice, uiCopy } from '../data/i18n'
+import { creatorPath, followInternalLink, genreClass } from '../lib/routing'
 import type { ReadingProgressEntry } from '../state/useLibraryState'
 
 type WorkDetailPageProps = {
   work: Work
   allWorks: Work[]
-  language: Language
   isFavorite: boolean
   isUnlocked: boolean
   progress?: ReadingProgressEntry
@@ -24,7 +23,6 @@ type WorkDetailPageProps = {
 export function WorkDetailPage({
   work,
   allWorks,
-  language,
   isFavorite,
   isUnlocked,
   progress,
@@ -35,14 +33,14 @@ export function WorkDetailPage({
   onOpenCreator,
   onOpenWork,
 }: WorkDetailPageProps) {
-  const t = uiCopy[language]
+  const t = uiCopy
   const creatorObj = demoCreators.find((c) => c.name === work.creator)
   const isFree = work.price <= 0
   const hasFullAccess = isFree || isUnlocked
 
-  const similarWorks = allWorks
-    .filter((item) => item.id !== work.id && (item.genre === work.genre || item.format === work.format))
-    .slice(0, 4)
+  const sameGenre = allWorks.filter((item) => item.id !== work.id && item.genre === work.genre)
+  const fallbackOthers = allWorks.filter((item) => item.id !== work.id && item.genre !== work.genre)
+  const similarWorks = [...sameGenre, ...fallbackOthers].slice(0, 4)
 
   const chapterCount = Math.min(Math.max(work.chapters, 1), 8)
   const chapterRows = Array.from({ length: chapterCount }, (_, index) => {
@@ -54,16 +52,10 @@ export function WorkDetailPage({
       canRead: isChapterFree || hasFullAccess,
       title:
         work.chapters === 1
-          ? language === 'fr'
-            ? 'Récit complet'
-            : 'Complete story'
+          ? 'Récit complet'
           : num === 1
-            ? language === 'fr'
-              ? 'Chapitre 1 — Ouverture'
-              : 'Chapter 1 — Opening'
-            : language === 'fr'
-              ? `Chapitre ${num}`
-              : `Chapter ${num}`,
+            ? 'Chapitre 1 — Ouverture'
+            : `Chapitre ${num}`,
     }
   })
 
@@ -101,12 +93,7 @@ export function WorkDetailPage({
 
             <div className="detail-info">
               <div className="hero-badges">
-                <span className={formatClass(work.format)}>
-                  {formatLabels[language][work.format] ?? work.format}
-                </span>
-                <span className="hero-genre-pill">
-                  {genreLabels[language][work.genre] ?? work.genre}
-                </span>
+                <span className={genreClass(work.genre)}>{work.genre}</span>
                 {isFree && <span className="work-card-unlocked-badge">{t.freeBadge}</span>}
                 {work.is_demo && <span className="demo-stamp">{t.demoTag}</span>}
               </div>
@@ -130,9 +117,7 @@ export function WorkDetailPage({
                 </span>
               </a>
 
-              <p className="detail-synopsis">
-                {language === 'en' ? work.longDescriptionEn ?? work.longDescription : work.longDescription}
-              </p>
+              <p className="detail-synopsis">{work.longDescription}</p>
 
               <div className="detail-stats">
                 <span className="detail-stat-item">
@@ -143,10 +128,18 @@ export function WorkDetailPage({
                   <BookOpen size={14} aria-hidden="true" />
                   <strong>{work.pages}</strong> {t.pagesWord}
                 </span>
-                <span className="detail-stat-item">
-                  <Globe2 size={14} aria-hidden="true" />
-                  <strong>{workLanguageLabels[language][work.language] ?? work.language}</strong>
-                </span>
+                {work.verifiedByWebLabel && (
+                  <span className="detail-stat-item detail-stat-item--verified">
+                    <ShieldCheck size={14} aria-hidden="true" />
+                    <strong>{t.workVerifiedLabel}</strong>
+                  </span>
+                )}
+                {work.creationMode === 'ai-assisted' && (
+                  <span className="detail-stat-item detail-stat-item--ai">
+                    <Sparkles size={14} aria-hidden="true" />
+                    <strong>{t.workAiAssistedLabel}</strong>
+                  </span>
+                )}
               </div>
 
               {/* Clean Action Panel — ZERO payment methods listed prematurely! */}
@@ -178,7 +171,7 @@ export function WorkDetailPage({
                         onClick={() => onOpenCheckout(work)}
                       >
                         <ShoppingBag size={17} aria-hidden="true" />
-                        {t.buyWork} · {formatWorkPrice(work.price, language)}
+                        {t.buyWork} · {formatWorkPrice(work.price)}
                       </button>
                     ))}
 
@@ -251,7 +244,7 @@ export function WorkDetailPage({
                       style={{ minHeight: 38, padding: '0 16px', fontSize: 13 }}
                       onClick={() => onOpenCheckout(work)}
                     >
-                      {formatWorkPrice(work.price, language)}
+                      {formatWorkPrice(work.price)}
                     </button>
                   )}
                 </div>
@@ -277,8 +270,7 @@ export function WorkDetailPage({
                 <WorkCard
                   key={item.id}
                   work={item}
-                  language={language}
-                  unlocked={unlockedIdsSafe(isUnlocked, work.id, item.id)}
+                  unlocked={isUnlocked && work.id === item.id}
                   onOpen={onOpenWork}
                 />
               ))}
@@ -288,8 +280,4 @@ export function WorkDetailPage({
       )}
     </div>
   )
-}
-
-function unlockedIdsSafe(currentUnlocked: boolean, currentId: string, itemId: string): boolean {
-  return currentUnlocked && currentId === itemId
 }

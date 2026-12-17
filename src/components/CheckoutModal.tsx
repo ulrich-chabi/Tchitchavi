@@ -1,30 +1,29 @@
 import { Check, CreditCard, ShieldCheck, Wallet, X } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import type { Work } from '../data/demoWorks'
-import { formatWorkPrice, uiCopy, type Currency, type Language } from '../data/i18n'
+import { formatWorkPrice, uiCopy, type Currency } from '../data/i18n'
 
 type CheckoutModalProps = {
   work: Work | null
-  language: Language
   onClose: () => void
   onConfirmUnlock: (workId: string) => void
 }
 
 const CHANNELS = [
-  { id: 'card', labelFr: 'Carte bancaire', labelEn: 'Credit / Debit card', badge: 'Visa · Mastercard', icon: 'card' },
-  { id: 'paypal', labelFr: 'PayPal', labelEn: 'PayPal', badge: 'Express', icon: 'wallet' },
-  { id: 'apple', labelFr: 'Apple Pay', labelEn: 'Apple Pay', badge: 'Rapide', icon: 'wallet' },
-  { id: 'google', labelFr: 'Google Pay', labelEn: 'Google Pay', badge: 'Rapide', icon: 'wallet' },
+  { id: 'card', label: 'Carte bancaire', badge: 'Visa · Mastercard', icon: 'card' },
+  { id: 'paypal', label: 'PayPal', badge: 'Express', icon: 'wallet' },
+  { id: 'apple', label: 'Apple Pay', badge: 'Rapide', icon: 'wallet' },
+  { id: 'google', label: 'Google Pay', badge: 'Rapide', icon: 'wallet' },
 ] as const
 
 const CURRENCIES: Currency[] = ['EUR', 'USD', 'XOF']
 
-export function CheckoutModal({ work, language, onClose, onConfirmUnlock }: CheckoutModalProps) {
+export function CheckoutModal({ work, onClose, onConfirmUnlock }: CheckoutModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const titleId = useId()
   const [currency, setCurrency] = useState<Currency>('EUR')
   const [channel, setChannel] = useState<string>('card')
-  const t = uiCopy[language]
+  const t = uiCopy
 
   useEffect(() => {
     const dialog = dialogRef.current
@@ -102,7 +101,7 @@ export function CheckoutModal({ work, language, onClose, onConfirmUnlock }: Chec
                 {work.creator} · {work.chapters} {work.chapters === 1 ? t.chapterSingular : t.chaptersWord}
               </span>
             </div>
-            <span className="tc-dialog-price">{formatWorkPrice(work.price, language, currency)}</span>
+            <span className="tc-dialog-price">{formatWorkPrice(work.price, currency)}</span>
           </div>
 
           <div className="tc-field">
@@ -137,7 +136,7 @@ export function CheckoutModal({ work, language, onClose, onConfirmUnlock }: Chec
                     ) : (
                       <Wallet size={15} aria-hidden="true" />
                     )}
-                    {language === 'fr' ? item.labelFr : item.labelEn}
+                    {item.label}
                   </span>
                   {channel === item.id ? (
                     <Check size={15} style={{ color: 'var(--accent)', flexShrink: 0 }} />

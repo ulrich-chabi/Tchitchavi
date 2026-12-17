@@ -6,7 +6,10 @@
     <meta name="color-scheme" content="dark" />
     <script>
       try {
-        var s = localStorage.getItem('tchitchavi:theme');
+        var s =
+          localStorage.getItem('weblabel:theme') ||
+          localStorage.getItem('afrocomics:theme') ||
+          localStorage.getItem('tchitchavi:theme');
         if (s === 'light' || s === 'dark') {
           document.querySelector('meta[name="color-scheme"]').content = s;
         }
@@ -15,26 +18,20 @@
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&family=Syne:wght@700;800&display=swap"
-      rel="stylesheet"
-    />
     <meta name="theme-color" content="#090B10" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-title" content="Tchitchavi" />
+    <meta name="apple-mobile-web-app-title" content="Web Label" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="description" content="Découvrez des scans, manhuas, comics et one-shots originaux. Lisez un aperçu gratuit et construisez votre bibliothèque." />
+    <meta name="description" content="Web Label — Découvrez des récits illustrés et créations vérifiées par genre. Lisez un aperçu gratuit et construisez votre bibliothèque." />
     <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="Tchitchavi" />
-    <meta property="og:title" content="Tchitchavi — Scans, Manhuas & Comics originaux" />
-    <meta property="og:description" content="Découvrez des scans, manhuas, comics et one-shots originaux imaginés par des créateurs indépendants." />
+    <meta property="og:site_name" content="Web Label" />
+    <meta property="og:title" content="Web Label — Récits illustrés & créations vérifiées" />
+    <meta property="og:description" content="Découvrez des récits illustrés originaux et vérifiés, créés par des auteurs indépendants." />
     <meta property="og:image" content="/icon-512.png" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Tchitchavi — Scans, Manhuas & Comics originaux" />
-    <meta name="twitter:description" content="Découvrez des scans, manhuas, comics et one-shots originaux." />
-    <title>Tchitchavi — Scans, Manhuas &amp; Comics</title>
+    <meta name="twitter:title" content="Web Label — Récits illustrés & créations vérifiées" />
+    <meta name="twitter:description" content="Découvrez des récits illustrés et créations vérifiées sur Web Label." />
+    <title>Web Label — Récits illustrés &amp; créations vérifiées</title>
   </head>
   <body>
     <div id="root"></div>

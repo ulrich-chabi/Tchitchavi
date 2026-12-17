@@ -41,10 +41,13 @@ export function followInternalLink(event: MouseEvent<HTMLAnchorElement>, navigat
   navigate()
 }
 
-export function formatClass(format: string): string {
-  const key = format.toLowerCase()
-  if (key.includes('scan')) return 'format-pill format-pill--scans'
-  if (key.includes('manhua')) return 'format-pill format-pill--manhua'
-  if (key.includes('one-shot') || key.includes('oneshot')) return 'format-pill format-pill--oneshot'
-  return 'format-pill format-pill--comics'
+export function genreClass(genre: string): string {
+  const key = genre.toLowerCase()
+  if (key.includes('action')) return 'genre-pill genre-pill--action'
+  if (key.includes('science')) return 'genre-pill genre-pill--scifi'
+  if (key.includes('fantasy')) return 'genre-pill genre-pill--fantasy'
+  if (key.includes('aventure')) return 'genre-pill genre-pill--aventure'
+  if (key.includes('humour')) return 'genre-pill genre-pill--humour'
+  if (key.includes('romance')) return 'genre-pill genre-pill--romance'
+  return 'genre-pill genre-pill--default'
 }
