@@ -21,7 +21,8 @@ type PersistedLibrary = {
   draftWorks: Work[]
 }
 
-const STORAGE_KEY = 'tchitchavi:n1:library:v3'
+const STORAGE_KEY = 'afrocomics:n1:library:v1'
+const LEGACY_STORAGE_KEY = 'tchitchavi:n1:library:v3'
 
 const defaultState: PersistedLibrary = {
   favoriteIds: ['demo-work-01', 'demo-work-03'],
@@ -36,7 +37,7 @@ const defaultState: PersistedLibrary = {
 
 function loadState(): PersistedLibrary {
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY)
+    const raw = window.localStorage.getItem(STORAGE_KEY) ?? window.localStorage.getItem(LEGACY_STORAGE_KEY)
     if (!raw) return defaultState
     const parsed = JSON.parse(raw) as Partial<PersistedLibrary>
     const mode = parsed.readerPrefs?.mode === 'page' ? 'page' : 'scroll'

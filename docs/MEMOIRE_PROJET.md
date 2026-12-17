@@ -49,6 +49,15 @@
     - Suppression intégrale des formats (`Scans / Manhua / Comics / One-Shot`) partout sur le site → exploration et filtrage direct par **Genre** + **Prix** + **Tri**.
     - Passage en **100 % français** (suppression du bouton de changement de langue desktop & mobile).
     - Socle créateur v1 déjà amorcé : page `/publier` avec 4 bénéfices Bento (incluant **Contrôle qualité Web Label**), déclaration obligatoire **Création originale** vs **Assisté par IA (déclaré)**, encart de validation pré-publication Web Label, badges discrets sur les fiches œuvres et règles IA dans `/regles-contenu`.
+  - [x] **Audit exhaustif multi-états `360 / 768 / 1440 px` + hygiène code & corrections (v2.5.1) :**
+    - Ajout de la porte obligatoire **Responsive `360 px` multi-états (anti-rognage interne) & Audit Code/Coquilles** au Workflow Digital HBI (`AGENTS.md`, `GAB_06`, `90_RECETTE_SITE.md`, `RESSOURCES_PERSO.md`), validée `OK` par `valider.py --strict`.
+    - **5 défauts réels détectés & corrigés :**
+      1. `P0` Modale d’achat (`dialog.tc-dialog`) rognée à `360 px` → `overflow-x: hidden`, grille `minmax(0, 1fr)`, actions empilées verticalement sur mobile (`0` scrollbar horizontale, `allFit: true` Sombre + Clair).
+      2. `P1` Badge `✓ Débloqué` rogné à droite de `SCIENCE-FICTION` sur cartes 2 colonnes `360 px` → `flex-wrap: wrap` propre (`topBadgesFit: true`).
+      3. `P1` Champ tarif `/publier` bloqué sur `2.99` par `step="0.5"` → corrigé en `step="0.01"` (`inputMode="decimal"`).
+      4. `P1` Bannière de confirmation `/publier` hors écran après soumission → déplacée près du bouton d’envoi + scroll fluide dans le viewport.
+      5. `P2` 5e miniature Hero rognée au bord droit à `360 px` → grille 5 colonnes responsive `repeat(5, minmax(0, 1fr))` (`allThumbsInside360: true`).
+    - Hygiène code : retrait du sélecteur mort `.header-lang-desktop`, commentaire obsolète `Syne` purgé, migration propre de la clé `localStorage` (`afrocomics:n1:library:v1` avec repli hérité), `minmax(0, 1fr)` défensif sur les grilles et nouveaux tests de non-régression dans `tests/project-invariants.test.mjs`.
 - **Prochaine grande étape (priorité immédiate après validation de ce commit) :**
   - [ ] **Approfondissement solide de l’espace & parcours Créateurs** (vision resserrée créateurs : formation / accompagnement création y compris assistée par IA façon Chariow, soumission complète, profil créateur enrichi, tableau de bord / ressources créateurs en N1 avant branchement N2).
   - [ ] Passage en **N2** (connexion Supabase, Auth, stockage privé planches `work-pages`, file de revue manuelle Web Label avant publication, checkout Stripe / PayPal sandbox).
@@ -66,4 +75,5 @@
 |---|---|---|---|
 | 2026-12-16 | Refonte N1 v2.2 (DA, 12 illustrations, découpage pages) | `ffec244` poussé sur `main` | Retours propriétaire |
 | 2026-12-16 | Règle « Travail méticuleux » ajoutée au Workflow HBI (`08db6d9`) + refonte v2.3 (lecteur pur-images, filtres Prix/Tri, sobriété pays, paiements universels, responsive 375/768/1440) | `c8f50dc` poussé sur `main` (`build` 818 ms · `oxlint` 0/0 · `test` 11/11) | Alignement marque & direction |
-| 2026-12-17 | Règle mono-langue ajoutée au Workflow HBI (`b9659e7`) + **Afrocomics *(by Web Label)* v2.5** : logo vectoriel `AC` Proposition 1, polices sobres pré-refonte (`Georgia` + `system-ui`), suppression des formats (Genre uniquement), 100 % français, base contrôle qualité Web Label & transparence IA | Build, lint & 11/11 tests vérifiés + poussé sur `main` (Vercel) | Retour propriétaire sur Vercel puis chantier approfondi Créateurs |
+| 2026-12-17 | Règle mono-langue ajoutée au Workflow HBI (`b9659e7`) + **Afrocomics *(by Web Label)* v2.5** : logo vectoriel `AC` Proposition 1, polices sobres pré-refonte (`Georgia` + `system-ui`), suppression des formats (Genre uniquement), 100 % français, base contrôle qualité Web Label & transparence IA | `f3f7d7e` poussé sur `main` | Audit complet multi-états `360 px` |
+| 2026-12-17 | Porte **Responsive `360 px` multi-états & Audit Code/Coquilles** ajoutée au Workflow HBI + audit exhaustif (9 routes, modales, tiroir, onglets, lecteur, formulaire) + correction des 5 défauts (modale achat `360 px`, badge `Débloqué`, `step=0.01`, confirmation `/publier`, miniatures Hero) & hygiène CSS | `build` 873 ms · `oxlint` 0/0 · `test` 11/11 · Contre-audit `360/768/1440` Sombre & Clair **100 % PASS** | Validation Vercel puis chantier approfondi Créateurs |

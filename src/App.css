@@ -178,12 +178,20 @@
   text-decoration: none;
 }
 
+.tc-brand--with-parent {
+  align-items: center;
+}
+
 .tc-brand-emblem {
   flex-shrink: 0;
   transition: transform 0.2s var(--ease-out);
 }
 
-.tc-brand:hover .tc-brand-emblem {
+.tc-brand:hover .tc-brand--with-parent {
+  align-items: center;
+}
+
+.tc-brand-emblem {
   transform: scale(1.05);
 }
 
@@ -917,7 +925,8 @@
   right: 8px;
   z-index: 3;
   display: flex;
-  align-items: center;
+  flex-wrap: wrap;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 4px;
   pointer-events: none;
@@ -1295,6 +1304,10 @@
   background: var(--accent-solid);
   border-color: var(--accent-solid);
   color: #ffffff;
+}
+
+.filter-select-row {
+  min-width: 0;
 }
 
 .filter-select-row--2 {
@@ -1868,15 +1881,18 @@
    NATIVE <dialog> CHECKOUT MODAL
    ========================================================================== */
 dialog.tc-dialog {
+  box-sizing: border-box;
   margin: auto;
   padding: 0;
-  width: min(calc(100% - 28px), 500px);
-  max-height: min(90dvh, 700px);
+  width: min(calc(100vw - 24px), 500px);
+  max-width: calc(100vw - 24px);
+  max-height: min(90dvh, 720px);
   border-radius: var(--radius-lg);
   border: 1px solid var(--border-strong);
   background: var(--bg-surface);
   color: var(--ink);
   box-shadow: 0 32px 72px rgba(0, 0, 0, 0.65);
+  overflow-x: hidden;
   overflow-y: auto;
 }
 
@@ -1892,9 +1908,17 @@ dialog.tc-dialog::backdrop {
 }
 
 .tc-dialog-inner {
+  box-sizing: border-box;
+  width: 100%;
   padding: 24px;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
+}
+
+.tc-dialog-inner > * {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .tc-dialog-header {
@@ -1902,13 +1926,19 @@ dialog.tc-dialog::backdrop {
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
+  min-width: 0;
+}
+
+.tc-dialog-header > div {
+  min-width: 0;
+  flex: 1 1 auto;
 }
 
 .tc-dialog-header h1 {
   margin: 0;
   font-family: var(--font-display);
   font-size: 22px;
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1.15;
 }
 
@@ -1936,13 +1966,19 @@ dialog.tc-dialog::backdrop {
 
 .tc-dialog-summary {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
+  gap: 10px 14px;
   padding: 14px 16px;
   border-radius: var(--radius-md);
   background: var(--bg-card);
   border: 1px solid var(--border);
+}
+
+.tc-dialog-summary > div {
+  min-width: 0;
+  flex: 1 1 160px;
 }
 
 .tc-dialog-price {
@@ -1964,6 +2000,9 @@ dialog.tc-dialog::backdrop {
 }
 
 .channel-option {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1985,6 +2024,7 @@ dialog.tc-dialog::backdrop {
 
 .tc-dialog-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
   gap: 10px;
@@ -2181,18 +2221,21 @@ dialog.tc-dialog::backdrop {
 
 .tc-form {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
 }
 
 .tc-form-row {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px;
 }
 
 .tc-field {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
+  min-width: 0;
 }
 
 .tc-field label {
@@ -2397,7 +2440,7 @@ dialog.tc-dialog::backdrop {
 
 .footer-grid {
   display: grid;
-  grid-template-columns: 1.8fr 1fr 1.2fr;
+  grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr) minmax(0, 1.2fr);
   gap: 40px;
 }
 
@@ -2501,7 +2544,7 @@ dialog.tc-dialog::backdrop {
 
   .mobile-drawer-controls {
     display: grid;
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 8px;
     margin-top: 10px;
     padding-top: 12px;
@@ -2518,7 +2561,6 @@ dialog.tc-dialog::backdrop {
     font-weight: 700;
   }
 
-  .header-lang-desktop,
   .header-theme-desktop {
     display: none;
   }
@@ -2539,7 +2581,7 @@ dialog.tc-dialog::backdrop {
   }
 
   .hero-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 28px;
   }
 
@@ -2549,7 +2591,7 @@ dialog.tc-dialog::backdrop {
   }
 
   .detail-layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 24px;
   }
 
@@ -2559,7 +2601,7 @@ dialog.tc-dialog::backdrop {
   }
 
   .publish-steps {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -2576,7 +2618,7 @@ dialog.tc-dialog::backdrop {
   }
 
   .footer-grid {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .footer-main {
@@ -2608,9 +2650,31 @@ dialog.tc-dialog::backdrop {
     padding: 14px 16px 18px;
   }
 
-  /* Calibrated Mobile Typography — crisp, proportionate, zero oversized Syne overflow */
+  /* Calibrated Mobile Typography — crisp, proportionate editorial scale */
+  .btn-primary,
+  .btn-secondary,
+  .btn-ghost,
+  .btn-gold {
+    max-width: 100%;
+    white-space: normal;
+    text-align: center;
+    padding: 10px 16px;
+  }
+
   .hero-spotlight {
     padding: 22px 0 36px;
+  }
+
+  .hero-thumbs {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 6px;
+    overflow: visible;
+    padding: 4px 0 2px;
+  }
+
+  .hero-thumb {
+    width: 100%;
   }
 
   .hero-title {
@@ -2690,11 +2754,12 @@ dialog.tc-dialog::backdrop {
   .demo-stamp,
   .work-card-unlocked-badge {
     font-size: 9px;
-    padding: 2px 6px;
+    padding: 2px 5px;
+    max-width: 100%;
   }
 
   .filter-select-row--2 {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     width: 100%;
   }
 
@@ -2768,11 +2833,31 @@ dialog.tc-dialog::backdrop {
   .tc-form-row,
   .channel-grid,
   .creation-mode-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .tc-dialog-inner {
+    padding: 18px 16px;
+    gap: 14px;
+  }
+
+  .tc-dialog-header h1 {
+    font-size: 20px;
+  }
+
+  .tc-dialog-actions {
+    flex-direction: column-reverse;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .tc-dialog-actions form,
+  .tc-dialog-actions button {
+    width: 100%;
   }
 
   .footer-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 24px;
   }
 

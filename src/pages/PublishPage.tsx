@@ -1,5 +1,5 @@
 import { BookOpen, CheckCircle2, Globe2, ShieldCheck, Sparkles } from 'lucide-react'
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { COVER_PRESETS, type CreationMode, type Work } from '../data/demoWorks'
 import { GENRES, uiCopy } from '../data/i18n'
 
@@ -19,6 +19,7 @@ export function PublishPage({ onCreateDraft, onOpenWork }: PublishPageProps) {
   const [creationMode, setCreationMode] = useState<CreationMode>('original')
   const [summary, setSummary] = useState('')
   const [createdDraft, setCreatedDraft] = useState<Work | null>(null)
+  const successRef = useRef<HTMLDivElement>(null)
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -57,6 +58,9 @@ export function PublishPage({ onCreateDraft, onOpenWork }: PublishPageProps) {
     setCreatedDraft(newWork)
     setTitle('')
     setSummary('')
+    window.requestAnimationFrame(() => {
+      successRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+    })
   }
 
   return (
@@ -114,26 +118,6 @@ export function PublishPage({ onCreateDraft, onOpenWork }: PublishPageProps) {
             <h2>{t.publishFormTitle}</h2>
             <p style={{ margin: 0, color: 'var(--ink-soft)', fontSize: 15 }}>{t.publishFormSub}</p>
 
-            {createdDraft && (
-              <div
-                className="tc-dialog-notice"
-                style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}
-              >
-                <span>
-                  <CheckCircle2 size={16} style={{ display: 'inline', verticalAlign: 'text-bottom', marginRight: 6 }} />
-                  {t.publishSuccessMsg}
-                </span>
-                <button
-                  type="button"
-                  className="btn-secondary"
-                  style={{ minHeight: 36, padding: '0 14px', fontSize: 13 }}
-                  onClick={() => onOpenWork(createdDraft)}
-                >
-                  {t.heroViewWork}
-                </button>
-              </div>
-            )}
-
             <form className="tc-form" onSubmit={handleSubmit}>
               <div className="tc-form-row">
                 <div className="tc-field">
@@ -178,7 +162,8 @@ export function PublishPage({ onCreateDraft, onOpenWork }: PublishPageProps) {
                     type="number"
                     min={0}
                     max={99}
-                    step={0.5}
+                    step={0.01}
+                    inputMode="decimal"
                     value={price}
                     onChange={(e) => setPrice(e.target.value)}
                   />
@@ -242,6 +227,28 @@ export function PublishPage({ onCreateDraft, onOpenWork }: PublishPageProps) {
                 <Sparkles size={17} aria-hidden="true" />
                 {t.publishSubmitBtn}
               </button>
+
+              {createdDraft && (
+                <div
+                  ref={successRef}
+                  role="status"
+                  className="tc-dialog-notice"
+                  style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}
+                >
+                  <span>
+                    <CheckCircle2 size={16} style={{ display: 'inline', verticalAlign: 'text-bottom', marginRight: 6 }} />
+                    {t.publishSuccessMsg}
+                  </span>
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    style={{ minHeight: 38, padding: '0 14px', fontSize: 13 }}
+                    onClick={() => onOpenWork(createdDraft)}
+                  >
+                    {t.heroViewWork}
+                  </button>
+                </div>
+              )}
             </form>
           </div>
         </div>

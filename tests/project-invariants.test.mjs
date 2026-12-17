@@ -151,9 +151,15 @@ test('dark mode keeps high-contrast ink on gold/demo accents, avatars never squi
   assert.match(css, /dialog\.tc-dialog:modal\s*\{[^}]*overscroll-behavior:\s*contain/)
   assert.ok(logo.includes('Afrocomics') && !logo.includes('lightning'), 'logo SVG should be Afrocomics AC emblem without lightning')
   assert.doesNotMatch(header, /onToggleLanguage/, 'header must not include a manual language switcher')
-  assert.match(await read('src/pages/PublishPage.tsx'), /creationMode/)
+  const publishSource = await read('src/pages/PublishPage.tsx')
+  assert.match(publishSource, /creationMode/)
+  assert.match(publishSource, /step=\{0\.01\}/, 'price input must allow .99 decimal prices')
   assert.match(await read('src/components/SiteFooter.tsx'), /Web Label/)
   assert.match(css, /--font-display:\s*Georgia/)
+  assert.match(css, /dialog\.tc-dialog\s*\{[^}]*overflow-x:\s*hidden/)
+  assert.match(css, /\.tc-dialog-inner\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/)
+  assert.match(css, /\.tc-dialog-actions\s*\{[^}]*flex-wrap:\s*wrap/)
+  assert.match(css, /\.work-card-top-badges\s*\{[^}]*flex-wrap:\s*wrap/)
 })
 
 test('West Africa & Benin payment webhooks verify HMAC signatures and enforce idempotency', async () => {
