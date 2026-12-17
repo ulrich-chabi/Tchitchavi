@@ -79,7 +79,10 @@ function parseRoute(allWorks: Work[]): {
 
 export default function App() {
   const library = useLibraryState()
-  const allWorks = useMemo(() => [...library.draftWorks, ...demoWorks], [library.draftWorks])
+  const allWorks = useMemo(
+    () => [...library.publishedStudioWorks, ...demoWorks],
+    [library.publishedStudioWorks],
+  )
 
   const [theme, setTheme] = useState<'dark' | 'light'>(readInitialTheme)
   const [menuOpen, setMenuOpen] = useState(false)
@@ -88,6 +91,7 @@ export default function App() {
   const [page, setPage] = useState<Page>(initialRoute.page)
   const [selectedWorkId, setSelectedWorkId] = useState<string>(initialRoute.work?.id ?? demoWorks[0].id)
   const [readerStartPage, setReaderStartPage] = useState(1)
+  const [readerChapterIndex, setReaderChapterIndex] = useState(0)
   const [creatorName, setCreatorName] = useState<string>(initialRoute.creatorName ?? '')
   const [trustTopic, setTrustTopic] = useState<TrustTopic>(initialRoute.trustTopic ?? 'terms')
   const [discoverGenre, setDiscoverGenre] = useState<string>(initialRoute.discoverGenre ?? 'all')
@@ -185,10 +189,11 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }, [])
 
-  const openReader = useCallback((work: Work, startPage = 1) => {
+  const openReader = useCallback((work: Work, startPage = 1, chapterIndex = 0) => {
     setMenuOpen(false)
     setSelectedWorkId(work.id)
     setReaderStartPage(startPage)
+    setReaderChapterIndex(chapterIndex)
     setPage('reader')
     pushPath(`/lire/${encodeURIComponent(work.id)}`)
     window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -290,8 +295,9 @@ export default function App() {
 
         {page === 'reader' && selectedWork && (
           <ReaderPage
-            key={`${selectedWork.id}-${readerStartPage}`}
+            key={`${selectedWork.id}-${readerChapterIndex}-${readerStartPage}`}
             work={selectedWork}
+            chapterIndex={readerChapterIndex}
             initialPage={readerStartPage}
             isUnlocked={library.unlockedIds.includes(selectedWork.id)}
             prefs={library.readerPrefs}
@@ -330,8 +336,20 @@ export default function App() {
 
         {page === 'publish' && (
           <PublishPage
-            onCreateDraft={library.addDraftWork}
+            projects={library.studioProjects}
+            storageWarning={library.storageWarning}
+            onCreateProject={library.createStudioProject}
+            onUpdateProject={library.updateStudioProject}
+            onDeleteProject={library.deleteStudioProject}
+            onAddChapter={library.addChapter}
+            onUpdateChapter={library.updateChapter}
+            onDeleteChapter={library.deleteChapter}
+            onMoveChapter={library.moveChapter}
+            onAddPlates={library.addPlatesToChapter}
+            onMovePlate={library.movePlate}
+            onDeletePlate={library.deletePlate}
             onOpenWork={openWork}
+            onOpenReader={(work, startPage) => openReader(work, startPage ?? 1, 0)}
           />
         )}
 

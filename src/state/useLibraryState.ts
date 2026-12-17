@@ -1,5 +1,12 @@
-import { useCallback, useEffect, useState } from 'react'
-import type { Work } from '../data/demoWorks'
+import { useCallback, useMemo, useState } from 'react'
+import { COVER_PRESETS, type Work } from '../data/demoWorks'
+import {
+  DEFAULT_STUDIO_PROJECTS,
+  studioProjectToWork,
+  type StudioChapter,
+  type StudioPlate,
+  type StudioProject,
+} from '../data/studioTypes'
 
 export type ReadingProgressEntry = {
   chapter: number
@@ -18,11 +25,11 @@ type PersistedLibrary = {
   followedCreators: string[]
   progressByWork: Record<string, ReadingProgressEntry>
   readerPrefs: ReaderPrefs
-  draftWorks: Work[]
+  studioProjects: StudioProject[]
 }
 
-const STORAGE_KEY = 'afrocomics:n1:library:v1'
-const LEGACY_STORAGE_KEY = 'tchitchavi:n1:library:v3'
+const STORAGE_KEY = 'afrocomics:n1:library:v2'
+const LEGACY_KEYS = ['afrocomics:n1:library:v1', 'tchitchavi:n1:library:v3']
 
 const defaultState: PersistedLibrary = {
   favoriteIds: ['demo-work-01', 'demo-work-03'],
@@ -32,22 +39,32 @@ const defaultState: PersistedLibrary = {
   readerPrefs: {
     mode: 'scroll',
   },
-  draftWorks: [],
+  studioProjects: DEFAULT_STUDIO_PROJECTS,
 }
 
 function loadState(): PersistedLibrary {
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY) ?? window.localStorage.getItem(LEGACY_STORAGE_KEY)
+    let raw = window.localStorage.getItem(STORAGE_KEY)
+    if (!raw) {
+      for (const key of LEGACY_KEYS) {
+        raw = window.localStorage.getItem(key)
+        if (raw) break
+      }
+    }
     if (!raw) return defaultState
     const parsed = JSON.parse(raw) as Partial<PersistedLibrary>
     const mode = parsed.readerPrefs?.mode === 'page' ? 'page' : 'scroll'
+    const studioProjects =
+      Array.isArray(parsed.studioProjects) && parsed.studioProjects.length > 0
+        ? parsed.studioProjects
+        : DEFAULT_STUDIO_PROJECTS
     return {
       favoriteIds: Array.isArray(parsed.favoriteIds) ? parsed.favoriteIds : defaultState.favoriteIds,
       unlockedIds: Array.isArray(parsed.unlockedIds) ? parsed.unlockedIds : [],
       followedCreators: Array.isArray(parsed.followedCreators) ? parsed.followedCreators : defaultState.followedCreators,
       progressByWork: parsed.progressByWork && typeof parsed.progressByWork === 'object' ? parsed.progressByWork : {},
       readerPrefs: { mode },
-      draftWorks: Array.isArray(parsed.draftWorks) ? parsed.draftWorks : [],
+      studioProjects,
     }
   } catch {
     return defaultState
@@ -56,42 +73,56 @@ function loadState(): PersistedLibrary {
 
 export function useLibraryState() {
   const [state, setState] = useState<PersistedLibrary>(() => loadState())
+  const [storageWarning, setStorageWarning] = useState<string | null>(null)
 
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
-    } catch {
-      // Ignore private mode storage errors.
-    }
-  }, [state])
+  const commitState = useCallback((updater: (prev: PersistedLibrary) => PersistedLibrary) => {
+    setState((prev) => {
+      const next = updater(prev)
+      if (next === prev) return prev
+      try {
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
+        setStorageWarning(null)
+      } catch {
+        setStorageWarning(
+          'Espace de sauvegarde local presque plein : vos images volumineuses restent actives pour cette session (stockage cloud en N2).',
+        )
+      }
+      return next
+    })
+  }, [])
+
+  const publishedStudioWorks: Work[] = useMemo(
+    () => state.studioProjects.filter((p) => p.status === 'published').map(studioProjectToWork),
+    [state.studioProjects],
+  )
 
   const toggleFavorite = useCallback((workId: string) => {
-    setState((prev) => ({
+    commitState((prev) => ({
       ...prev,
       favoriteIds: prev.favoriteIds.includes(workId)
         ? prev.favoriteIds.filter((id) => id !== workId)
         : [workId, ...prev.favoriteIds],
     }))
-  }, [])
+  }, [commitState])
 
   const unlockWork = useCallback((workId: string) => {
-    setState((prev) => ({
+    commitState((prev) => ({
       ...prev,
       unlockedIds: prev.unlockedIds.includes(workId) ? prev.unlockedIds : [workId, ...prev.unlockedIds],
     }))
-  }, [])
+  }, [commitState])
 
   const toggleFollowCreator = useCallback((creatorName: string) => {
-    setState((prev) => ({
+    commitState((prev) => ({
       ...prev,
       followedCreators: prev.followedCreators.includes(creatorName)
         ? prev.followedCreators.filter((name) => name !== creatorName)
         : [creatorName, ...prev.followedCreators],
     }))
-  }, [])
+  }, [commitState])
 
   const saveProgress = useCallback((workId: string, chapter: number, page: number, totalPages: number) => {
-    setState((prev) => {
+    commitState((prev) => {
       const existing = prev.progressByWork[workId]
       if (existing && existing.chapter === chapter && existing.page === page && existing.totalPages === totalPages) {
         return prev
@@ -104,29 +135,226 @@ export function useLibraryState() {
         },
       }
     })
-  }, [])
+  }, [commitState])
 
   const updateReaderPrefs = useCallback((patch: Partial<ReaderPrefs>) => {
-    setState((prev) => ({
+    commitState((prev) => ({
       ...prev,
       readerPrefs: { ...prev.readerPrefs, ...patch },
     }))
-  }, [])
+  }, [commitState])
 
-  const addDraftWork = useCallback((draft: Work) => {
-    setState((prev) => ({
+  const createStudioProject = useCallback((): StudioProject => {
+    const now = Date.now()
+    const preset = COVER_PRESETS[Math.floor(now / 1000) % COVER_PRESETS.length]
+    const created: StudioProject = {
+      id: `studio-work-${now}`,
+      title: 'Nouvelle œuvre',
+      creator: 'Votre Studio',
+      genre: 'Action',
+      price: 2.99,
+      summary: '',
+      coverImage: preset.src,
+      accentHex: preset.accent,
+      creationMode: 'original',
+      status: 'draft',
+      updatedAt: now,
+      chapters: [
+        {
+          id: `ch-${now}-1`,
+          title: 'Chapitre 1 — Ouverture',
+          status: 'draft',
+          isFree: true,
+          authorNote: '',
+          plates: [],
+          updatedAt: now,
+        },
+      ],
+    }
+    commitState((prev) => ({
       ...prev,
-      draftWorks: [draft, ...prev.draftWorks],
+      studioProjects: [created, ...prev.studioProjects],
     }))
-  }, [])
+    return created
+  }, [commitState])
+
+  const updateStudioProject = useCallback((projectId: string, patch: Partial<StudioProject>) => {
+    commitState((prev) => ({
+      ...prev,
+      studioProjects: prev.studioProjects.map((p) =>
+        p.id === projectId ? { ...p, ...patch, updatedAt: Date.now() } : p,
+      ),
+    }))
+  }, [commitState])
+
+  const deleteStudioProject = useCallback((projectId: string) => {
+    commitState((prev) => ({
+      ...prev,
+      studioProjects: prev.studioProjects.filter((p) => p.id !== projectId),
+    }))
+  }, [commitState])
+
+  const addChapter = useCallback((projectId: string): StudioChapter => {
+    const now = Date.now()
+    let created: StudioChapter = {
+      id: `ch-${now}`,
+      title: 'Nouveau chapitre',
+      status: 'draft',
+      isFree: false,
+      authorNote: '',
+      plates: [],
+      updatedAt: now,
+    }
+    commitState((prev) => ({
+      ...prev,
+      studioProjects: prev.studioProjects.map((p) => {
+        if (p.id !== projectId) return p
+        const nextNum = p.chapters.length + 1
+        created = {
+          id: `ch-${now}-${nextNum}`,
+          title: `Chapitre ${nextNum}`,
+          status: 'draft',
+          isFree: nextNum === 1,
+          authorNote: '',
+          plates: [],
+          updatedAt: now,
+        }
+        return { ...p, chapters: [...p.chapters, created], updatedAt: now }
+      }),
+    }))
+    return created
+  }, [commitState])
+
+  const updateChapter = useCallback(
+    (projectId: string, chapterId: string, patch: Partial<StudioChapter>) => {
+      commitState((prev) => ({
+        ...prev,
+        studioProjects: prev.studioProjects.map((p) =>
+          p.id !== projectId
+            ? p
+            : {
+                ...p,
+                updatedAt: Date.now(),
+                chapters: p.chapters.map((ch) =>
+                  ch.id === chapterId ? { ...ch, ...patch, updatedAt: Date.now() } : ch,
+                ),
+              },
+        ),
+      }))
+    },
+    [commitState],
+  )
+
+  const deleteChapter = useCallback((projectId: string, chapterId: string) => {
+    commitState((prev) => ({
+      ...prev,
+      studioProjects: prev.studioProjects.map((p) =>
+        p.id !== projectId
+          ? p
+          : {
+              ...p,
+              updatedAt: Date.now(),
+              chapters: p.chapters.filter((ch) => ch.id !== chapterId),
+            },
+      ),
+    }))
+  }, [commitState])
+
+  const moveChapter = useCallback((projectId: string, chapterId: string, dir: -1 | 1) => {
+    commitState((prev) => ({
+      ...prev,
+      studioProjects: prev.studioProjects.map((p) => {
+        if (p.id !== projectId) return p
+        const idx = p.chapters.findIndex((c) => c.id === chapterId)
+        const target = idx + dir
+        if (idx < 0 || target < 0 || target >= p.chapters.length) return p
+        const next = [...p.chapters]
+        const [item] = next.splice(idx, 1)
+        next.splice(target, 0, item)
+        return { ...p, chapters: next, updatedAt: Date.now() }
+      }),
+    }))
+  }, [commitState])
+
+  const addPlatesToChapter = useCallback((projectId: string, chapterId: string, newPlates: StudioPlate[]) => {
+    commitState((prev) => ({
+      ...prev,
+      studioProjects: prev.studioProjects.map((p) =>
+        p.id !== projectId
+          ? p
+          : {
+              ...p,
+              updatedAt: Date.now(),
+              chapters: p.chapters.map((ch) =>
+                ch.id === chapterId
+                  ? { ...ch, plates: [...ch.plates, ...newPlates], updatedAt: Date.now() }
+                  : ch,
+              ),
+            },
+      ),
+    }))
+  }, [commitState])
+
+  const movePlate = useCallback((projectId: string, chapterId: string, plateId: string, dir: -1 | 1) => {
+    commitState((prev) => ({
+      ...prev,
+      studioProjects: prev.studioProjects.map((p) => {
+        if (p.id !== projectId) return p
+        return {
+          ...p,
+          updatedAt: Date.now(),
+          chapters: p.chapters.map((ch) => {
+            if (ch.id !== chapterId) return ch
+            const idx = ch.plates.findIndex((pl) => pl.id === plateId)
+            const target = idx + dir
+            if (idx < 0 || target < 0 || target >= ch.plates.length) return ch
+            const next = [...ch.plates]
+            const [item] = next.splice(idx, 1)
+            next.splice(target, 0, item)
+            return { ...ch, plates: next, updatedAt: Date.now() }
+          }),
+        }
+      }),
+    }))
+  }, [commitState])
+
+  const deletePlate = useCallback((projectId: string, chapterId: string, plateId: string) => {
+    commitState((prev) => ({
+      ...prev,
+      studioProjects: prev.studioProjects.map((p) =>
+        p.id !== projectId
+          ? p
+          : {
+              ...p,
+              updatedAt: Date.now(),
+              chapters: p.chapters.map((ch) =>
+                ch.id === chapterId
+                  ? { ...ch, plates: ch.plates.filter((pl) => pl.id !== plateId), updatedAt: Date.now() }
+                  : ch,
+              ),
+            },
+      ),
+    }))
+  }, [commitState])
 
   return {
     ...state,
+    publishedStudioWorks,
+    storageWarning,
     toggleFavorite,
     unlockWork,
     toggleFollowCreator,
     saveProgress,
     updateReaderPrefs,
-    addDraftWork,
+    createStudioProject,
+    updateStudioProject,
+    deleteStudioProject,
+    addChapter,
+    updateChapter,
+    deleteChapter,
+    moveChapter,
+    addPlatesToChapter,
+    movePlate,
+    deletePlate,
   }
 }

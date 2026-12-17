@@ -13,7 +13,7 @@ type WorkDetailPageProps = {
   isUnlocked: boolean
   progress?: ReadingProgressEntry
   onBackCatalog: () => void
-  onOpenReader: (work: Work, startPage?: number) => void
+  onOpenReader: (work: Work, startPage?: number, chapterIndex?: number) => void
   onOpenCheckout: (work: Work) => void
   onToggleFavorite: (workId: string) => void
   onOpenCreator: (name: string) => void
@@ -42,22 +42,33 @@ export function WorkDetailPage({
   const fallbackOthers = allWorks.filter((item) => item.id !== work.id && item.genre !== work.genre)
   const similarWorks = [...sameGenre, ...fallbackOthers].slice(0, 4)
 
-  const chapterCount = Math.min(Math.max(work.chapters, 1), 8)
-  const chapterRows = Array.from({ length: chapterCount }, (_, index) => {
-    const num = index + 1
-    const isChapterFree = isFree || num === 1
-    return {
-      num,
-      isChapterFree,
-      canRead: isChapterFree || hasFullAccess,
-      title:
-        work.chapters === 1
-          ? 'Récit complet'
-          : num === 1
-            ? 'Chapitre 1 — Ouverture'
-            : `Chapitre ${num}`,
-    }
-  })
+  const chapterRows = work.customChapters && work.customChapters.length > 0
+    ? work.customChapters.map((ch, index) => {
+        const isChapterFree = isFree || ch.isFree
+        return {
+          num: index + 1,
+          chapterIndex: index,
+          isChapterFree,
+          canRead: isChapterFree || hasFullAccess,
+          title: ch.title,
+        }
+      })
+    : Array.from({ length: Math.min(Math.max(work.chapters, 1), 8) }, (_, index) => {
+        const num = index + 1
+        const isChapterFree = isFree || num === 1
+        return {
+          num,
+          chapterIndex: index,
+          isChapterFree,
+          canRead: isChapterFree || hasFullAccess,
+          title:
+            work.chapters === 1
+              ? 'Récit complet'
+              : num === 1
+                ? 'Chapitre 1 — Ouverture'
+                : `Chapitre ${num}`,
+        }
+      })
 
   return (
     <div style={{ paddingBottom: 72 }}>
@@ -233,7 +244,7 @@ export function WorkDetailPage({
                       type="button"
                       className="btn-secondary"
                       style={{ minHeight: 38, padding: '0 16px', fontSize: 13 }}
-                      onClick={() => onOpenReader(work, 1)}
+                      onClick={() => onOpenReader(work, 1, ch.chapterIndex)}
                     >
                       {t.readNow}
                     </button>

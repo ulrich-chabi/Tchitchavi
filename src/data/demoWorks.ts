@@ -12,6 +12,13 @@ export type Creator = {
 
 export type CreationMode = 'original' | 'ai-assisted'
 
+export type CustomChapterData = {
+  id: string
+  title: string
+  isFree: boolean
+  plates: string[]
+}
+
 export type Work = {
   id: string
   title: string
@@ -40,6 +47,7 @@ export type Work = {
   reader_effect?: 'none' | 'fade' | 'slide'
   creationMode?: CreationMode
   verifiedByWebLabel?: boolean
+  customChapters?: CustomChapterData[]
 }
 
 export type ReaderPlate = {
@@ -471,7 +479,17 @@ export const COVER_PRESETS = [
 ]
 
 // Pure image plates — zero text overlays or artificial captions below images.
-export function getReaderPlatesForWork(work: Work): ReaderPlate[] {
+export function getReaderPlatesForWork(work: Work, chapterIndex = 0): ReaderPlate[] {
+  if (work.customChapters && work.customChapters.length > 0) {
+    const ch = work.customChapters[chapterIndex] ?? work.customChapters[0]
+    if (ch && ch.plates.length > 0) {
+      return ch.plates.map((src, idx) => ({
+        pageNumber: idx + 1,
+        imageSrc: src,
+      }))
+    }
+  }
+
   if (work.id === 'demo-work-01') {
     return [
       { pageNumber: 1, imageSrc: '/artworks/page-niani-01.jpg', isMultiPanel: true },

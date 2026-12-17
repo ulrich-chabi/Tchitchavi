@@ -6,6 +6,7 @@ import type { ReaderPrefs } from '../state/useLibraryState'
 
 type ReaderPageProps = {
   work: Work
+  chapterIndex?: number
   initialPage?: number
   isUnlocked: boolean
   prefs: ReaderPrefs
@@ -17,6 +18,7 @@ type ReaderPageProps = {
 
 export function ReaderPage({
   work,
+  chapterIndex = 0,
   initialPage = 1,
   isUnlocked,
   prefs,
@@ -26,7 +28,7 @@ export function ReaderPage({
   onOpenCheckout,
 }: ReaderPageProps) {
   const t = uiCopy
-  const plates = useMemo(() => getReaderPlatesForWork(work), [work])
+  const plates = useMemo(() => getReaderPlatesForWork(work, chapterIndex), [work, chapterIndex])
   const [currentPage, setCurrentPage] = useState(() => Math.min(Math.max(1, initialPage), plates.length))
   const [barsVisible, setBarsVisible] = useState(true)
   const [scrollRatio, setScrollRatio] = useState(0)
@@ -112,7 +114,7 @@ export function ReaderPage({
           <div className="reader-top-title">
             <h1>{work.title}</h1>
             <span>
-              CH. 01 · {currentPage} / {plates.length}
+              CH. {String(chapterIndex + 1).padStart(2, '0')} · {currentPage} / {plates.length}
             </span>
           </div>
 
