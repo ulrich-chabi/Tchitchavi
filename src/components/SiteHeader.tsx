@@ -1,7 +1,7 @@
 import { BookMarked, Home, Menu, Moon, Search, Sparkles, Sun, Users, X } from 'lucide-react'
 import { useEffect } from 'react'
 import { uiCopy } from '../data/i18n'
-import { followInternalLink } from '../lib/routing'
+import { CREATORS_PATH, followInternalLink, STUDIO_HOME_PATH } from '../lib/routing'
 import { BrandLogo } from './BrandLogo'
 
 type SiteHeaderProps = {
@@ -107,8 +107,9 @@ export function SiteHeader({
                 {t.navSearch}
               </a>
               <a
-                className={page === 'creator' ? 'active' : ''}
-                href="/#creators"
+                className={page === 'creators' || page === 'creator' ? 'active' : ''}
+                aria-current={page === 'creators' ? 'page' : undefined}
+                href={CREATORS_PATH}
                 onClick={(event) => followInternalLink(event, onGoCreators)}
               >
                 <Users size={15} aria-hidden="true" />
@@ -125,9 +126,9 @@ export function SiteHeader({
                 {libraryCount > 0 && <span className="nav-count-pill">{libraryCount}</span>}
               </a>
               <a
-                className={page === 'publish' ? 'active' : ''}
-                aria-current={page === 'publish' ? 'page' : undefined}
-                href="/publier"
+                className={page.startsWith('studio') ? 'active' : ''}
+                aria-current={page === 'studio-home' ? 'page' : undefined}
+                href={STUDIO_HOME_PATH}
                 onClick={(event) => followInternalLink(event, onGoPublish)}
               >
                 <Sparkles size={15} aria-hidden="true" />

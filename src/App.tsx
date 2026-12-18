@@ -6,18 +6,53 @@ import { SiteHeader } from './components/SiteHeader'
 import { TrustCenter, type TrustTopic } from './components/TrustCenter'
 import { demoWorks, type Work } from './data/demoWorks'
 import { uiCopy } from './data/i18n'
-import { creatorPath, followInternalLink, trustPaths, trustTopicByPath, workPath } from './lib/routing'
+import type { StudioProject } from './data/studioTypes'
+import {
+  creatorPath,
+  CREATORS_PATH,
+  followInternalLink,
+  STUDIO_HOME_PATH,
+  STUDIO_RULES_PATH,
+  studioChapterEditorPath,
+  studioWorkChaptersPath,
+  studioWorkPath,
+  studioWorkPricingPath,
+  trustPaths,
+  trustTopicByPath,
+  workPath,
+} from './lib/routing'
 import { CreatorProfilePage } from './pages/CreatorProfilePage'
+import { CreatorsPage } from './pages/CreatorsPage'
 import { DiscoverPage } from './pages/DiscoverPage'
 import { HomePage } from './pages/HomePage'
 import { LibraryPage } from './pages/LibraryPage'
-import { PublishPage } from './pages/PublishPage'
 import { ReaderPage } from './pages/ReaderPage'
+import { StudioChapterEditorPage } from './pages/studio/StudioChapterEditorPage'
+import { StudioChaptersListPage } from './pages/studio/StudioChaptersListPage'
+import { StudioDashboardPage } from './pages/studio/StudioDashboardPage'
+import { StudioRulesPage } from './pages/studio/StudioRulesPage'
+import { StudioWorkDetailsPage } from './pages/studio/StudioWorkDetailsPage'
+import { StudioWorkPricingPage } from './pages/studio/StudioWorkPricingPage'
 import { WorkDetailPage } from './pages/WorkDetailPage'
 import { useLibraryState } from './state/useLibraryState'
 import './App.css'
 
-type Page = 'home' | 'discover' | 'work' | 'reader' | 'creator' | 'library' | 'publish' | 'trust' | 'not-found'
+type Page =
+  | 'home'
+  | 'discover'
+  | 'creators'
+  | 'creator'
+  | 'work'
+  | 'reader'
+  | 'library'
+  | 'studio-home'
+  | 'studio-rules'
+  | 'studio-work'
+  | 'studio-chapters'
+  | 'studio-chapter-editor'
+  | 'studio-pricing'
+  | 'trust'
+  | 'not-found'
 
 function readInitialTheme(): 'dark' | 'light' {
   try {
@@ -29,12 +64,17 @@ function readInitialTheme(): 'dark' | 'light' {
   return 'light'
 }
 
-function parseRoute(allWorks: Work[]): {
+function parseRoute(
+  allWorks: Work[],
+  studioProjects: StudioProject[],
+): {
   page: Page
   work?: Work
   creatorName?: string
   trustTopic?: TrustTopic
   discoverGenre?: string
+  studioProjectId?: string
+  studioChapterId?: string
 } {
   const path = window.location.pathname.replace(/\/+$/, '') || '/'
   const params = new URLSearchParams(window.location.search)
@@ -50,8 +90,48 @@ function parseRoute(allWorks: Work[]): {
     return { page: 'discover', discoverGenre: params.get('genre') || 'all' }
   }
 
+  if (path === CREATORS_PATH) return { page: 'creators' }
   if (path === '/bibliotheque') return { page: 'library' }
-  if (path === '/publier') return { page: 'publish' }
+
+  if (path === STUDIO_HOME_PATH || path === '/publier') {
+    return { page: 'studio-home' }
+  }
+
+  if (path === STUDIO_RULES_PATH) {
+    return { page: 'studio-rules' }
+  }
+
+  const studioChapterMatch = path.match(/^\/devenir-createur\/oeuvre\/([^/]+)\/chapitres\/([^/]+)$/)
+  if (studioChapterMatch) {
+    const projectId = decodeURIComponent(studioChapterMatch[1])
+    const chapterId = decodeURIComponent(studioChapterMatch[2])
+    const proj = studioProjects.find((p) => p.id === projectId)
+    const ch = proj?.chapters.find((c) => c.id === chapterId)
+    return proj && ch
+      ? { page: 'studio-chapter-editor', studioProjectId: proj.id, studioChapterId: ch.id }
+      : { page: 'not-found' }
+  }
+
+  const studioChaptersMatch = path.match(/^\/devenir-createur\/oeuvre\/([^/]+)\/chapitres$/)
+  if (studioChaptersMatch) {
+    const projectId = decodeURIComponent(studioChaptersMatch[1])
+    const proj = studioProjects.find((p) => p.id === projectId)
+    return proj ? { page: 'studio-chapters', studioProjectId: proj.id } : { page: 'not-found' }
+  }
+
+  const studioPricingMatch = path.match(/^\/devenir-createur\/oeuvre\/([^/]+)\/tarifs$/)
+  if (studioPricingMatch) {
+    const projectId = decodeURIComponent(studioPricingMatch[1])
+    const proj = studioProjects.find((p) => p.id === projectId)
+    return proj ? { page: 'studio-pricing', studioProjectId: proj.id } : { page: 'not-found' }
+  }
+
+  const studioWorkMatch = path.match(/^\/devenir-createur\/oeuvre\/([^/]+)$/)
+  if (studioWorkMatch) {
+    const projectId = decodeURIComponent(studioWorkMatch[1])
+    const proj = studioProjects.find((p) => p.id === projectId)
+    return proj ? { page: 'studio-work', studioProjectId: proj.id } : { page: 'not-found' }
+  }
 
   if (trustTopicByPath[path]) {
     return { page: 'trust', trustTopic: trustTopicByPath[path] }
@@ -84,7 +164,10 @@ export default function App() {
   const [theme, setTheme] = useState<'dark' | 'light'>(readInitialTheme)
   const [menuOpen, setMenuOpen] = useState(false)
 
-  const initialRoute = useMemo(() => parseRoute(allWorks), [allWorks])
+  const initialRoute = useMemo(
+    () => parseRoute(allWorks, library.studioProjects),
+    [allWorks, library.studioProjects],
+  )
   const [page, setPage] = useState<Page>(initialRoute.page)
   const [selectedWorkId, setSelectedWorkId] = useState<string>(initialRoute.work?.id ?? demoWorks[0].id)
   const [readerStartPage, setReaderStartPage] = useState(1)
@@ -92,12 +175,28 @@ export default function App() {
   const [creatorName, setCreatorName] = useState<string>(initialRoute.creatorName ?? '')
   const [trustTopic, setTrustTopic] = useState<TrustTopic>(initialRoute.trustTopic ?? 'terms')
   const [discoverGenre, setDiscoverGenre] = useState<string>(initialRoute.discoverGenre ?? 'all')
+  const [studioProjectId, setStudioProjectId] = useState<string>(
+    initialRoute.studioProjectId ?? library.studioProjects[0]?.id ?? '',
+  )
+  const [studioChapterId, setStudioChapterId] = useState<string>(
+    initialRoute.studioChapterId ?? library.studioProjects[0]?.chapters[0]?.id ?? '',
+  )
   const [checkoutWork, setCheckoutWork] = useState<Work | null>(null)
 
   const selectedWork = useMemo(
     () => allWorks.find((w) => w.id === selectedWorkId) ?? allWorks[0],
     [allWorks, selectedWorkId],
   )
+
+  const activeStudioProject = useMemo(
+    () => library.studioProjects.find((p) => p.id === studioProjectId) ?? null,
+    [library.studioProjects, studioProjectId],
+  )
+
+  const activeStudioChapter = useMemo(() => {
+    if (!activeStudioProject) return null
+    return activeStudioProject.chapters.find((c) => c.id === studioChapterId) ?? null
+  }, [activeStudioProject, studioChapterId])
 
   useEffect(() => {
     const metaScheme = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]')
@@ -117,6 +216,8 @@ export default function App() {
       document.title = 'Afrocomics — Récits illustrés & créations vérifiées'
     } else if (page === 'discover') {
       document.title = uiCopy.navSearch + suffix
+    } else if (page === 'creators') {
+      document.title = uiCopy.navCreators + suffix
     } else if (page === 'work' && selectedWork) {
       document.title = selectedWork.title + suffix
     } else if (page === 'reader' && selectedWork) {
@@ -125,28 +226,40 @@ export default function App() {
       document.title = creatorName + suffix
     } else if (page === 'library') {
       document.title = uiCopy.libraryTitle + suffix
-    } else if (page === 'publish') {
-      document.title = uiCopy.navPublish + suffix
+    } else if (page === 'studio-home') {
+      document.title = `Mes œuvres · Espace créateur${suffix}`
+    } else if (page === 'studio-rules') {
+      document.title = `Règles créateurs${suffix}`
+    } else if (page === 'studio-work' && activeStudioProject) {
+      document.title = `Fiche · ${activeStudioProject.title || 'Nouvelle œuvre'}${suffix}`
+    } else if (page === 'studio-chapters' && activeStudioProject) {
+      document.title = `Chapitres · ${activeStudioProject.title || 'Nouvelle œuvre'}${suffix}`
+    } else if (page === 'studio-chapter-editor' && activeStudioChapter) {
+      document.title = `${activeStudioChapter.title || 'Chapitre'} · Éditeur${suffix}`
+    } else if (page === 'studio-pricing' && activeStudioProject) {
+      document.title = `Tarifs · ${activeStudioProject.title || 'Nouvelle œuvre'}${suffix}`
     } else if (page === 'trust') {
       document.title = uiCopy.footerInfo + suffix
     } else {
       document.title = '404' + suffix
     }
-  }, [page, selectedWork, creatorName])
+  }, [page, selectedWork, creatorName, activeStudioProject, activeStudioChapter])
 
   useEffect(() => {
     const onPopState = () => {
-      const next = parseRoute(allWorks)
+      const next = parseRoute(allWorks, library.studioProjects)
       setPage(next.page)
       if (next.work) setSelectedWorkId(next.work.id)
       if (next.creatorName) setCreatorName(next.creatorName)
       if (next.trustTopic) setTrustTopic(next.trustTopic)
       if (next.discoverGenre) setDiscoverGenre(next.discoverGenre)
+      if (next.studioProjectId) setStudioProjectId(next.studioProjectId)
+      if (next.studioChapterId) setStudioChapterId(next.studioChapterId)
       setMenuOpen(false)
     }
     window.addEventListener('popstate', onPopState)
     return () => window.removeEventListener('popstate', onPopState)
-  }, [allWorks])
+  }, [allWorks, library.studioProjects])
 
   const pushPath = (url: string) => {
     if (window.location.pathname + window.location.search !== url) {
@@ -163,11 +276,9 @@ export default function App() {
 
   const goCreators = useCallback(() => {
     setMenuOpen(false)
-    setPage('home')
-    pushPath('/#creators')
-    window.requestAnimationFrame(() => {
-      document.getElementById('creators')?.scrollIntoView({ behavior: 'smooth' })
-    })
+    setPage('creators')
+    pushPath(CREATORS_PATH)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
   }, [])
 
   const goDiscover = useCallback((presetGenre = 'all') => {
@@ -211,10 +322,50 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }, [])
 
-  const goPublish = useCallback(() => {
+  const goStudioHome = useCallback(() => {
     setMenuOpen(false)
-    setPage('publish')
-    pushPath('/publier')
+    setPage('studio-home')
+    pushPath(STUDIO_HOME_PATH)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }, [])
+
+  const goStudioRules = useCallback(() => {
+    setMenuOpen(false)
+    setPage('studio-rules')
+    pushPath(STUDIO_RULES_PATH)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }, [])
+
+  const goStudioWork = useCallback((workId: string) => {
+    setMenuOpen(false)
+    setStudioProjectId(workId)
+    setPage('studio-work')
+    pushPath(studioWorkPath(workId))
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }, [])
+
+  const goStudioChapters = useCallback((workId: string) => {
+    setMenuOpen(false)
+    setStudioProjectId(workId)
+    setPage('studio-chapters')
+    pushPath(studioWorkChaptersPath(workId))
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }, [])
+
+  const goStudioChapterEditor = useCallback((workId: string, chapterId: string) => {
+    setMenuOpen(false)
+    setStudioProjectId(workId)
+    setStudioChapterId(chapterId)
+    setPage('studio-chapter-editor')
+    pushPath(studioChapterEditorPath(workId, chapterId))
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }, [])
+
+  const goStudioPricing = useCallback((workId: string) => {
+    setMenuOpen(false)
+    setStudioProjectId(workId)
+    setPage('studio-pricing')
+    pushPath(studioWorkPricingPath(workId))
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }, [])
 
@@ -248,7 +399,7 @@ export default function App() {
           onGoDiscover={() => goDiscover('all')}
           onGoCreators={goCreators}
           onGoLibrary={goLibrary}
-          onGoPublish={goPublish}
+          onGoPublish={goStudioHome}
         />
       )}
 
@@ -260,8 +411,10 @@ export default function App() {
             onOpenWork={openWork}
             onReadPreview={(work) => openReader(work, 1)}
             onOpenDiscover={(genre) => goDiscover(genre ?? 'all')}
+            onOpenCreators={goCreators}
             onOpenCreator={openCreator}
-            onOpenPublish={goPublish}
+            onOpenPublish={goStudioHome}
+            onOpenStudioRules={goStudioRules}
           />
         )}
 
@@ -272,6 +425,16 @@ export default function App() {
             unlockedIds={library.unlockedIds}
             initialGenre={discoverGenre}
             onOpenWork={openWork}
+          />
+        )}
+
+        {page === 'creators' && (
+          <CreatorsPage
+            works={allWorks}
+            followedCreators={library.followedCreators}
+            onToggleFollow={library.toggleFollowCreator}
+            onOpenCreator={openCreator}
+            onOpenStudio={goStudioHome}
           />
         )}
 
@@ -313,7 +476,7 @@ export default function App() {
             isFollowing={library.followedCreators.includes(creatorName)}
             unlockedIds={library.unlockedIds}
             onToggleFollow={library.toggleFollowCreator}
-            onBackCatalog={() => goDiscover('all')}
+            onBackCreators={goCreators}
             onOpenWork={openWork}
           />
         )}
@@ -332,28 +495,107 @@ export default function App() {
           />
         )}
 
-        {page === 'publish' && (
-          <PublishPage
+        {/* DEDICATED CREATOR STUDIO PAGES (1 page = 1 function) */}
+        {page === 'studio-home' && (
+          <StudioDashboardPage
             projects={library.studioProjects}
             storageWarning={library.storageWarning}
             onCreateProject={library.createStudioProject}
+            onOpenWorkEditor={goStudioWork}
+            onOpenWorkChapters={goStudioChapters}
+            onOpenWorkPricing={goStudioPricing}
+            onOpenRules={goStudioRules}
+            onOpenPublicWork={openWork}
+          />
+        )}
+
+        {page === 'studio-rules' && (
+          <StudioRulesPage
+            onBackDashboard={goStudioHome}
+            onCreateProjectAndOpen={() => {
+              const created = library.createStudioProject()
+              goStudioWork(created.id)
+            }}
+          />
+        )}
+
+        {page === 'studio-work' && activeStudioProject && (
+          <StudioWorkDetailsPage
+            key={activeStudioProject.id}
+            project={activeStudioProject}
+            canDelete={library.studioProjects.length > 1}
+            storageWarning={library.storageWarning}
             onUpdateProject={library.updateStudioProject}
             onDeleteProject={library.deleteStudioProject}
+            onGoDashboard={goStudioHome}
+            onGoDetails={goStudioWork}
+            onGoChapters={goStudioChapters}
+            onGoPricing={goStudioPricing}
+            onOpenPublicWork={openWork}
+            onOpenReader={(work, startPage) => openReader(work, startPage ?? 1, 0)}
+          />
+        )}
+
+        {page === 'studio-chapters' && activeStudioProject && (
+          <StudioChaptersListPage
+            key={activeStudioProject.id}
+            project={activeStudioProject}
+            onUpdateProject={library.updateStudioProject}
             onAddChapter={library.addChapter}
             onUpdateChapter={library.updateChapter}
             onDeleteChapter={library.deleteChapter}
             onMoveChapter={library.moveChapter}
+            onGoDashboard={goStudioHome}
+            onGoDetails={goStudioWork}
+            onGoChapters={goStudioChapters}
+            onGoPricing={goStudioPricing}
+            onOpenChapterEditor={goStudioChapterEditor}
+            onOpenPublicWork={openWork}
+            onOpenReader={(work, startPage) => openReader(work, startPage ?? 1, 0)}
+          />
+        )}
+
+        {page === 'studio-chapter-editor' && activeStudioProject && activeStudioChapter && (
+          <StudioChapterEditorPage
+            key={`${activeStudioProject.id}-${activeStudioChapter.id}`}
+            project={activeStudioProject}
+            chapter={activeStudioChapter}
+            storageWarning={library.storageWarning}
+            onUpdateProject={library.updateStudioProject}
+            onUpdateChapter={library.updateChapter}
             onAddPlates={library.addPlatesToChapter}
             onMovePlate={library.movePlate}
             onDeletePlate={library.deletePlate}
-            onOpenWork={openWork}
+            onGoDashboard={goStudioHome}
+            onGoDetails={goStudioWork}
+            onGoChapters={goStudioChapters}
+            onGoPricing={goStudioPricing}
+            onOpenChapterEditor={goStudioChapterEditor}
+            onOpenPublicWork={openWork}
+            onOpenReader={(work, startPage) => openReader(work, startPage ?? 1, 0)}
+          />
+        )}
+
+        {page === 'studio-pricing' && activeStudioProject && (
+          <StudioWorkPricingPage
+            key={activeStudioProject.id}
+            project={activeStudioProject}
+            onUpdateProject={library.updateStudioProject}
+            onRevisePricing={library.reviseProjectPricing}
+            onGoDashboard={goStudioHome}
+            onGoDetails={goStudioWork}
+            onGoChapters={goStudioChapters}
+            onGoPricing={goStudioPricing}
+            onOpenPublicWork={openWork}
             onOpenReader={(work, startPage) => openReader(work, startPage ?? 1, 0)}
           />
         )}
 
         {page === 'trust' && <TrustCenter topic={trustTopic} onBack={goHome} />}
 
-        {page === 'not-found' && (
+        {(page === 'not-found' ||
+          ((page === 'studio-work' || page === 'studio-chapters' || page === 'studio-pricing') && !activeStudioProject) ||
+          (page === 'studio-chapter-editor' && (!activeStudioProject || !activeStudioChapter))) && (
           <section className="not-found-page">
             <span className="section-kicker">{t.notFoundKicker}</span>
             <h1>{t.notFoundTitle}</h1>
@@ -372,7 +614,7 @@ export default function App() {
           onGoDiscover={() => goDiscover('all')}
           onGoCreators={goCreators}
           onGoLibrary={goLibrary}
-          onGoPublish={goPublish}
+          onGoPublish={goStudioHome}
           onOpenTrust={openTrust}
         />
       )}

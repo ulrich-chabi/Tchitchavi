@@ -17,7 +17,7 @@ try {
 }
 
 const base = siteUrl.href.replace(/\/$/, '')
-const urls = [new URL('/', base).href, new URL('/decouvrir', base).href]
+const urls = [new URL('/', base).href, new URL('/decouvrir', base).href, new URL('/createurs', base).href]
 const entries = urls.map((loc) => `  <url><loc>${loc}</loc></url>`).join('\n')
 const sitemap = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries}\n</urlset>\n`
 const outputDir = resolve('dist')

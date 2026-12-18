@@ -1,11 +1,13 @@
 import { useCallback, useMemo, useState } from 'react'
-import { COVER_PRESETS, type Work } from '../data/demoWorks'
+import { COVER_PRESETS, type PricingModel, type SubscriptionCadence, type Work } from '../data/demoWorks'
 import {
   DEFAULT_STUDIO_PROJECTS,
   studioProjectToWork,
+  type PriceRevision,
   type StudioChapter,
   type StudioPlate,
   type StudioProject,
+  type SubscriberPricePolicy,
 } from '../data/studioTypes'
 
 export type ReadingProgressEntry = {
@@ -60,6 +62,8 @@ function loadState(): PersistedLibrary {
             ...proj,
             pricingModel: proj.pricingModel ?? (proj.price <= 0 ? 'free' : 'purchase'),
             subscriptionCadence: proj.subscriptionCadence ?? 'daily-1',
+            subscriberPricePolicy: proj.subscriberPricePolicy ?? 'notice-30d',
+            priceHistory: Array.isArray(proj.priceHistory) ? proj.priceHistory : [],
           }))
         : DEFAULT_STUDIO_PROJECTS
     return {
@@ -159,6 +163,8 @@ export function useLibraryState() {
       pricingModel: 'subscription',
       price: 2.49,
       subscriptionCadence: 'daily-1',
+      subscriberPricePolicy: 'notice-30d',
+      priceHistory: [],
       summary: '',
       coverImage: preset.src,
       accentHex: preset.accent,
@@ -191,6 +197,60 @@ export function useLibraryState() {
       ),
     }))
   }, [commitState])
+
+  const reviseProjectPricing = useCallback(
+    (
+      projectId: string,
+      input: {
+        pricingModel: PricingModel
+        price: number
+        subscriptionCadence: SubscriptionCadence
+        reason: string
+        subscriberPolicy?: SubscriberPricePolicy
+      },
+    ) => {
+      commitState((prev) => ({
+        ...prev,
+        studioProjects: prev.studioProjects.map((p) => {
+          if (p.id !== projectId) return p
+          const cleanPrice = input.pricingModel === 'free' ? 0 : Math.max(0, Math.round(input.price * 100) / 100)
+          const hasChanged =
+            p.pricingModel !== input.pricingModel ||
+            Math.round(p.price * 100) !== Math.round(cleanPrice * 100) ||
+            (input.pricingModel === 'subscription' && p.subscriptionCadence !== input.subscriptionCadence)
+
+          const now = Date.now()
+          const nextHistory = [...(p.priceHistory ?? [])]
+          if (p.status === 'published' && hasChanged) {
+            const revision: PriceRevision = {
+              id: `rev-${now}`,
+              changedAt: now,
+              previousModel: p.pricingModel,
+              previousPrice: p.price,
+              previousCadence: p.pricingModel === 'subscription' ? p.subscriptionCadence : undefined,
+              nextModel: input.pricingModel,
+              nextPrice: cleanPrice,
+              nextCadence: input.pricingModel === 'subscription' ? input.subscriptionCadence : undefined,
+              reason: input.reason.trim() || 'Ajustement tarifaire par le créateur',
+              subscriberPolicy: input.subscriberPolicy,
+            }
+            nextHistory.unshift(revision)
+          }
+
+          return {
+            ...p,
+            pricingModel: input.pricingModel,
+            price: cleanPrice,
+            subscriptionCadence: input.subscriptionCadence,
+            subscriberPricePolicy: input.subscriberPolicy ?? p.subscriberPricePolicy ?? 'notice-30d',
+            priceHistory: nextHistory,
+            updatedAt: now,
+          }
+        }),
+      }))
+    },
+    [commitState],
+  )
 
   const deleteStudioProject = useCallback((projectId: string) => {
     commitState((prev) => ({
@@ -353,6 +413,7 @@ export function useLibraryState() {
     updateReaderPrefs,
     createStudioProject,
     updateStudioProject,
+    reviseProjectPricing,
     deleteStudioProject,
     addChapter,
     updateChapter,

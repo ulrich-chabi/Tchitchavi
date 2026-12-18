@@ -89,22 +89,27 @@ test('SPA deployment rewrites exist for Vercel, Netlify, and Cloudflare Pages', 
 })
 
 test('primary, footer, and trust navigation use addressable links', async () => {
-  const [routing, header, footer, home, trust] = await Promise.all([
+  const [routing, header, footer, home, trust, creatorsPage] = await Promise.all([
     read('src/lib/routing.ts'),
     read('src/components/SiteHeader.tsx'),
     read('src/components/SiteFooter.tsx'),
     read('src/pages/HomePage.tsx'),
     read('src/components/TrustCenter.tsx'),
+    read('src/pages/CreatorsPage.tsx'),
   ])
-  for (const path of ['/conditions', '/remboursements', '/confidentialite', '/cookies', '/regles-contenu', '/droits-auteur', '/createurs']) {
-    assert.ok(routing.includes(`'${path}'`), `trust route ${path} must have a stable path`)
+  for (const path of ['/conditions', '/remboursements', '/confidentialite', '/cookies', '/regles-contenu', '/droits-auteur', '/guide-createurs', '/createurs', '/devenir-createur', '/devenir-createur/regles']) {
+    assert.ok(routing.includes(`'${path}'`), `route ${path} must have a stable path`)
   }
   assert.match(header, /href="\/decouvrir"/)
+  assert.match(header, /href=\{CREATORS_PATH\}/)
+  assert.doesNotMatch(header, /\/#creators/, 'Creators link must open dedicated /createurs page, not a home anchor')
+  assert.doesNotMatch(footer, /\/#creators/, 'Footer Creators link must open dedicated /createurs page')
   assert.match(header, /className="brand"[\s\S]*?href="\/"/)
   assert.match(footer, /href=\{trustPaths\[topic\]\}/)
   assert.match(trust, /<a className="back-link" href="\/"/)
-  assert.match(home, /id="creators"/)
+  assert.match(home, /CREATORS_PATH/)
   assert.match(home, /className="creator-spotlight-card"/)
+  assert.match(creatorsPage, /creators-directory-grid/)
   assert.match(routing, /\/\?createur=/)
 })
 
@@ -151,12 +156,21 @@ test('dark mode keeps high-contrast ink on gold/demo accents, avatars never squi
   assert.match(css, /dialog\.tc-dialog:modal\s*\{[^}]*overscroll-behavior:\s*contain/)
   assert.ok(logo.includes('Afrocomics') && !logo.includes('lightning'), 'logo SVG should be Afrocomics AC emblem without lightning')
   assert.doesNotMatch(header, /onToggleLanguage/, 'header must not include a manual language switcher')
-  const studioSource = await read('src/components/CreatorStudio.tsx')
-  assert.match(studioSource, /extractPdfToPlates/, 'creator studio must convert real PDF files into plates')
-  assert.match(studioSource, /validateCreatorPricing/, 'creator studio must enforce Web Label pricing standards')
-  assert.match(studioSource, /step=\{0\.01\}/, 'price input must allow .99 decimal prices')
-  assert.match(studioSource, /exportPlatesToPdf/, 'creator studio must expose real PDF export')
-  assert.doesNotMatch(studioSource, /Atelier IA|ai-assisted|Gemini/i, 'site UI must not contain AI generation tools')
+  const [chapterEditor, pricingPage, studioTypes, studioDashboard] = await Promise.all([
+    read('src/pages/studio/StudioChapterEditorPage.tsx'),
+    read('src/pages/studio/StudioWorkPricingPage.tsx'),
+    read('src/data/studioTypes.ts'),
+    read('src/pages/studio/StudioDashboardPage.tsx'),
+  ])
+  assert.match(chapterEditor, /extractPdfToPlates/, 'chapter editor must convert real PDF files into plates')
+  assert.match(chapterEditor, /exportPlatesToPdf/, 'chapter editor must expose real PDF export')
+  assert.match(pricingPage, /validateCreatorPricing/, 'pricing page must validate numeric prices without ceiling')
+  assert.match(pricingPage, /step=\{0\.01\}/, 'price input must allow .99 decimal prices')
+  assert.match(pricingPage, /onRevisePricing/, 'pricing page must support post-launch price revisions')
+  assert.match(pricingPage, /Historique des révisions tarifaires/, 'pricing page must show revision history')
+  assert.doesNotMatch(studioTypes, /PURCHASE_PRICE_BOUNDS|maxEur/, 'creator pricing must have no upper ceiling')
+  assert.match(studioDashboard, /STUDIO_RULES_PATH/, 'studio dashboard must link to dedicated rules page')
+  assert.doesNotMatch(chapterEditor + pricingPage + studioDashboard, /Atelier IA|ai-assisted|Gemini/i, 'site UI must not contain AI generation tools')
   assert.match(await read('src/data/i18n.ts'), /navPublish:\s*'Devenir créateur'/)
   assert.match(await read('src/App.tsx'), /return 'light'/, 'light mode must be the default theme')
   assert.match(await read('src/components/SiteFooter.tsx'), /Web Label/)

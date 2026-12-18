@@ -2,6 +2,10 @@ import type { MouseEvent } from 'react'
 import type { TrustTopic } from '../components/TrustCenter'
 import type { Work } from '../data/demoWorks'
 
+export const CREATORS_PATH = '/createurs'
+export const STUDIO_HOME_PATH = '/devenir-createur'
+export const STUDIO_RULES_PATH = '/devenir-createur/regles'
+
 export const trustPaths: Record<TrustTopic, string> = {
   terms: '/conditions',
   refunds: '/remboursements',
@@ -9,7 +13,7 @@ export const trustPaths: Record<TrustTopic, string> = {
   cookies: '/cookies',
   content: '/regles-contenu',
   copyright: '/droits-auteur',
-  creator: '/createurs',
+  creator: '/guide-createurs',
 }
 
 export const trustTopicByPath = Object.fromEntries(
@@ -33,6 +37,22 @@ export function workPath(work: Pick<Work, 'id' | 'title'>): string {
 
 export function creatorPath(name: string): string {
   return `/?createur=${encodeURIComponent(name)}`
+}
+
+export function studioWorkPath(workId: string): string {
+  return `${STUDIO_HOME_PATH}/oeuvre/${encodeURIComponent(workId)}`
+}
+
+export function studioWorkChaptersPath(workId: string): string {
+  return `${STUDIO_HOME_PATH}/oeuvre/${encodeURIComponent(workId)}/chapitres`
+}
+
+export function studioChapterEditorPath(workId: string, chapterId: string): string {
+  return `${STUDIO_HOME_PATH}/oeuvre/${encodeURIComponent(workId)}/chapitres/${encodeURIComponent(chapterId)}`
+}
+
+export function studioWorkPricingPath(workId: string): string {
+  return `${STUDIO_HOME_PATH}/oeuvre/${encodeURIComponent(workId)}/tarifs`
 }
 
 export function followInternalLink(event: MouseEvent<HTMLAnchorElement>, navigate: () => void) {

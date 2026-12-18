@@ -1,4 +1,5 @@
 import { COVER_PRESETS, type PricingModel, type SubscriptionCadence, type Work } from './demoWorks'
+import { formatWorkPrice } from './i18n'
 
 export type StudioPlate = {
   id: string
@@ -19,6 +20,21 @@ export type StudioChapter = {
   updatedAt: number
 }
 
+export type SubscriberPricePolicy = 'notice-30d' | 'grandfather-existing' | 'immediate-drop'
+
+export type PriceRevision = {
+  id: string
+  changedAt: number
+  previousModel: PricingModel
+  previousPrice: number
+  previousCadence?: SubscriptionCadence
+  nextModel: PricingModel
+  nextPrice: number
+  nextCadence?: SubscriptionCadence
+  reason: string
+  subscriberPolicy?: SubscriberPricePolicy
+}
+
 export type StudioProject = {
   id: string
   title: string
@@ -27,6 +43,8 @@ export type StudioProject = {
   pricingModel: PricingModel
   price: number
   subscriptionCadence: SubscriptionCadence
+  subscriberPricePolicy?: SubscriberPricePolicy
+  priceHistory?: PriceRevision[]
   summary: string
   coverImage: string
   accentHex: string
@@ -35,107 +53,87 @@ export type StudioProject = {
   updatedAt: number
 }
 
-export type CadenceRule = {
+export type CadenceOption = {
   id: SubscriptionCadence
   label: string
   shortLabel: string
-  minEur: number
-  maxEur: number
-  recommendedEur: number
+  suggestedEur: number
 }
 
-export const SUBSCRIPTION_CADENCE_RULES: CadenceRule[] = [
+export const SUBSCRIPTION_CADENCE_OPTIONS: CadenceOption[] = [
   {
     id: 'unlimited',
     label: 'Accès illimité (tous les chapitres publiés)',
     shortLabel: 'Accès illimité',
-    minEur: 0.99,
-    maxEur: 4.99,
-    recommendedEur: 2.99,
+    suggestedEur: 2.99,
   },
   {
     id: 'daily-1',
     label: '1 chapitre débloqué par jour',
     shortLabel: '1 chapitre / jour',
-    minEur: 0.99,
-    maxEur: 3.99,
-    recommendedEur: 2.49,
+    suggestedEur: 2.49,
   },
   {
     id: 'weekly-3',
     label: '3 chapitres par semaine',
     shortLabel: '3 chapitres / semaine',
-    minEur: 0.99,
-    maxEur: 2.99,
-    recommendedEur: 1.99,
+    suggestedEur: 1.99,
   },
   {
     id: 'weekly-1',
     label: '1 chapitre par semaine',
     shortLabel: '1 chapitre / semaine',
-    minEur: 0.99,
-    maxEur: 1.99,
-    recommendedEur: 1.49,
+    suggestedEur: 1.49,
   },
 ]
-
-export const PURCHASE_PRICE_BOUNDS = { minEur: 0.99, maxEur: 9.99 } as const
 
 export type PriceValidationResult = {
   valid: boolean
   reason?: string
-  maxAllowed?: number
 }
 
 export function getCadenceLabel(cadence?: SubscriptionCadence): string {
-  return SUBSCRIPTION_CADENCE_RULES.find((r) => r.id === cadence)?.shortLabel ?? 'Accès illimité'
+  return SUBSCRIPTION_CADENCE_OPTIONS.find((r) => r.id === cadence)?.shortLabel ?? 'Accès illimité'
 }
 
-export function validateCreatorPricing(
+export function getSubscriberPolicyLabel(policy?: SubscriberPricePolicy): string {
+  if (policy === 'grandfather-existing') {
+    return 'Ancien tarif maintenu pour les abonnés déjà inscrits (nouveau tarif pour les nouveaux lecteurs)'
+  }
+  if (policy === 'immediate-drop') {
+    return 'Baisse appliquée immédiatement aux nouveaux lecteurs et au prochain renouvellement'
+  }
+  return 'Préavis de 30 jours envoyé aux abonnés actuels avant application au renouvellement'
+}
+
+export function formatPricingSummary(
   pricingModel: PricingModel,
   price: number,
-  cadence: SubscriptionCadence,
-): PriceValidationResult {
+  cadence?: SubscriptionCadence,
+): string {
+  if (pricingModel === 'free' || price <= 0) return 'Gratuit'
+  if (pricingModel === 'subscription') {
+    return `${formatWorkPrice(price)} / mois · ${getCadenceLabel(cadence)}`
+  }
+  return `${formatWorkPrice(price)} · Achat définitif`
+}
+
+/**
+ * Tarification 100 % libre : aucun plafond imposé au créateur.
+ * Seule vérification technique : un tarif payant doit être strictement positif (>= 0,01 €).
+ */
+export function validateCreatorPricing(pricingModel: PricingModel, price: number): PriceValidationResult {
   if (pricingModel === 'free') {
     return { valid: true }
   }
-
   const rounded = Math.round(price * 100) / 100
-
-  if (pricingModel === 'purchase') {
-    if (rounded < PURCHASE_PRICE_BOUNDS.minEur) {
-      return {
-        valid: false,
-        reason: `Le tarif minimum d’un achat définitif est de ${PURCHASE_PRICE_BOUNDS.minEur.toFixed(2).replace('.', ',')} € (ou choisissez le mode Gratuit).`,
-        maxAllowed: PURCHASE_PRICE_BOUNDS.maxEur,
-      }
-    }
-    if (rounded > PURCHASE_PRICE_BOUNDS.maxEur) {
-      return {
-        valid: false,
-        reason: `Tarif refusé par les standards Web Label : un achat définitif ne peut pas dépasser ${PURCHASE_PRICE_BOUNDS.maxEur.toFixed(2).replace('.', ',')} € afin de rester accessible aux lecteurs.`,
-        maxAllowed: PURCHASE_PRICE_BOUNDS.maxEur,
-      }
-    }
-    return { valid: true, maxAllowed: PURCHASE_PRICE_BOUNDS.maxEur }
-  }
-
-  const rule = SUBSCRIPTION_CADENCE_RULES.find((r) => r.id === cadence) ?? SUBSCRIPTION_CADENCE_RULES[0]
-  if (rounded < rule.minEur) {
+  if (!Number.isFinite(rounded) || rounded < 0.01) {
     return {
       valid: false,
-      reason: `Le tarif minimum d’un abonnement est de ${rule.minEur.toFixed(2).replace('.', ',')} € / mois.`,
-      maxAllowed: rule.maxEur,
+      reason: 'Indiquez un tarif supérieur à 0 € (ou sélectionnez le mode Gratuit).',
     }
   }
-  if (rounded > rule.maxEur) {
-    return {
-      valid: false,
-      reason: `Tarif hors standards Afrocomics : pour « ${rule.shortLabel} », le plafond autorisé par Web Label est de ${rule.maxEur.toFixed(2).replace('.', ',')} € / mois. Baissez le tarif ou offrez un rythme d’accès plus généreux.`,
-      maxAllowed: rule.maxEur,
-    }
-  }
-  return { valid: true, maxAllowed: rule.maxEur }
+  return { valid: true }
 }
 
 export const DEFAULT_STUDIO_PROJECTS: StudioProject[] = [
@@ -147,6 +145,8 @@ export const DEFAULT_STUDIO_PROJECTS: StudioProject[] = [
     pricingModel: 'subscription',
     price: 2.49,
     subscriptionCadence: 'daily-1',
+    subscriberPricePolicy: 'notice-30d',
+    priceHistory: [],
     summary:
       'Une jeune cartographe découvre un phare oublié qui projette la carte d’îles invisibles à chaque marée haute.',
     coverImage: COVER_PRESETS[2].src,
@@ -201,9 +201,9 @@ export function studioProjectToWork(project: StudioProject): Work {
     subscriptionCadence: project.pricingModel === 'subscription' ? project.subscriptionCadence : undefined,
     chapters: Math.max(1, effectiveChapters.length),
     pages: Math.max(1, totalPlates),
-    description: project.summary.trim() || 'Une nouvelle œuvre publiée depuis le Studio Créateur Afrocomics.',
+    description: project.summary.trim() || 'Une nouvelle œuvre publiée depuis l’Espace Créateur Afrocomics.',
     longDescription:
-      project.summary.trim() || 'Œuvre créée et organisée depuis le Studio Créateur Afrocomics (prototype N1).',
+      project.summary.trim() || 'Œuvre créée et organisée depuis l’Espace Créateur Afrocomics (prototype N1).',
     art: 'coral',
     mark: '✦',
     coverImage: project.coverImage || COVER_PRESETS[0].src,

@@ -1,5 +1,5 @@
 import { uiCopy } from '../data/i18n'
-import { followInternalLink, trustPaths } from '../lib/routing'
+import { CREATORS_PATH, followInternalLink, STUDIO_HOME_PATH, trustPaths } from '../lib/routing'
 import { BrandLogo } from './BrandLogo'
 import type { TrustTopic } from './TrustCenter'
 
@@ -50,13 +50,13 @@ export function SiteFooter({
             <a href="/decouvrir" onClick={(e) => followInternalLink(e, onGoDiscover)}>
               {t.navSearch}
             </a>
-            <a href="/#creators" onClick={(e) => followInternalLink(e, onGoCreators)}>
+            <a href={CREATORS_PATH} onClick={(e) => followInternalLink(e, onGoCreators)}>
               {t.navCreators}
             </a>
             <a href="/bibliotheque" onClick={(e) => followInternalLink(e, onGoLibrary)}>
               {t.navLibrary}
             </a>
-            <a href="/publier" onClick={(e) => followInternalLink(e, onGoPublish)}>
+            <a href={STUDIO_HOME_PATH} onClick={(e) => followInternalLink(e, onGoPublish)}>
               {t.navPublish}
             </a>
           </div>

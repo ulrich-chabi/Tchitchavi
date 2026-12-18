@@ -3,7 +3,15 @@ import { useState, type CSSProperties } from 'react'
 import { WorkCard } from '../components/WorkCard'
 import { demoCreators, HERO_SPOTLIGHT_IDS, type Work } from '../data/demoWorks'
 import { formatWorkPrice, uiCopy } from '../data/i18n'
-import { creatorPath, followInternalLink, genreClass, workPath } from '../lib/routing'
+import {
+  creatorPath,
+  CREATORS_PATH,
+  followInternalLink,
+  genreClass,
+  STUDIO_HOME_PATH,
+  STUDIO_RULES_PATH,
+  workPath,
+} from '../lib/routing'
 
 type HomePageProps = {
   works: Work[]
@@ -11,8 +19,10 @@ type HomePageProps = {
   onOpenWork: (work: Work) => void
   onReadPreview: (work: Work) => void
   onOpenDiscover: (presetGenre?: string) => void
+  onOpenCreators: () => void
   onOpenCreator: (name: string) => void
   onOpenPublish: () => void
+  onOpenStudioRules: () => void
 }
 
 const GENRE_TILES = [
@@ -30,8 +40,10 @@ export function HomePage({
   onOpenWork,
   onReadPreview,
   onOpenDiscover,
+  onOpenCreators,
   onOpenCreator,
   onOpenPublish,
+  onOpenStudioRules,
 }: HomePageProps) {
   const t = uiCopy
   const spotlightWorks = HERO_SPOTLIGHT_IDS
@@ -43,7 +55,7 @@ export function HomePage({
 
   const trendingWorks = works.slice(0, 5)
   const latestWorks = works.slice(5, 11)
-  const spotlightCreators = demoCreators.slice(0, 6).map((creator) => ({
+  const spotlightCreators = demoCreators.slice(0, 3).map((creator) => ({
     ...creator,
     count: works.filter((w) => w.creator === creator.name).length,
   }))
@@ -279,8 +291,8 @@ export function HomePage({
         </div>
       </section>
 
-      {/* 5. CREATORS SPOTLIGHT — sober, zero screaming country banner */}
-      <section className="tc-section" id="creators">
+      {/* 5. CREATORS PREVIEW — compact 3-card doorway to dedicated /createurs page */}
+      <section className="tc-section">
         <div className="tc-container">
           <div className="section-header">
             <div>
@@ -290,10 +302,10 @@ export function HomePage({
             </div>
             <a
               className="section-link"
-              href="/decouvrir"
-              onClick={(e) => followInternalLink(e, () => onOpenDiscover())}
+              href={CREATORS_PATH}
+              onClick={(e) => followInternalLink(e, onOpenCreators)}
             >
-              {t.seeFullCatalog}
+              {t.seeAllCreators}
               <ArrowRight size={16} aria-hidden="true" />
             </a>
           </div>
@@ -323,7 +335,7 @@ export function HomePage({
         </div>
       </section>
 
-      {/* 6. CREATOR CALLOUT */}
+      {/* 6. CREATOR CALLOUT — clean gateway to dedicated /devenir-createur workspace */}
       <section className="tc-section tc-section--bottom-callout">
         <div className="tc-container">
           <div className="publish-callout">
@@ -333,32 +345,24 @@ export function HomePage({
                 <h2>{t.publishBannerTitle}</h2>
                 <p className="publish-callout-sub">{t.publishBannerSub}</p>
               </div>
-              <a
-                href="/publier"
-                className="btn-gold"
-                onClick={(e) => followInternalLink(e, onOpenPublish)}
-              >
-                <Sparkles size={17} aria-hidden="true" />
-                {t.publishCta}
-              </a>
-            </div>
-
-            <div className="publish-steps">
-              <article className="publish-step">
-                <span className="publish-step-num">01</span>
-                <h3>{t.publishStep1Title}</h3>
-                <p>{t.publishStep1Body}</p>
-              </article>
-              <article className="publish-step">
-                <span className="publish-step-num">02</span>
-                <h3>{t.publishStep2Title}</h3>
-                <p>{t.publishStep2Body}</p>
-              </article>
-              <article className="publish-step">
-                <span className="publish-step-num">03</span>
-                <h3>{t.publishStep3Title}</h3>
-                <p>{t.publishStep3Body}</p>
-              </article>
+              <div className="publish-callout-actions">
+                <a
+                  href={STUDIO_HOME_PATH}
+                  className="btn-gold"
+                  onClick={(e) => followInternalLink(e, onOpenPublish)}
+                >
+                  <Sparkles size={17} aria-hidden="true" />
+                  {t.publishCta}
+                </a>
+                <a
+                  href={STUDIO_RULES_PATH}
+                  className="btn-secondary"
+                  onClick={(e) => followInternalLink(e, onOpenStudioRules)}
+                >
+                  Comment ça marche
+                  <ArrowRight size={15} aria-hidden="true" />
+                </a>
+              </div>
             </div>
           </div>
         </div>
