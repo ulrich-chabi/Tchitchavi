@@ -2,13 +2,16 @@ import { ArrowDown, ArrowRight, ArrowUp, CheckCircle2, Lock, Plus, Trash2, Unloc
 import { useState } from 'react'
 import { StudioWorkHeader } from '../../components/StudioWorkHeader'
 import type { Work } from '../../data/demoWorks'
-import { validateCreatorPricing, type StudioChapter, type StudioProject } from '../../data/studioTypes'
+import { validateCreatorPricing, type StudioChapter, type StudioProject, type StudioWorkStatus } from '../../data/studioTypes'
 import { followInternalLink, studioChapterEditorPath } from '../../lib/routing'
 
 type StudioChaptersListPageProps = {
   project: StudioProject
-  onUpdateProject: (projectId: string, patch: Partial<StudioProject>) => void
-  onAddChapter: (projectId: string) => StudioChapter
+  onUpdateProject: (
+    projectId: string,
+    patch: Partial<StudioProject>,
+  ) => Promise<{ status?: StudioWorkStatus; error: string | null }>
+  onAddChapter: (projectId: string) => Promise<StudioChapter>
   onUpdateChapter: (projectId: string, chapterId: string, patch: Partial<StudioChapter>) => void
   onDeleteChapter: (projectId: string, chapterId: string) => void
   onMoveChapter: (projectId: string, chapterId: string, dir: -1 | 1) => void
@@ -38,13 +41,21 @@ export function StudioChaptersListPage({
 }: StudioChaptersListPageProps) {
   const [feedback, setFeedback] = useState<{ kind: 'ok' | 'warn'; text: string } | null>(null)
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
+  const [addingChapter, setAddingChapter] = useState(false)
 
-  const handleAddChapter = () => {
-    const created = onAddChapter(project.id)
-    onOpenChapterEditor(project.id, created.id)
+  const handleAddChapter = async () => {
+    setAddingChapter(true)
+    try {
+      const created = await onAddChapter(project.id)
+      onOpenChapterEditor(project.id, created.id)
+    } catch (err) {
+      setFeedback({ kind: 'warn', text: err instanceof Error ? err.message : 'Ajout impossible.' })
+    } finally {
+      setAddingChapter(false)
+    }
   }
 
-  const handlePublish = () => {
+  const handlePublish = async () => {
     if (!project.title.trim() || !project.creator.trim()) {
       setFeedback({ kind: 'warn', text: 'Complétez le titre et le créateur dans la section Fiche avant de publier.' })
       return
@@ -58,11 +69,15 @@ export function StudioChaptersListPage({
       setFeedback({ kind: 'warn', text: 'Importez au moins une planche dans un chapitre avant de publier.' })
       return
     }
-    const updatedChapters = project.chapters.some((ch) => ch.status === 'published')
-      ? project.chapters
-      : project.chapters.map((ch, idx) => (idx === 0 ? { ...ch, status: 'published' as const } : ch))
-    onUpdateProject(project.id, { status: 'published', chapters: updatedChapters })
-    setFeedback({ kind: 'ok', text: 'Œuvre publiée ! Les chapitres marqués Brouillon restent privés.' })
+    const desired: StudioWorkStatus = project.firstApprovedAt ? 'published' : 'pending_review'
+    const res = await onUpdateProject(project.id, { status: desired })
+    if (res.error) {
+      setFeedback({ kind: 'warn', text: res.error })
+    } else if (res.status === 'pending_review' || desired === 'pending_review') {
+      setFeedback({ kind: 'ok', text: 'Œuvre transmise à Web Label pour sa 1re validation unique !' })
+    } else {
+      setFeedback({ kind: 'ok', text: 'Œuvre publiée ! Les chapitres marqués Brouillon restent privés.' })
+    }
   }
 
   return (
@@ -74,7 +89,7 @@ export function StudioChaptersListPage({
         onGoDetails={onGoDetails}
         onGoChapters={onGoChapters}
         onGoPricing={onGoPricing}
-        onPublishProject={handlePublish}
+        onPublishProject={() => void handlePublish()}
         onOpenWork={onOpenPublicWork}
         onOpenReader={onOpenReader}
       />
@@ -115,9 +130,14 @@ export function StudioChaptersListPage({
                 <h2>Chapitres ({project.chapters.length})</h2>
                 <p>Organisez l’ordre de lecture, décidez ce qui reste en brouillon et ouvrez un chapitre pour importer ses images ou PDF.</p>
               </div>
-              <button type="button" className="btn-primary" onClick={handleAddChapter}>
+              <button
+                type="button"
+                className="btn-primary"
+                disabled={addingChapter}
+                onClick={() => void handleAddChapter()}
+              >
                 <Plus size={16} aria-hidden="true" />
-                Nouveau chapitre
+                {addingChapter ? 'Ajout…' : 'Nouveau chapitre'}
               </button>
             </div>
 

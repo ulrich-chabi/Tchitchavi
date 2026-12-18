@@ -5,8 +5,9 @@
   - **Entreprise mère :** **`WEB LABEL`** (logo ruban cyan → violet finalisé)
   - **Marque commerciale / Plateforme :** **`Afrocomics`** (*by Web Label*) — ancien nom de code dossier/dépôt : `Tchitchavi`
 - **Type(s) Workflow Digital HBI :** `SITE` (`10_SITES_WEB/Tchitchavi/`)
-- **Capacités actives :** `CAP-SEO` (en préparation N2/N3) · Backend/Auth/Paiements reportés en **N2**
-- **Niveau actuel :** **`N1 — Prototype & Exploration (UI / UX / Direction Artistique)`**
+- **Capacités actives :** `CAP-AUTH`, `CAP-DATA` (Supabase Postgres + RLS), `CAP-STORAGE` (bucket privé `work-pages` + URL signées 90 s), `CAP-PAYMENTS-SANDBOX` (`checkout-sandbox` serveur), `CAP-MODERATION` (file 1re validation Web Label `/admin`) · `CAP-SEO` (prêt N3)
+- **Niveau actuel :** **`N2 — Produit Test (Backend Supabase temps réel + Données synthétiques isolées)`**
+- **Backend Supabase N2 actif :** projet `afrocomics-n2` (`hghyxwtknvvmvlnittwk`), région **Paris (`eu-west-3`)**, URL `https://hghyxwtknvvmvlnittwk.supabase.co`
 - **Statut d’usage & Licences (P09) :** **`Commercialisable`** (100 % licences commerciales vérifiées : polices système natives `Georgia` & `system-ui`, `lucide-react` MIT, illustrations originales générées sur mesure, SVG `AC` maison)
 
 ---
@@ -20,7 +21,7 @@
   - **En-tête (`SiteHeader`) :** `Afrocomics.` seul, zéro sous-titre.
   - **Pied de page (`SiteFooter`) & Centre de confiance :** `Afrocomics.` + signature `BY WEB LABEL`.
 - **Langue :** **100 % français** avec `<html lang="fr">` et HTML sémantique propre (zéro sélecteur manuel FR/EN — les navigateurs modernes traduisent nativement).
-- **Stack technique & hébergement :** React 19, TypeScript, Vite 8, Tailwind CSS v4 + Design System CSS dédié (`src/App.css`, `src/index.css`), déployé automatiquement sur **Vercel** via `github.com/ulrich-chabi/Tchitchavi.git` (`main`). Backend Supabase existant conservé dans `supabase/` pour activation en **N2**.
+- **Stack technique & hébergement :** React 19, TypeScript, Vite 8, Tailwind CSS v4 + Design System CSS dédié (`src/App.css`, `src/index.css`), déployé automatiquement sur **Vercel** via `github.com/ulrich-chabi/Tchitchavi.git` (`main`). Backend **Supabase N2** en temps réel (`afrocomics-n2`, Paris `eu-west-3`) : Auth, Postgres + RLS strict + triggers serveur, Storage privé `work-pages`, et 3 Edge Functions (`get-chapter-pages`, `checkout-sandbox`, `admin-review-work`).
 
 ---
 
@@ -43,7 +44,11 @@
 - `[2026-12-17]` **Validation unique Web Label à la 1re mise en ligne :** chaque nouvelle œuvre est contrôlée une première fois par Web Label avant diffusion (qualité, anti-arnaque) ; les chapitres suivants et révisions tarifaires sont publiés directement.
 - `[2026-12-17]` **Suppression totale des formats :** plus de distinction `Scans / Manhua / Comics / One-Shot` ; le classement par **Genre** (`Action`, `Fantasy`, `Science-fiction`, `Aventure`, `Humour`, `Romance`) suffit amplement.
 - `[2026-12-17]` **Polices sobres d’origine :** retour aux polices sérieuses pré-refonte (`Georgia` + `system-ui, 'Segoe UI', sans-serif`) tout en conservant le design visuel et les couleurs actuelles.
-- `[2026-12-17]` **Full français sans sélecteur de langue (+ règle Workflow HBI) :** suppression du switch FR/EN (les navigateurs modernes traduisent nativement via `<html lang="fr">`) et ajout de cette règle permanente dans `00_SOCLE/PROPRIETAIRE/RESSOURCES_PERSO.md` et `10_SITES_WEB/00_GUIDE_SITE.md`.
+- `[2026-12-18]` **Validation N1 & Passage en N2 (choix propriétaires confirmés) :**
+  1. Projet Supabase dédié **`afrocomics-n2`** (`hghyxwtknvvmvlnittwk`, Paris `eu-west-3`) créé dans l’organisation `ulrich-chabi's Org`.
+  2. **Table rase propre du backend (v3.0 N2)** : remplacement des 26 anciennes migrations pré-refonte et 9 fonctions obsolètes (Webtoon/IA/MoMo) par un schéma Afrocomics N2 durci (RLS 100 %, helpers `private.*`, garde-fou serveur 1re validation Web Label, révisions tarifaires post-lancement + propagation préavis 30 j / baisse immédiate sur `subscriptions`, stockage privé `work-pages` + URL signées 90 s).
+  3. **Paiements & abonnements Sandbox serveur (`checkout-sandbox`)** : écriture réelle en base (`purchases` & `subscriptions`, `is_demo = true`) sans secret externe en N2, prêt pour bascule Stripe / PayPal en N3.
+  4. **Nouvelles pages dédiées (règle « 1 page = 1 fonction »)** : `/compte` (`AccountPage.tsx` — connexion, inscription, profil, gestion/résiliation abonnements) et `/admin` (`AdminModerationPage.tsx` — file de 1re validation Web Label réservée aux `role = 'admin'`).
 
 ---
 
@@ -81,14 +86,22 @@
     - Fin de chapitre dans le lecteur : bouton direct **`Chapitre suivant →`** sans empiler d’entrées parasites dans le Retour + sauvegarde exacte du numéro de chapitre repris depuis la fiche et Ma Bibliothèque.
     - Sécurisation en 2 temps (confirmation inline) avant suppression d’une œuvre ou d’un chapitre dans l’Espace Créateur.
     - Logo `AC` sans cadre extérieur (`BrandLogo.tsx`, `public/icon.svg`, `icon-512.png`, `icon-192.png`, `apple-touch-icon.png`).
-- **Prochaine grande étape (après validation propriétaire sur Vercel) :**
-  - [ ] Passage en **N2** (connexion Supabase, Auth, stockage privé planches `work-pages`, file de 1re validation Web Label, Stripe / PayPal sandbox + gestion des révisions tarifaires d’abonnements côté serveur).
+  - [x] **Afrocomics v3.0 — Passage en N2 (Backend Supabase temps réel complet & durci) :**
+    - Projet Supabase `afrocomics-n2` (`hghyxwtknvvmvlnittwk`, Paris `eu-west-3`) provisionné, migrations propres appliquées, seed synthétique `is_demo = true` chargé (`9` créateurs, `11` œuvres, `29` chapitres, `87` planches).
+    - **Sécurité vérifiée (Security & Performance Advisors Supabase : `0` erreur, `0` avertissement) :** RLS 100 % activé avec politiques `TO anon` séparées de `TO authenticated`, `GRANT UPDATE (display_name, preferred_currency)` empêchant l’auto-élévation de rôle, trigger serveur `enforce_work_moderation_guard()` bloquant le contournement de la 1re validation Web Label, trigger `propagate_subscription_price_revision()` propageant préavis 30 j / baisse immédiate sur abonnés actifs, bucket `work-pages` privé (lecture anonyme refusée).
+    - **3 Edge Functions déployées (`ACTIVE`) :** `get-chapter-pages` (vérification d’accès serveur + rate limit + URL signées 90 s), `checkout-sandbox` (prix serveur autoritaire + achat/abonnement/résiliation `is_demo = true`), `admin-review-work` (contrôle `role = 'admin'` + 1re approbation `first_approved_at` ou rejet motivé).
+    - **Frontend connecté & purgé :** 32 fichiers legacy pré-refonte supprimés, `AccountPage` (`/compte`) et `AdminModerationPage` (`/admin`) créés, `Studio`, `ReaderPage`, `CheckoutModal`, `LibraryPage`, `HomePage`, `CreatorsPage` branchés en temps réel sur Supabase.
+    - **Audit E2E temps réel & porte responsive `360 / 768 / 1440 px` (Clair + Sombre) :** 100 % PASS (`0` erreur console, `0` erreur HTTP >= 400, `0` débordement/rognage y compris tiroir mobile et `CheckoutModal` à `360 px`) — tous les flux validés en live : catalogue UUID anonyme, preview Ch. 1 vs paywall Ch. 2, auth réelle, blocage `/admin` pour non-admin, checkout sandbox + déblocage Ch. 2 + persistance favoris/abonnements, upload Studio vers `work-pages` privé + soumission `pending_review`, approbation `/admin` + parution live dans `/decouvrir`, révision tarifaire post-lancement sans re-modération, résiliation abonnement.
+- **Prochaine étape (tests propriétaire en N2 → préparation N3) :**
+  - [ ] Ajouter les 2 variables publiques `VITE_SUPABASE_URL` et `VITE_SUPABASE_PUBLISHABLE_KEY` dans Vercel + redéployer.
+  - [ ] Créer le compte propriétaire sur `/compte` puis le promouvoir `role = 'admin'` pour tester la modération Web Label.
+  - [ ] Avant passage commercial **N3** : exécuter la purge complète [`docs/GAB_05_REGISTRE_FAKE_ET_PURGE.md`](GAB_05_REGISTRE_FAKE_ET_PURGE.md), brancher Stripe / PayPal live (webhooks signés), et finaliser les mentions légales Web Label.
 
 ---
 
 ## 4. État du Registre de Purge (`GAB_05`) & Licences (`P09`)
-- **Éléments démo N1 actifs (à purger avant N3) :** 11 œuvres illustrées de démonstration (`is_demo: true`), état bibliothèque/déblocage local (`localStorage`), textes légaux brouillon.
-- **Licences vérifiées (`Commercialisable` — P09) :** polices système natives (`Georgia`, `system-ui`, `ui-monospace` — zéro dépendance tierce), `lucide-react` (MIT/ISC), logo SVG `AC` Afrocomics maison, illustrations originales `public/artworks/`.
+- **Registre complet :** [`docs/GAB_05_REGISTRE_FAKE_ET_PURGE.md`](GAB_05_REGISTRE_FAKE_ET_PURGE.md) (100 % des éléments N2 synthétiques/sandbox isolés par `is_demo = true` et `provider = 'sandbox'`, `scan_antifake.py` : `P0 (Secrets) = 0`, `P2 (TODO/Debug) = 0`).
+- **Licences vérifiées (`Commercialisable` — P09) :** polices système natives (`Georgia`, `system-ui`, `ui-monospace`), `lucide-react` (ISC), `pdfjs-dist` (Apache-2.0), `@supabase/supabase-js` (MIT), logo SVG `AC` Afrocomics maison, illustrations originales `public/artworks/`.
 
 ---
 
@@ -102,4 +115,5 @@
 | 2026-12-17 | **Studio Créateur v2.6 (`Devenir créateur`)** : Maison des Créateurs, brouillons multi-œuvres, chapitres, export PDF réel | `28ba700` poussé sur `main` | Ajustements produit |
 | 2026-12-17 | **Afrocomics v2.7** : suppression totale IA, extraction PDF réelle `pdfjs-dist` (doubles pages & pages blanches), mode clair par défaut (`afrocomics:theme:v2`), menu tiroir droite→gauche, tarification Abonnements + modération automatique des prix Web Label | `f27939e` poussé sur `main` (`build` · `oxlint` 0/0 · `test` 11/11) | Retours architecture & tarifs |
 | 2026-12-18 | **Règle Workflow HBI `1 page = 1 fonction` (`d81731b`) + Afrocomics v2.8** : suppression plafond prix, révision de tarifs après lancement (inflation/promo + politique abonnés + historique), page dédiée `/createurs` scalable, découpage de `Devenir créateur` en 6 pages dédiées | `2077ed1` poussé sur `main` (`build` 1,30 s · `oxlint` 0/0 · `test` 11/11) | Retours UX & logo |
-| 2026-12-18 | **Afrocomics v2.9** : retour contextuel vers la vraie page d’origine (`navHistory.ts` + restauration scroll), filtres/onglets conservés dans l’URL, `Chapitre suivant` direct dans le lecteur, suppression en 2 étapes dans le Studio, logo `AC` sans cadre extérieur (+ PNG `180/192/512`) | `build` 973 ms · `oxlint` 0/0 · `test` 11/11 · Audit `360/768/1440` Clair & Sombre **30/30 PASS** (parcours A→E vérifiés, 0 `<rect>` dans `BrandLogo`, 0 erreur console) | Validation propriétaire sur Vercel puis passage N2 |
+| 2026-12-18 | **Afrocomics v2.9** : retour contextuel vers la vraie page d’origine (`navHistory.ts` + restauration scroll), filtres/onglets conservés dans l’URL, `Chapitre suivant` direct dans le lecteur, suppression en 2 étapes dans le Studio, logo `AC` sans cadre extérieur (+ PNG `180/192/512`) | `4ae9709` poussé sur `main` (`build` 973 ms · `oxlint` 0/0 · `test` 11/11 · Audit `360/768/1440` **30/30 PASS**) | Passage en N2 |
+| 2026-12-18 | **Afrocomics v3.0 — Passage en N2 (Supabase temps réel)** : projet `afrocomics-n2` (`eu-west-3`), schéma propre RLS + triggers serveur + bucket privé `work-pages`, 3 Edge Functions (`get-chapter-pages`, `checkout-sandbox`, `admin-review-work`), pages `/compte` & `/admin`, purge 32 fichiers legacy, registre `GAB_05` | `build` 1,07 s · `oxlint` 0/0 · `test` 8/8 · Advisors `0/0` · `scan_antifake` `P0=0` · Audit E2E live Phases 1–4 + `360/768/1440` Clair/Sombre **100 % PASS** (`0` console, `0` HTTP >= 400) | Configurer 2 vars env Vercel, tester `/compte` + `/admin`, puis préparer N3 (Stripe live + purge `GAB_05`) |

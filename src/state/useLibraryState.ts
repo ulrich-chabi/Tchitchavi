@@ -1,5 +1,7 @@
-import { useCallback, useMemo, useState } from 'react'
-import { COVER_PRESETS, type PricingModel, type SubscriptionCadence, type Work } from '../data/demoWorks'
+import type { User } from '@supabase/supabase-js'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { COVER_PRESETS, demoCreators, demoWorks, type Creator, type PricingModel, type SubscriptionCadence, type Work } from '../data/demoWorks'
+import type { Currency } from '../data/i18n'
 import {
   DEFAULT_STUDIO_PROJECTS,
   studioProjectToWork,
@@ -7,8 +9,36 @@ import {
   type StudioChapter,
   type StudioPlate,
   type StudioProject,
+  type StudioWorkStatus,
   type SubscriberPricePolicy,
 } from '../data/studioTypes'
+import {
+  addRemoteChapter,
+  cancelSandboxSubscription,
+  createRemoteStudioProject,
+  deleteRemoteChapter,
+  deleteRemotePlate,
+  deleteRemoteStudioProject,
+  fetchMyStudioProjects,
+  fetchPublicCatalog,
+  fetchUserLibraryData,
+  fetchUserProfile,
+  persistChapterOrder,
+  persistPlateOrder,
+  reviseRemoteProjectPricing,
+  runSandboxCheckout,
+  saveProgressRemote,
+  setCreatorFollowRemote,
+  setFavoriteRemote,
+  updateRemoteChapter,
+  updateRemoteStudioProject,
+  updateUserProfile,
+  uploadCoverToStorage,
+  uploadPlatesToPrivateStorage,
+  type ActiveSubscription,
+  type UserProfile,
+} from '../lib/n2Api'
+import { isSupabaseConfigured, supabase } from '../lib/supabaseClient'
 
 export type ReadingProgressEntry = {
   chapter: number
@@ -21,7 +51,7 @@ export type ReaderPrefs = {
   mode: 'scroll' | 'page'
 }
 
-type PersistedLibrary = {
+type GuestLibrary = {
   favoriteIds: string[]
   unlockedIds: string[]
   followedCreators: string[]
@@ -30,21 +60,19 @@ type PersistedLibrary = {
   studioProjects: StudioProject[]
 }
 
-const STORAGE_KEY = 'afrocomics:n1:library:v3'
-const LEGACY_KEYS = ['afrocomics:n1:library:v2', 'afrocomics:n1:library:v1', 'tchitchavi:n1:library:v3']
+const STORAGE_KEY = 'afrocomics:n2:guest:v1'
+const LEGACY_KEYS = ['afrocomics:n1:library:v3', 'afrocomics:n1:library:v2']
 
-const defaultState: PersistedLibrary = {
-  favoriteIds: ['demo-work-01', 'demo-work-03'],
+const defaultGuestState: GuestLibrary = {
+  favoriteIds: [],
   unlockedIds: [],
-  followedCreators: ['Nafi Sarr', 'Amara Diop'],
+  followedCreators: [],
   progressByWork: {},
-  readerPrefs: {
-    mode: 'scroll',
-  },
+  readerPrefs: { mode: 'scroll' },
   studioProjects: DEFAULT_STUDIO_PROJECTS,
 }
 
-function loadState(): PersistedLibrary {
+function loadGuestState(): GuestLibrary {
   try {
     let raw = window.localStorage.getItem(STORAGE_KEY)
     if (!raw) {
@@ -53,106 +81,383 @@ function loadState(): PersistedLibrary {
         if (raw) break
       }
     }
-    if (!raw) return defaultState
-    const parsed = JSON.parse(raw) as Partial<PersistedLibrary>
-    const mode = parsed.readerPrefs?.mode === 'page' ? 'page' : 'scroll'
-    const studioProjects =
-      Array.isArray(parsed.studioProjects) && parsed.studioProjects.length > 0
-        ? parsed.studioProjects.map((proj) => ({
-            ...proj,
-            pricingModel: proj.pricingModel ?? (proj.price <= 0 ? 'free' : 'purchase'),
-            subscriptionCadence: proj.subscriptionCadence ?? 'daily-1',
-            subscriberPricePolicy: proj.subscriberPricePolicy ?? 'notice-30d',
-            priceHistory: Array.isArray(proj.priceHistory) ? proj.priceHistory : [],
-          }))
-        : DEFAULT_STUDIO_PROJECTS
+    if (!raw) return defaultGuestState
+    const parsed = JSON.parse(raw) as Partial<GuestLibrary>
     return {
-      favoriteIds: Array.isArray(parsed.favoriteIds) ? parsed.favoriteIds : defaultState.favoriteIds,
+      favoriteIds: Array.isArray(parsed.favoriteIds) ? parsed.favoriteIds : [],
       unlockedIds: Array.isArray(parsed.unlockedIds) ? parsed.unlockedIds : [],
-      followedCreators: Array.isArray(parsed.followedCreators) ? parsed.followedCreators : defaultState.followedCreators,
+      followedCreators: Array.isArray(parsed.followedCreators) ? parsed.followedCreators : [],
       progressByWork: parsed.progressByWork && typeof parsed.progressByWork === 'object' ? parsed.progressByWork : {},
-      readerPrefs: { mode },
-      studioProjects,
+      readerPrefs: { mode: parsed.readerPrefs?.mode === 'page' ? 'page' : 'scroll' },
+      studioProjects:
+        Array.isArray(parsed.studioProjects) && parsed.studioProjects.length > 0
+          ? parsed.studioProjects
+          : DEFAULT_STUDIO_PROJECTS,
     }
   } catch {
-    return defaultState
+    return defaultGuestState
   }
 }
 
+function isUuid(value: string): boolean {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)
+}
+
 export function useLibraryState() {
-  const [state, setState] = useState<PersistedLibrary>(() => loadState())
+  const [guest, setGuest] = useState<GuestLibrary>(() => loadGuestState())
   const [storageWarning, setStorageWarning] = useState<string | null>(null)
 
-  const commitState = useCallback((updater: (prev: PersistedLibrary) => PersistedLibrary) => {
-    setState((prev) => {
+  // Live Supabase N2 state
+  const [catalogWorks, setCatalogWorks] = useState<Work[]>(() => (isSupabaseConfigured ? [] : demoWorks))
+  const [catalogCreators, setCatalogCreators] = useState<Creator[]>(() => (isSupabaseConfigured ? [] : demoCreators))
+  const [catalogLoading, setCatalogLoading] = useState<boolean>(isSupabaseConfigured)
+  const [catalogError, setCatalogError] = useState<string | null>(null)
+
+  const [authReady, setAuthReady] = useState<boolean>(!isSupabaseConfigured)
+  const [user, setUser] = useState<User | null>(null)
+  const [profile, setProfile] = useState<UserProfile | null>(null)
+
+  // Authenticated user synced data
+  const [remoteFavoriteIds, setRemoteFavoriteIds] = useState<string[]>([])
+  const [remoteUnlockedIds, setRemoteUnlockedIds] = useState<string[]>([])
+  const [remoteFollowedCreators, setRemoteFollowedCreators] = useState<string[]>([])
+  const [remoteProgressByWork, setRemoteProgressByWork] = useState<Record<string, ReadingProgressEntry>>({})
+  const [activeSubscriptions, setActiveSubscriptions] = useState<ActiveSubscription[]>([])
+  const [remoteStudioProjects, setRemoteStudioProjects] = useState<StudioProject[]>([])
+  const [studioLoading, setStudioLoading] = useState(false)
+
+  const commitGuest = useCallback((updater: (prev: GuestLibrary) => GuestLibrary) => {
+    setGuest((prev) => {
       const next = updater(prev)
       if (next === prev) return prev
       try {
         window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
         setStorageWarning(null)
       } catch {
-        setStorageWarning(
-          'Espace de sauvegarde local presque plein : vos images volumineuses restent actives pour cette session (stockage cloud en N2).',
-        )
+        setStorageWarning('Stockage local presque plein sur cet appareil.')
       }
       return next
     })
   }, [])
 
-  const publishedStudioWorks: Work[] = useMemo(
-    () => state.studioProjects.filter((p) => p.status === 'published').map(studioProjectToWork),
-    [state.studioProjects],
+  // 1. Fetch public catalogue & creators from Supabase N2
+  const refreshCatalog = useCallback(async () => {
+    if (!isSupabaseConfigured) {
+      setCatalogWorks(demoWorks)
+      setCatalogCreators(demoCreators)
+      setCatalogLoading(false)
+      return
+    }
+    try {
+      setCatalogError(null)
+      const { works, creators } = await fetchPublicCatalog()
+      setCatalogWorks(works.length > 0 ? works : demoWorks)
+      setCatalogCreators(creators.length > 0 ? creators : demoCreators)
+    } catch (err) {
+      setCatalogError(err instanceof Error ? err.message : 'Erreur de connexion au catalogue.')
+      setCatalogWorks((prev) => (prev.length > 0 ? prev : demoWorks))
+      setCatalogCreators((prev) => (prev.length > 0 ? prev : demoCreators))
+    } finally {
+      setCatalogLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!isSupabaseConfigured) return
+    let active = true
+    void fetchPublicCatalog()
+      .then(({ works, creators }) => {
+        if (!active) return
+        setCatalogError(null)
+        setCatalogWorks(works.length > 0 ? works : demoWorks)
+        setCatalogCreators(creators.length > 0 ? creators : demoCreators)
+      })
+      .catch((err: unknown) => {
+        if (!active) return
+        setCatalogError(err instanceof Error ? err.message : 'Erreur de connexion au catalogue.')
+        setCatalogWorks((prev) => (prev.length > 0 ? prev : demoWorks))
+        setCatalogCreators((prev) => (prev.length > 0 ? prev : demoCreators))
+      })
+      .finally(() => {
+        if (active) setCatalogLoading(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [])
+
+  // 2. Load authenticated user profile + library + studio projects
+  const syncSignedInUser = useCallback(async (signedUser: User | null) => {
+    if (!signedUser || !isSupabaseConfigured) {
+      setProfile(null)
+      setRemoteFavoriteIds([])
+      setRemoteUnlockedIds([])
+      setRemoteFollowedCreators([])
+      setRemoteProgressByWork({})
+      setActiveSubscriptions([])
+      setRemoteStudioProjects([])
+      return
+    }
+
+    setStudioLoading(true)
+    try {
+      const [prof, libData, studioData] = await Promise.all([
+        fetchUserProfile(signedUser.id, signedUser.email ?? ''),
+        fetchUserLibraryData(signedUser.id),
+        fetchMyStudioProjects(signedUser.id),
+      ])
+      setProfile(prof)
+      if (libData) {
+        setRemoteFavoriteIds(libData.favoriteIds)
+        setRemoteUnlockedIds(libData.unlockedIds)
+        setRemoteFollowedCreators(libData.followedCreators)
+        setRemoteProgressByWork(libData.progressByWork)
+        setActiveSubscriptions(libData.activeSubscriptions)
+      }
+      setRemoteStudioProjects(studioData)
+    } finally {
+      setStudioLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!supabase) return
+    let active = true
+
+    void supabase.auth.getSession().then(({ data }) => {
+      if (!active) return
+      const currentUser = data.session?.user ?? null
+      setUser(currentUser)
+      setAuthReady(true)
+      void syncSignedInUser(currentUser)
+    })
+
+    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!active) return
+      const nextUser = session?.user ?? null
+      setUser(nextUser)
+      setAuthReady(true)
+      void syncSignedInUser(nextUser)
+    })
+
+    return () => {
+      active = false
+      sub.subscription.unsubscribe()
+    }
+  }, [syncSignedInUser])
+
+  // 3. Auth actions
+  const signIn = useCallback(async (email: string, password: string): Promise<{ error: string | null }> => {
+    if (!supabase) return { error: 'Backend Supabase non configuré.' }
+    const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
+    if (error) {
+      if (error.message.toLowerCase().includes('invalid login')) {
+        return { error: 'Adresse e-mail ou mot de passe incorrect.' }
+      }
+      if (error.message.toLowerCase().includes('email not confirmed')) {
+        return { error: 'Veuillez confirmer votre adresse e-mail via le lien reçu avant de vous connecter.' }
+      }
+      return { error: error.message }
+    }
+    return { error: null }
+  }, [])
+
+  const signUp = useCallback(
+    async (
+      email: string,
+      password: string,
+      displayName: string,
+    ): Promise<{ error: string | null; needsConfirmation?: boolean }> => {
+      if (!supabase) return { error: 'Backend Supabase non configuré.' }
+      const { data, error } = await supabase.auth.signUp({
+        email: email.trim(),
+        password,
+        options: {
+          data: { display_name: displayName.trim() },
+        },
+      })
+      if (error) {
+        if (error.message.toLowerCase().includes('already registered')) {
+          return { error: 'Un compte existe déjà avec cette adresse e-mail. Essayez de vous connecter.' }
+        }
+        return { error: error.message }
+      }
+      const needsConfirmation = Boolean(data.user && !data.session)
+      return { error: null, needsConfirmation }
+    },
+    [],
   )
 
-  const toggleFavorite = useCallback((workId: string) => {
-    commitState((prev) => ({
-      ...prev,
-      favoriteIds: prev.favoriteIds.includes(workId)
-        ? prev.favoriteIds.filter((id) => id !== workId)
-        : [workId, ...prev.favoriteIds],
-    }))
-  }, [commitState])
+  const signOut = useCallback(async () => {
+    if (!supabase) return
+    await supabase.auth.signOut()
+  }, [])
 
-  const unlockWork = useCallback((workId: string) => {
-    commitState((prev) => ({
-      ...prev,
-      unlockedIds: prev.unlockedIds.includes(workId) ? prev.unlockedIds : [workId, ...prev.unlockedIds],
-    }))
-  }, [commitState])
-
-  const toggleFollowCreator = useCallback((creatorName: string) => {
-    commitState((prev) => ({
-      ...prev,
-      followedCreators: prev.followedCreators.includes(creatorName)
-        ? prev.followedCreators.filter((name) => name !== creatorName)
-        : [creatorName, ...prev.followedCreators],
-    }))
-  }, [commitState])
-
-  const saveProgress = useCallback((workId: string, chapter: number, page: number, totalPages: number) => {
-    commitState((prev) => {
-      const existing = prev.progressByWork[workId]
-      if (existing && existing.chapter === chapter && existing.page === page && existing.totalPages === totalPages) {
-        return prev
+  const saveProfile = useCallback(
+    async (patch: { displayName?: string; preferredCurrency?: Currency }) => {
+      if (!user) return { error: 'Non connecté.' }
+      const res = await updateUserProfile(user.id, patch)
+      if (!res.error) {
+        setProfile((prev) =>
+          prev
+            ? {
+                ...prev,
+                displayName: patch.displayName?.trim() || prev.displayName,
+                preferredCurrency: patch.preferredCurrency ?? prev.preferredCurrency,
+              }
+            : prev,
+        )
       }
-      return {
+      return res
+    },
+    [user],
+  )
+
+  // 4. Unified reader state (live Supabase when signed in, guest localStorage otherwise)
+  const isSignedIn = Boolean(user && isSupabaseConfigured)
+  const favoriteIds = isSignedIn ? remoteFavoriteIds : guest.favoriteIds
+  const unlockedIds = isSignedIn ? remoteUnlockedIds : guest.unlockedIds
+  const followedCreators = isSignedIn ? remoteFollowedCreators : guest.followedCreators
+  const progressByWork = isSignedIn ? remoteProgressByWork : guest.progressByWork
+  const studioProjects = isSignedIn ? remoteStudioProjects : isSupabaseConfigured ? [] : guest.studioProjects
+
+  const toggleFavorite = useCallback(
+    (workId: string) => {
+      if (isSignedIn && user && isUuid(workId)) {
+        const exists = remoteFavoriteIds.includes(workId)
+        setRemoteFavoriteIds((prev) => (exists ? prev.filter((id) => id !== workId) : [workId, ...prev]))
+        void setFavoriteRemote(user.id, workId, !exists)
+        return
+      }
+      commitGuest((prev) => ({
         ...prev,
-        progressByWork: {
-          ...prev.progressByWork,
-          [workId]: { chapter, page, totalPages, updatedAt: Date.now() },
-        },
+        favoriteIds: prev.favoriteIds.includes(workId)
+          ? prev.favoriteIds.filter((id) => id !== workId)
+          : [workId, ...prev.favoriteIds],
+      }))
+    },
+    [isSignedIn, user, remoteFavoriteIds, commitGuest],
+  )
+
+  const toggleFollowCreator = useCallback(
+    (creatorName: string) => {
+      if (isSignedIn && user) {
+        const creatorObj = catalogCreators.find((c) => c.name === creatorName)
+        const exists = remoteFollowedCreators.includes(creatorName)
+        setRemoteFollowedCreators((prev) =>
+          exists ? prev.filter((name) => name !== creatorName) : [creatorName, ...prev],
+        )
+        if (creatorObj && isUuid(creatorObj.id)) {
+          void setCreatorFollowRemote(user.id, creatorObj.id, !exists)
+        }
+        return
       }
-    })
-  }, [commitState])
+      commitGuest((prev) => ({
+        ...prev,
+        followedCreators: prev.followedCreators.includes(creatorName)
+          ? prev.followedCreators.filter((name) => name !== creatorName)
+          : [creatorName, ...prev.followedCreators],
+      }))
+    },
+    [isSignedIn, user, catalogCreators, remoteFollowedCreators, commitGuest],
+  )
 
-  const updateReaderPrefs = useCallback((patch: Partial<ReaderPrefs>) => {
-    commitState((prev) => ({
-      ...prev,
-      readerPrefs: { ...prev.readerPrefs, ...patch },
-    }))
-  }, [commitState])
+  const saveProgress = useCallback(
+    (workId: string, chapter: number, page: number, totalPages: number) => {
+      const now = Date.now()
+      if (isSignedIn && user && isUuid(workId)) {
+        setRemoteProgressByWork((prev) => {
+          const existing = prev[workId]
+          if (existing && existing.chapter === chapter && existing.page === page && existing.totalPages === totalPages) {
+            return prev
+          }
+          return {
+            ...prev,
+            [workId]: { chapter, page, totalPages, updatedAt: now },
+          }
+        })
+        void saveProgressRemote(user.id, workId, chapter, page, totalPages)
+        return
+      }
+      commitGuest((prev) => {
+        const existing = prev.progressByWork[workId]
+        if (existing && existing.chapter === chapter && existing.page === page && existing.totalPages === totalPages) {
+          return prev
+        }
+        return {
+          ...prev,
+          progressByWork: {
+            ...prev.progressByWork,
+            [workId]: { chapter, page, totalPages, updatedAt: now },
+          },
+        }
+      })
+    },
+    [isSignedIn, user, commitGuest],
+  )
 
-  const createStudioProject = useCallback((): StudioProject => {
+  const updateReaderPrefs = useCallback(
+    (patch: Partial<ReaderPrefs>) => {
+      commitGuest((prev) => ({
+        ...prev,
+        readerPrefs: { ...prev.readerPrefs, ...patch },
+      }))
+    },
+    [commitGuest],
+  )
+
+  // 5. Server-side sandbox checkout & subscription cancellation
+  const completeCheckout = useCallback(
+    async (
+      workId: string,
+      currency: Currency,
+      paymentMethod: 'card' | 'paypal' | 'apple' | 'google',
+    ): Promise<{ ok: boolean; error: string | null }> => {
+      if (isSupabaseConfigured) {
+        if (!user) return { ok: false, error: 'Veuillez vous connecter pour finaliser le paiement test.' }
+        const res = await runSandboxCheckout({ workId, currency, paymentMethod })
+        if (res.ok) {
+          const libData = await fetchUserLibraryData(user.id)
+          if (libData) {
+            setRemoteUnlockedIds(libData.unlockedIds)
+            setActiveSubscriptions(libData.activeSubscriptions)
+          }
+        }
+        return res
+      }
+      commitGuest((prev) => ({
+        ...prev,
+        unlockedIds: prev.unlockedIds.includes(workId) ? prev.unlockedIds : [workId, ...prev.unlockedIds],
+      }))
+      return { ok: true, error: null }
+    },
+    [user, commitGuest],
+  )
+
+  const cancelSubscription = useCallback(
+    async (workId: string): Promise<{ ok: boolean; error: string | null }> => {
+      if (!user || !isSupabaseConfigured) return { ok: false, error: 'Connexion requise.' }
+      const res = await cancelSandboxSubscription(workId)
+      if (res.ok) {
+        const libData = await fetchUserLibraryData(user.id)
+        if (libData) {
+          setRemoteUnlockedIds(libData.unlockedIds)
+          setActiveSubscriptions(libData.activeSubscriptions)
+        }
+      }
+      return res
+    },
+    [user],
+  )
+
+  // 6. Creator Studio actions (live Postgres + Private Storage in N2!)
+  const createStudioProject = useCallback(async (): Promise<StudioProject> => {
+    if (isSignedIn && user) {
+      const created = await createRemoteStudioProject(user.id, profile?.displayName || user.email || 'Créateur')
+      setRemoteStudioProjects((prev) => [created, ...prev])
+      return created
+    }
+
     const now = Date.now()
     const preset = COVER_PRESETS[Math.floor(now / 1000) % COVER_PRESETS.length]
     const created: StudioProject = {
@@ -169,10 +474,12 @@ export function useLibraryState() {
       coverImage: preset.src,
       accentHex: preset.accent,
       status: 'draft',
+      firstApprovedAt: null,
       updatedAt: now,
       chapters: [
         {
           id: `ch-${now}-1`,
+          chapterNumber: 1,
           title: 'Chapitre 1 — Ouverture',
           status: 'draft',
           isFree: true,
@@ -182,24 +489,49 @@ export function useLibraryState() {
         },
       ],
     }
-    commitState((prev) => ({
-      ...prev,
-      studioProjects: [created, ...prev.studioProjects],
-    }))
+    commitGuest((prev) => ({ ...prev, studioProjects: [created, ...prev.studioProjects] }))
     return created
-  }, [commitState])
+  }, [isSignedIn, user, profile, commitGuest])
 
-  const updateStudioProject = useCallback((projectId: string, patch: Partial<StudioProject>) => {
-    commitState((prev) => ({
-      ...prev,
-      studioProjects: prev.studioProjects.map((p) =>
-        p.id === projectId ? { ...p, ...patch, updatedAt: Date.now() } : p,
-      ),
-    }))
-  }, [commitState])
+  const updateStudioProject = useCallback(
+    async (projectId: string, patch: Partial<StudioProject>): Promise<{ status?: StudioWorkStatus; error: string | null }> => {
+      if (isSignedIn && user && isUuid(projectId)) {
+        const nextPatch = { ...patch }
+        if (nextPatch.coverImage?.startsWith('data:')) {
+          try {
+            nextPatch.coverImage = await uploadCoverToStorage(user.id, projectId, nextPatch.coverImage)
+          } catch (err) {
+            return { error: err instanceof Error ? err.message : 'Erreur upload couverture.' }
+          }
+        }
+
+        setRemoteStudioProjects((prev) =>
+          prev.map((p) => (p.id === projectId ? { ...p, ...nextPatch, updatedAt: Date.now() } : p)),
+        )
+
+        const res = await updateRemoteStudioProject(projectId, nextPatch)
+        if (!res.error && res.status) {
+          setRemoteStudioProjects((prev) =>
+            prev.map((p) => (p.id === projectId ? { ...p, status: res.status! } : p)),
+          )
+          void refreshCatalog()
+        }
+        return res
+      }
+
+      commitGuest((prev) => ({
+        ...prev,
+        studioProjects: prev.studioProjects.map((p) =>
+          p.id === projectId ? { ...p, ...patch, updatedAt: Date.now() } : p,
+        ),
+      }))
+      return { status: patch.status, error: null }
+    },
+    [isSignedIn, user, refreshCatalog, commitGuest],
+  )
 
   const reviseProjectPricing = useCallback(
-    (
+    async (
       projectId: string,
       input: {
         pricingModel: PricingModel
@@ -208,21 +540,41 @@ export function useLibraryState() {
         reason: string
         subscriberPolicy?: SubscriberPricePolicy
       },
-    ) => {
-      commitState((prev) => ({
+    ): Promise<{ error: string | null }> => {
+      if (isSignedIn && user && isUuid(projectId)) {
+        const target = remoteStudioProjects.find((p) => p.id === projectId)
+        if (!target) return { error: 'Œuvre introuvable.' }
+        const res = await reviseRemoteProjectPricing(target, user.id, input)
+        if (res.error) return { error: res.error }
+
+        const cleanPrice = input.pricingModel === 'free' ? 0 : Math.max(0, Math.round(input.price * 100) / 100)
+        setRemoteStudioProjects((prev) =>
+          prev.map((p) => {
+            if (p.id !== projectId) return p
+            return {
+              ...p,
+              pricingModel: input.pricingModel,
+              price: cleanPrice,
+              subscriptionCadence: input.subscriptionCadence,
+              subscriberPricePolicy: input.subscriberPolicy ?? p.subscriberPricePolicy ?? 'notice-30d',
+              priceHistory: res.revision ? [res.revision, ...(p.priceHistory ?? [])] : p.priceHistory,
+              updatedAt: Date.now(),
+            }
+          }),
+        )
+        void refreshCatalog()
+        return { error: null }
+      }
+
+      commitGuest((prev) => ({
         ...prev,
         studioProjects: prev.studioProjects.map((p) => {
           if (p.id !== projectId) return p
           const cleanPrice = input.pricingModel === 'free' ? 0 : Math.max(0, Math.round(input.price * 100) / 100)
-          const hasChanged =
-            p.pricingModel !== input.pricingModel ||
-            Math.round(p.price * 100) !== Math.round(cleanPrice * 100) ||
-            (input.pricingModel === 'subscription' && p.subscriptionCadence !== input.subscriptionCadence)
-
           const now = Date.now()
-          const nextHistory = [...(p.priceHistory ?? [])]
-          if (p.status === 'published' && hasChanged) {
-            const revision: PriceRevision = {
+          const nextHistory: PriceRevision[] = [...(p.priceHistory ?? [])]
+          if (p.status === 'published') {
+            nextHistory.unshift({
               id: `rev-${now}`,
               changedAt: now,
               previousModel: p.pricingModel,
@@ -231,68 +583,110 @@ export function useLibraryState() {
               nextModel: input.pricingModel,
               nextPrice: cleanPrice,
               nextCadence: input.pricingModel === 'subscription' ? input.subscriptionCadence : undefined,
-              reason: input.reason.trim() || 'Ajustement tarifaire par le créateur',
+              reason: input.reason.trim() || 'Ajustement tarifaire',
               subscriberPolicy: input.subscriberPolicy,
-            }
-            nextHistory.unshift(revision)
+            })
           }
-
           return {
             ...p,
             pricingModel: input.pricingModel,
             price: cleanPrice,
             subscriptionCadence: input.subscriptionCadence,
-            subscriberPricePolicy: input.subscriberPolicy ?? p.subscriberPricePolicy ?? 'notice-30d',
+            subscriberPricePolicy: input.subscriberPolicy ?? p.subscriberPricePolicy,
             priceHistory: nextHistory,
             updatedAt: now,
           }
         }),
       }))
+      return { error: null }
     },
-    [commitState],
+    [isSignedIn, user, remoteStudioProjects, refreshCatalog, commitGuest],
   )
 
-  const deleteStudioProject = useCallback((projectId: string) => {
-    commitState((prev) => ({
-      ...prev,
-      studioProjects: prev.studioProjects.filter((p) => p.id !== projectId),
-    }))
-  }, [commitState])
+  const deleteStudioProject = useCallback(
+    async (projectId: string) => {
+      if (isSignedIn && user && isUuid(projectId)) {
+        await deleteRemoteStudioProject(projectId)
+        setRemoteStudioProjects((prev) => prev.filter((p) => p.id !== projectId))
+        void refreshCatalog()
+        return
+      }
+      commitGuest((prev) => ({
+        ...prev,
+        studioProjects: prev.studioProjects.filter((p) => p.id !== projectId),
+      }))
+    },
+    [isSignedIn, user, refreshCatalog, commitGuest],
+  )
 
-  const addChapter = useCallback((projectId: string): StudioChapter => {
-    const now = Date.now()
-    let created: StudioChapter = {
-      id: `ch-${now}`,
-      title: 'Nouveau chapitre',
-      status: 'draft',
-      isFree: false,
-      authorNote: '',
-      plates: [],
-      updatedAt: now,
-    }
-    commitState((prev) => ({
-      ...prev,
-      studioProjects: prev.studioProjects.map((p) => {
-        if (p.id !== projectId) return p
-        const nextNum = p.chapters.length + 1
-        created = {
-          id: `ch-${now}-${nextNum}`,
-          title: `Chapitre ${nextNum}`,
-          status: 'draft',
-          isFree: nextNum === 1,
-          authorNote: '',
-          plates: [],
-          updatedAt: now,
-        }
-        return { ...p, chapters: [...p.chapters, created], updatedAt: now }
-      }),
-    }))
-    return created
-  }, [commitState])
+  const addChapter = useCallback(
+    async (projectId: string): Promise<StudioChapter> => {
+      if (isSignedIn && user && isUuid(projectId)) {
+        const proj = remoteStudioProjects.find((p) => p.id === projectId)
+        const nextNum = (proj?.chapters.length ?? 0) + 1
+        const created = await addRemoteChapter(projectId, nextNum)
+        setRemoteStudioProjects((prev) =>
+          prev.map((p) =>
+            p.id === projectId ? { ...p, chapters: [...p.chapters, created], updatedAt: Date.now() } : p,
+          ),
+        )
+        return created
+      }
+      const now = Date.now()
+      let created: StudioChapter = {
+        id: `ch-${now}`,
+        title: 'Nouveau chapitre',
+        status: 'draft',
+        isFree: false,
+        authorNote: '',
+        plates: [],
+        updatedAt: now,
+      }
+      commitGuest((prev) => ({
+        ...prev,
+        studioProjects: prev.studioProjects.map((p) => {
+          if (p.id !== projectId) return p
+          const nextNum = p.chapters.length + 1
+          created = {
+            id: `ch-${now}-${nextNum}`,
+            chapterNumber: nextNum,
+            title: `Chapitre ${nextNum}`,
+            status: 'draft',
+            isFree: nextNum === 1,
+            authorNote: '',
+            plates: [],
+            updatedAt: now,
+          }
+          return { ...p, chapters: [...p.chapters, created], updatedAt: now }
+        }),
+      }))
+      return created
+    },
+    [isSignedIn, user, remoteStudioProjects, commitGuest],
+  )
 
   const updateChapter = useCallback(
     (projectId: string, chapterId: string, patch: Partial<StudioChapter>) => {
-      commitState((prev) => ({
+      if (isSignedIn && user && isUuid(chapterId)) {
+        setRemoteStudioProjects((prev) =>
+          prev.map((p) =>
+            p.id !== projectId
+              ? p
+              : {
+                  ...p,
+                  updatedAt: Date.now(),
+                  chapters: p.chapters.map((ch) =>
+                    ch.id === chapterId ? { ...ch, ...patch, updatedAt: Date.now() } : ch,
+                  ),
+                },
+          ),
+        )
+        void updateRemoteChapter(chapterId, patch).then(() => {
+          if (patch.status !== undefined || patch.isFree !== undefined) void refreshCatalog()
+        })
+        return
+      }
+      commitGuest((prev) => ({
         ...prev,
         studioProjects: prev.studioProjects.map((p) =>
           p.id !== projectId
@@ -307,107 +701,217 @@ export function useLibraryState() {
         ),
       }))
     },
-    [commitState],
+    [isSignedIn, user, refreshCatalog, commitGuest],
   )
 
-  const deleteChapter = useCallback((projectId: string, chapterId: string) => {
-    commitState((prev) => ({
-      ...prev,
-      studioProjects: prev.studioProjects.map((p) =>
-        p.id !== projectId
-          ? p
-          : {
-              ...p,
-              updatedAt: Date.now(),
-              chapters: p.chapters.filter((ch) => ch.id !== chapterId),
-            },
-      ),
-    }))
-  }, [commitState])
+  const deleteChapter = useCallback(
+    (projectId: string, chapterId: string) => {
+      if (isSignedIn && user && isUuid(chapterId)) {
+        setRemoteStudioProjects((prev) =>
+          prev.map((p) =>
+            p.id !== projectId
+              ? p
+              : { ...p, updatedAt: Date.now(), chapters: p.chapters.filter((c) => c.id !== chapterId) },
+          ),
+        )
+        void deleteRemoteChapter(chapterId).then(() => refreshCatalog())
+        return
+      }
+      commitGuest((prev) => ({
+        ...prev,
+        studioProjects: prev.studioProjects.map((p) =>
+          p.id !== projectId
+            ? p
+            : { ...p, updatedAt: Date.now(), chapters: p.chapters.filter((ch) => ch.id !== chapterId) },
+        ),
+      }))
+    },
+    [isSignedIn, user, refreshCatalog, commitGuest],
+  )
 
-  const moveChapter = useCallback((projectId: string, chapterId: string, dir: -1 | 1) => {
-    commitState((prev) => ({
-      ...prev,
-      studioProjects: prev.studioProjects.map((p) => {
-        if (p.id !== projectId) return p
-        const idx = p.chapters.findIndex((c) => c.id === chapterId)
-        const target = idx + dir
-        if (idx < 0 || target < 0 || target >= p.chapters.length) return p
-        const next = [...p.chapters]
-        const [item] = next.splice(idx, 1)
-        next.splice(target, 0, item)
-        return { ...p, chapters: next, updatedAt: Date.now() }
-      }),
-    }))
-  }, [commitState])
+  const moveChapter = useCallback(
+    (projectId: string, chapterId: string, dir: -1 | 1) => {
+      const reorder = (list: StudioProject[]) =>
+        list.map((p) => {
+          if (p.id !== projectId) return p
+          const idx = p.chapters.findIndex((c) => c.id === chapterId)
+          const target = idx + dir
+          if (idx < 0 || target < 0 || target >= p.chapters.length) return p
+          const next = [...p.chapters]
+          const [item] = next.splice(idx, 1)
+          next.splice(target, 0, item)
+          const numbered = next.map((c, i) => ({ ...c, chapterNumber: i + 1 }))
+          if (isSignedIn && isUuid(projectId)) void persistChapterOrder(numbered)
+          return { ...p, chapters: numbered, updatedAt: Date.now() }
+        })
 
-  const addPlatesToChapter = useCallback((projectId: string, chapterId: string, newPlates: StudioPlate[]) => {
-    commitState((prev) => ({
-      ...prev,
-      studioProjects: prev.studioProjects.map((p) =>
-        p.id !== projectId
-          ? p
-          : {
-              ...p,
-              updatedAt: Date.now(),
-              chapters: p.chapters.map((ch) =>
-                ch.id === chapterId
-                  ? { ...ch, plates: [...ch.plates, ...newPlates], updatedAt: Date.now() }
-                  : ch,
-              ),
-            },
-      ),
-    }))
-  }, [commitState])
+      if (isSignedIn) {
+        setRemoteStudioProjects(reorder)
+        return
+      }
+      commitGuest((prev) => ({ ...prev, studioProjects: reorder(prev.studioProjects) }))
+    },
+    [isSignedIn, commitGuest],
+  )
 
-  const movePlate = useCallback((projectId: string, chapterId: string, plateId: string, dir: -1 | 1) => {
-    commitState((prev) => ({
-      ...prev,
-      studioProjects: prev.studioProjects.map((p) => {
-        if (p.id !== projectId) return p
-        return {
-          ...p,
-          updatedAt: Date.now(),
-          chapters: p.chapters.map((ch) => {
-            if (ch.id !== chapterId) return ch
-            const idx = ch.plates.findIndex((pl) => pl.id === plateId)
-            const target = idx + dir
-            if (idx < 0 || target < 0 || target >= ch.plates.length) return ch
-            const next = [...ch.plates]
-            const [item] = next.splice(idx, 1)
-            next.splice(target, 0, item)
-            return { ...ch, plates: next, updatedAt: Date.now() }
-          }),
-        }
-      }),
-    }))
-  }, [commitState])
+  const addPlatesToChapter = useCallback(
+    async (projectId: string, chapterId: string, newPlates: StudioPlate[]) => {
+      if (isSignedIn && user && isUuid(projectId) && isUuid(chapterId)) {
+        const proj = remoteStudioProjects.find((p) => p.id === projectId)
+        const ch = proj?.chapters.find((c) => c.id === chapterId)
+        const startNum = (ch?.plates.length ?? 0) + 1
+        const uploaded = await uploadPlatesToPrivateStorage(user.id, projectId, chapterId, startNum, newPlates)
+        setRemoteStudioProjects((prev) =>
+          prev.map((p) =>
+            p.id !== projectId
+              ? p
+              : {
+                  ...p,
+                  updatedAt: Date.now(),
+                  chapters: p.chapters.map((c) =>
+                    c.id === chapterId ? { ...c, plates: [...c.plates, ...uploaded], updatedAt: Date.now() } : c,
+                  ),
+                },
+          ),
+        )
+        return
+      }
+      commitGuest((prev) => ({
+        ...prev,
+        studioProjects: prev.studioProjects.map((p) =>
+          p.id !== projectId
+            ? p
+            : {
+                ...p,
+                updatedAt: Date.now(),
+                chapters: p.chapters.map((ch) =>
+                  ch.id === chapterId ? { ...ch, plates: [...ch.plates, ...newPlates], updatedAt: Date.now() } : ch,
+                ),
+              },
+        ),
+      }))
+    },
+    [isSignedIn, user, remoteStudioProjects, commitGuest],
+  )
 
-  const deletePlate = useCallback((projectId: string, chapterId: string, plateId: string) => {
-    commitState((prev) => ({
-      ...prev,
-      studioProjects: prev.studioProjects.map((p) =>
-        p.id !== projectId
-          ? p
-          : {
-              ...p,
-              updatedAt: Date.now(),
-              chapters: p.chapters.map((ch) =>
-                ch.id === chapterId
-                  ? { ...ch, plates: ch.plates.filter((pl) => pl.id !== plateId), updatedAt: Date.now() }
-                  : ch,
-              ),
-            },
-      ),
-    }))
-  }, [commitState])
+  const movePlate = useCallback(
+    (projectId: string, chapterId: string, plateId: string, dir: -1 | 1) => {
+      const reorder = (list: StudioProject[]) =>
+        list.map((p) => {
+          if (p.id !== projectId) return p
+          return {
+            ...p,
+            updatedAt: Date.now(),
+            chapters: p.chapters.map((ch) => {
+              if (ch.id !== chapterId) return ch
+              const idx = ch.plates.findIndex((pl) => pl.id === plateId)
+              const target = idx + dir
+              if (idx < 0 || target < 0 || target >= ch.plates.length) return ch
+              const next = [...ch.plates]
+              const [item] = next.splice(idx, 1)
+              next.splice(target, 0, item)
+              if (isSignedIn && isUuid(chapterId)) void persistPlateOrder(next)
+              return { ...ch, plates: next, updatedAt: Date.now() }
+            }),
+          }
+        })
+
+      if (isSignedIn) {
+        setRemoteStudioProjects(reorder)
+        return
+      }
+      commitGuest((prev) => ({ ...prev, studioProjects: reorder(prev.studioProjects) }))
+    },
+    [isSignedIn, commitGuest],
+  )
+
+  const deletePlate = useCallback(
+    (projectId: string, chapterId: string, plateId: string) => {
+      if (isSignedIn && user && isUuid(plateId)) {
+        const proj = remoteStudioProjects.find((p) => p.id === projectId)
+        const ch = proj?.chapters.find((c) => c.id === chapterId)
+        const target = ch?.plates.find((pl) => pl.id === plateId)
+        setRemoteStudioProjects((prev) =>
+          prev.map((p) =>
+            p.id !== projectId
+              ? p
+              : {
+                  ...p,
+                  updatedAt: Date.now(),
+                  chapters: p.chapters.map((c) =>
+                    c.id === chapterId ? { ...c, plates: c.plates.filter((pl) => pl.id !== plateId) } : c,
+                  ),
+                },
+          ),
+        )
+        void deleteRemotePlate(plateId, target?.storagePath)
+        return
+      }
+      commitGuest((prev) => ({
+        ...prev,
+        studioProjects: prev.studioProjects.map((p) =>
+          p.id !== projectId
+            ? p
+            : {
+                ...p,
+                updatedAt: Date.now(),
+                chapters: p.chapters.map((ch) =>
+                  ch.id === chapterId
+                    ? { ...ch, plates: ch.plates.filter((pl) => pl.id !== plateId), updatedAt: Date.now() }
+                    : ch,
+                ),
+              },
+        ),
+      }))
+    },
+    [isSignedIn, user, remoteStudioProjects, commitGuest],
+  )
+
+  const publishedStudioWorks: Work[] = useMemo(() => {
+    if (isSupabaseConfigured) return []
+    return guest.studioProjects.filter((p) => p.status === 'published').map(studioProjectToWork)
+  }, [guest.studioProjects])
+
+  const allWorks: Work[] = useMemo(() => {
+    if (isSupabaseConfigured) return catalogWorks
+    return [...publishedStudioWorks, ...demoWorks]
+  }, [catalogWorks, publishedStudioWorks])
+
+  const refreshStudioProjects = useCallback(async () => {
+    if (!user || !isSupabaseConfigured) return
+    const projects = await fetchMyStudioProjects(user.id)
+    setRemoteStudioProjects(projects)
+  }, [user])
 
   return {
-    ...state,
+    isSupabaseConfigured,
+    catalogLoading,
+    catalogError,
+    allWorks,
+    catalogCreators,
+    refreshCatalog,
+    authReady,
+    user,
+    profile,
+    isSignedIn,
+    signIn,
+    signUp,
+    signOut,
+    saveProfile,
+    favoriteIds,
+    unlockedIds,
+    followedCreators,
+    progressByWork,
+    activeSubscriptions,
+    readerPrefs: guest.readerPrefs,
+    studioProjects,
+    studioLoading,
+    refreshStudioProjects,
     publishedStudioWorks,
     storageWarning,
     toggleFavorite,
-    unlockWork,
+    completeCheckout,
+    cancelSubscription,
     toggleFollowCreator,
     saveProgress,
     updateReaderPrefs,

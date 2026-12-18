@@ -10,11 +10,9 @@
     "dev": "vite",
     "build": "tsc -b && vite build && node scripts/generate-sitemap.mjs",
     "lint": "oxlint",
-    "edge:check": "npx --yes deno check supabase/functions/ai-assistant/index.ts supabase/functions/create-bundle-checkout/index.ts supabase/functions/create-chapter-checkout/index.ts supabase/functions/create-checkout/index.ts supabase/functions/create-pass-subscription/index.ts supabase/functions/create-preorder/index.ts supabase/functions/create-tip/index.ts supabase/functions/get-preview-pages/index.ts supabase/functions/payment-webhook/index.ts",
+    "edge:check": "npx --yes deno check supabase/functions/get-chapter-pages/index.ts supabase/functions/checkout-sandbox/index.ts supabase/functions/admin-review-work/index.ts",
     "test": "node --test",
-    "preview": "vite preview",
-    "seed": "node scripts/seed.mjs",
-    "seed:clean": "node scripts/seed-clean.mjs"
+    "preview": "vite preview"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",

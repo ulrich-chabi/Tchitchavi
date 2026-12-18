@@ -4,7 +4,7 @@ import { CheckoutModal } from './components/CheckoutModal'
 import { SiteFooter } from './components/SiteFooter'
 import { SiteHeader } from './components/SiteHeader'
 import { TrustCenter, type TrustTopic } from './components/TrustCenter'
-import { demoWorks, type Work } from './data/demoWorks'
+import type { Work } from './data/demoWorks'
 import { uiCopy } from './data/i18n'
 import type { StudioProject } from './data/studioTypes'
 import {
@@ -15,6 +15,8 @@ import {
   syncNavHistoryOnPopState,
 } from './lib/navHistory'
 import {
+  ACCOUNT_PATH,
+  ADMIN_PATH,
   creatorPath,
   CREATORS_PATH,
   followInternalLink,
@@ -29,6 +31,8 @@ import {
   workPath,
   type BackTarget,
 } from './lib/routing'
+import { AccountPage } from './pages/AccountPage'
+import { AdminModerationPage } from './pages/AdminModerationPage'
 import { CreatorProfilePage } from './pages/CreatorProfilePage'
 import { CreatorsPage } from './pages/CreatorsPage'
 import { DiscoverPage } from './pages/DiscoverPage'
@@ -53,6 +57,8 @@ type Page =
   | 'work'
   | 'reader'
   | 'library'
+  | 'account'
+  | 'admin'
   | 'studio-home'
   | 'studio-rules'
   | 'studio-work'
@@ -64,7 +70,7 @@ type Page =
 
 type ParsedRoute = {
   page: Page
-  work?: Work
+  workId?: string
   creatorName?: string
   trustTopic?: TrustTopic
   discoverGenre?: string
@@ -82,7 +88,7 @@ function readInitialTheme(): 'dark' | 'light' {
   return 'light'
 }
 
-function parseRoute(allWorks: Work[], studioProjects: StudioProject[]): ParsedRoute {
+function parseRoute(): ParsedRoute {
   const path = window.location.pathname.replace(/\/+$/, '') || '/'
   const params = new URLSearchParams(window.location.search)
 
@@ -99,6 +105,8 @@ function parseRoute(allWorks: Work[], studioProjects: StudioProject[]): ParsedRo
 
   if (path === CREATORS_PATH) return { page: 'creators' }
   if (path === '/bibliotheque') return { page: 'library' }
+  if (path === ACCOUNT_PATH) return { page: 'account' }
+  if (path === ADMIN_PATH) return { page: 'admin' }
 
   if (path === STUDIO_HOME_PATH || path === '/publier') {
     return { page: 'studio-home' }
@@ -110,34 +118,35 @@ function parseRoute(allWorks: Work[], studioProjects: StudioProject[]): ParsedRo
 
   const studioChapterMatch = path.match(/^\/devenir-createur\/oeuvre\/([^/]+)\/chapitres\/([^/]+)$/)
   if (studioChapterMatch) {
-    const projectId = decodeURIComponent(studioChapterMatch[1])
-    const chapterId = decodeURIComponent(studioChapterMatch[2])
-    const proj = studioProjects.find((p) => p.id === projectId)
-    const ch = proj?.chapters.find((c) => c.id === chapterId)
-    return proj && ch
-      ? { page: 'studio-chapter-editor', studioProjectId: proj.id, studioChapterId: ch.id }
-      : { page: 'not-found' }
+    return {
+      page: 'studio-chapter-editor',
+      studioProjectId: decodeURIComponent(studioChapterMatch[1]),
+      studioChapterId: decodeURIComponent(studioChapterMatch[2]),
+    }
   }
 
   const studioChaptersMatch = path.match(/^\/devenir-createur\/oeuvre\/([^/]+)\/chapitres$/)
   if (studioChaptersMatch) {
-    const projectId = decodeURIComponent(studioChaptersMatch[1])
-    const proj = studioProjects.find((p) => p.id === projectId)
-    return proj ? { page: 'studio-chapters', studioProjectId: proj.id } : { page: 'not-found' }
+    return {
+      page: 'studio-chapters',
+      studioProjectId: decodeURIComponent(studioChaptersMatch[1]),
+    }
   }
 
   const studioPricingMatch = path.match(/^\/devenir-createur\/oeuvre\/([^/]+)\/tarifs$/)
   if (studioPricingMatch) {
-    const projectId = decodeURIComponent(studioPricingMatch[1])
-    const proj = studioProjects.find((p) => p.id === projectId)
-    return proj ? { page: 'studio-pricing', studioProjectId: proj.id } : { page: 'not-found' }
+    return {
+      page: 'studio-pricing',
+      studioProjectId: decodeURIComponent(studioPricingMatch[1]),
+    }
   }
 
   const studioWorkMatch = path.match(/^\/devenir-createur\/oeuvre\/([^/]+)$/)
   if (studioWorkMatch) {
-    const projectId = decodeURIComponent(studioWorkMatch[1])
-    const proj = studioProjects.find((p) => p.id === projectId)
-    return proj ? { page: 'studio-work', studioProjectId: proj.id } : { page: 'not-found' }
+    return {
+      page: 'studio-work',
+      studioProjectId: decodeURIComponent(studioWorkMatch[1]),
+    }
   }
 
   if (trustTopicByPath[path]) {
@@ -146,22 +155,18 @@ function parseRoute(allWorks: Work[], studioProjects: StudioProject[]): ParsedRo
 
   const workMatch = path.match(/^\/oeuvre\/[^/]+\/([^/]+)$/)
   if (workMatch) {
-    const targetId = decodeURIComponent(workMatch[1])
-    const found = allWorks.find((w) => w.id === targetId)
-    return found ? { page: 'work', work: found } : { page: 'not-found' }
+    return { page: 'work', workId: decodeURIComponent(workMatch[1]) }
   }
 
   const readMatch = path.match(/^\/lire\/([^/]+)$/)
   if (readMatch) {
-    const targetId = decodeURIComponent(readMatch[1])
-    const found = allWorks.find((w) => w.id === targetId)
-    return found ? { page: 'reader', work: found } : { page: 'not-found' }
+    return { page: 'reader', workId: decodeURIComponent(readMatch[1]) }
   }
 
   return { page: 'not-found' }
 }
 
-function getRouteLabel(route: ParsedRoute, studioProjects: StudioProject[]): string {
+function getRouteLabel(route: ParsedRoute, works: Work[], studioProjects: StudioProject[]): string {
   switch (route.page) {
     case 'home':
       return uiCopy.navHome
@@ -172,11 +177,17 @@ function getRouteLabel(route: ParsedRoute, studioProjects: StudioProject[]): str
     case 'creator':
       return route.creatorName || uiCopy.navCreators
     case 'work':
-      return route.work?.title || 'Œuvre'
-    case 'reader':
-      return route.work ? `Lecture · ${route.work.title}` : 'Lecture'
+      return works.find((w) => w.id === route.workId)?.title || 'Œuvre'
+    case 'reader': {
+      const w = works.find((item) => item.id === route.workId)
+      return w ? `Lecture · ${w.title}` : 'Lecture'
+    }
     case 'library':
       return uiCopy.libraryTitle
+    case 'account':
+      return 'Compte'
+    case 'admin':
+      return 'Validation Web Label'
     case 'studio-home':
       return 'Mes œuvres'
     case 'studio-rules':
@@ -207,44 +218,34 @@ function getRouteLabel(route: ParsedRoute, studioProjects: StudioProject[]): str
 
 export default function App() {
   const library = useLibraryState()
-  const allWorks = useMemo(
-    () => [...library.publishedStudioWorks, ...demoWorks],
-    [library.publishedStudioWorks],
-  )
+  const allWorks = library.allWorks
 
   const [theme, setTheme] = useState<'dark' | 'light'>(readInitialTheme)
   const [menuOpen, setMenuOpen] = useState(false)
 
-  const initialRoute = useMemo(
-    () => parseRoute(allWorks, library.studioProjects),
-    [allWorks, library.studioProjects],
-  )
+  const initialRoute = useMemo(() => parseRoute(), [])
   const [page, setPage] = useState<Page>(initialRoute.page)
-  const [selectedWorkId, setSelectedWorkId] = useState<string>(initialRoute.work?.id ?? demoWorks[0].id)
+  const [selectedWorkId, setSelectedWorkId] = useState<string>(initialRoute.workId ?? '')
+  const [ephemeralPreviewWork, setEphemeralPreviewWork] = useState<Work | null>(null)
   const [readerStartPage, setReaderStartPage] = useState(1)
   const [readerChapterIndex, setReaderChapterIndex] = useState(0)
   const [creatorName, setCreatorName] = useState<string>(initialRoute.creatorName ?? '')
   const [trustTopic, setTrustTopic] = useState<TrustTopic>(initialRoute.trustTopic ?? 'terms')
   const [discoverGenre, setDiscoverGenre] = useState<string>(initialRoute.discoverGenre ?? 'all')
-  const [studioProjectId, setStudioProjectId] = useState<string>(
-    initialRoute.studioProjectId ?? library.studioProjects[0]?.id ?? '',
-  )
-  const [studioChapterId, setStudioChapterId] = useState<string>(
-    initialRoute.studioChapterId ?? library.studioProjects[0]?.chapters[0]?.id ?? '',
-  )
+  const [studioProjectId, setStudioProjectId] = useState<string>(initialRoute.studioProjectId ?? '')
+  const [studioChapterId, setStudioChapterId] = useState<string>(initialRoute.studioChapterId ?? '')
   const [checkoutWork, setCheckoutWork] = useState<Work | null>(null)
   const [routeEpoch, setRouteEpoch] = useState(0)
 
-  // Synchronized in-app history store for dynamic context-aware Back navigation & scroll restoration
   const navHistory = useSyncExternalStore(subscribeNavHistory, getNavHistorySnapshot)
   useEffect(() => {
-    initNavHistory(getRouteLabel(initialRoute, library.studioProjects))
-  }, [initialRoute, library.studioProjects])
+    initNavHistory(getRouteLabel(initialRoute, allWorks, library.studioProjects))
+  }, [initialRoute, allWorks, library.studioProjects])
 
-  const selectedWork = useMemo(
-    () => allWorks.find((w) => w.id === selectedWorkId) ?? allWorks[0],
-    [allWorks, selectedWorkId],
-  )
+  const selectedWork = useMemo(() => {
+    if (ephemeralPreviewWork && ephemeralPreviewWork.id === selectedWorkId) return ephemeralPreviewWork
+    return allWorks.find((w) => w.id === selectedWorkId) ?? null
+  }, [allWorks, selectedWorkId, ephemeralPreviewWork])
 
   const activeStudioProject = useMemo(
     () => library.studioProjects.find((p) => p.id === studioProjectId) ?? null,
@@ -284,6 +285,10 @@ export default function App() {
       document.title = creatorName + suffix
     } else if (page === 'library') {
       document.title = uiCopy.libraryTitle + suffix
+    } else if (page === 'account') {
+      document.title = 'Compte' + suffix
+    } else if (page === 'admin') {
+      document.title = 'Validation Web Label' + suffix
     } else if (page === 'studio-home') {
       document.title = `Mes œuvres · Espace créateur${suffix}`
     } else if (page === 'studio-rules') {
@@ -305,14 +310,14 @@ export default function App() {
 
   useEffect(() => {
     const onPopState = (event: PopStateEvent) => {
-      const next = parseRoute(allWorks, library.studioProjects)
+      const next = parseRoute()
       const restoreScrollY = syncNavHistoryOnPopState(
         event.state,
-        getRouteLabel(next, library.studioProjects),
+        getRouteLabel(next, allWorks, library.studioProjects),
       )
 
       setPage(next.page)
-      if (next.work) setSelectedWorkId(next.work.id)
+      if (next.workId) setSelectedWorkId(next.workId)
       if (next.creatorName) setCreatorName(next.creatorName)
       if (next.trustTopic) setTrustTopic(next.trustTopic)
       if (next.discoverGenre) setDiscoverGenre(next.discoverGenre)
@@ -361,6 +366,7 @@ export default function App() {
   const openWork = useCallback(
     (work: Work) => {
       setMenuOpen(false)
+      setEphemeralPreviewWork(work)
       setSelectedWorkId(work.id)
       setPage('work')
       pushNavigation(workPath(work), work.title)
@@ -371,6 +377,7 @@ export default function App() {
   const openReader = useCallback(
     (work: Work, startPage = 1, chapterIndex = 0) => {
       setMenuOpen(false)
+      setEphemeralPreviewWork(work)
       setSelectedWorkId(work.id)
       setReaderStartPage(startPage)
       setReaderChapterIndex(chapterIndex)
@@ -400,6 +407,18 @@ export default function App() {
     setMenuOpen(false)
     setPage('library')
     pushNavigation('/bibliotheque', uiCopy.libraryTitle)
+  }, [pushNavigation])
+
+  const goAccount = useCallback(() => {
+    setMenuOpen(false)
+    setPage('account')
+    pushNavigation(ACCOUNT_PATH, 'Compte')
+  }, [pushNavigation])
+
+  const goAdmin = useCallback(() => {
+    setMenuOpen(false)
+    setPage('admin')
+    pushNavigation(ADMIN_PATH, 'Validation Web Label')
   }, [pushNavigation])
 
   const goStudioHome = useCallback(() => {
@@ -473,7 +492,6 @@ export default function App() {
     [pushNavigation],
   )
 
-  // Dynamic BackTarget resolver: always returns to the true origin page if user navigated here in-app
   const previousEntry = navHistory.cursor > 0 ? navHistory.stack[navHistory.cursor - 1] : null
 
   const makeBackTarget = useCallback(
@@ -498,6 +516,13 @@ export default function App() {
 
   const t = uiCopy
   const libraryBadgeCount = library.favoriteIds.length + library.unlockedIds.length
+  const isWaitingForData =
+    (library.catalogLoading && (page === 'work' || page === 'reader' || page === 'home')) ||
+    (library.studioLoading &&
+      (page === 'studio-work' ||
+        page === 'studio-chapters' ||
+        page === 'studio-chapter-editor' ||
+        page === 'studio-pricing'))
 
   return (
     <div className={`site-shell ${theme === 'light' ? 'theme-light' : ''}`}>
@@ -511,6 +536,7 @@ export default function App() {
           theme={theme}
           menuOpen={menuOpen}
           libraryCount={libraryBadgeCount}
+          profile={library.profile}
           onToggleMenu={() => setMenuOpen((prev) => !prev)}
           onCloseMenu={() => setMenuOpen(false)}
           onToggleTheme={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
@@ -519,221 +545,279 @@ export default function App() {
           onGoCreators={goCreators}
           onGoLibrary={goLibrary}
           onGoPublish={goStudioHome}
+          onGoAccount={goAccount}
+          onGoAdmin={goAdmin}
         />
       )}
 
       <main id="main-content" tabIndex={-1}>
-        {page === 'home' && (
-          <HomePage
-            works={allWorks}
-            unlockedIds={library.unlockedIds}
-            onOpenWork={openWork}
-            onReadPreview={(work) => openReader(work, 1)}
-            onOpenDiscover={(genre) => goDiscover(genre ?? 'all')}
-            onOpenCreators={goCreators}
-            onOpenCreator={openCreator}
-            onOpenPublish={goStudioHome}
-            onOpenStudioRules={goStudioRules}
-          />
-        )}
-
-        {page === 'discover' && (
-          <DiscoverPage
-            key={`discover-${routeEpoch}`}
-            works={allWorks}
-            unlockedIds={library.unlockedIds}
-            initialGenre={discoverGenre}
-            onOpenWork={openWork}
-          />
-        )}
-
-        {page === 'creators' && (
-          <CreatorsPage
-            key={`creators-${routeEpoch}`}
-            works={allWorks}
-            followedCreators={library.followedCreators}
-            onToggleFollow={library.toggleFollowCreator}
-            onOpenCreator={openCreator}
-            onOpenStudio={goStudioHome}
-          />
-        )}
-
-        {page === 'work' && selectedWork && (
-          <WorkDetailPage
-            work={selectedWork}
-            allWorks={allWorks}
-            isFavorite={library.favoriteIds.includes(selectedWork.id)}
-            isUnlocked={library.unlockedIds.includes(selectedWork.id)}
-            progress={library.progressByWork[selectedWork.id]}
-            back={makeBackTarget('/decouvrir', t.navSearch, t.backCatalog, () => goDiscover('all'))}
-            onOpenReader={openReader}
-            onOpenCheckout={(work) => setCheckoutWork(work)}
-            onToggleFavorite={library.toggleFavorite}
-            onOpenCreator={openCreator}
-            onOpenWork={openWork}
-          />
-        )}
-
-        {page === 'reader' && selectedWork && (
-          <ReaderPage
-            key={`${selectedWork.id}-${readerChapterIndex}-${readerStartPage}`}
-            work={selectedWork}
-            chapterIndex={readerChapterIndex}
-            initialPage={readerStartPage}
-            isUnlocked={library.unlockedIds.includes(selectedWork.id)}
-            prefs={library.readerPrefs}
-            back={makeBackTarget(workPath(selectedWork), selectedWork.title, `Retour · ${selectedWork.title}`, () =>
-              openWork(selectedWork),
-            )}
-            onUpdatePrefs={library.updateReaderPrefs}
-            onSaveProgress={library.saveProgress}
-            onOpenNextChapter={switchReaderChapter}
-            onOpenCheckout={(work) => setCheckoutWork(work)}
-          />
-        )}
-
-        {page === 'creator' && (
-          <CreatorProfilePage
-            creatorName={creatorName}
-            works={allWorks}
-            isFollowing={library.followedCreators.includes(creatorName)}
-            unlockedIds={library.unlockedIds}
-            back={makeBackTarget(CREATORS_PATH, t.navCreators, t.backCreators, goCreators)}
-            onToggleFollow={library.toggleFollowCreator}
-            onOpenWork={openWork}
-          />
-        )}
-
-        {page === 'library' && (
-          <LibraryPage
-            key={`library-${routeEpoch}`}
-            works={allWorks}
-            favoriteIds={library.favoriteIds}
-            unlockedIds={library.unlockedIds}
-            followedCreators={library.followedCreators}
-            progressByWork={library.progressByWork}
-            onOpenWork={openWork}
-            onResumeWork={(work, startPage, chapterIndex) => openReader(work, startPage, chapterIndex)}
-            onOpenCreator={openCreator}
-            onGoDiscover={() => goDiscover('all')}
-          />
-        )}
-
-        {/* DEDICATED CREATOR STUDIO PAGES (1 page = 1 function) */}
-        {page === 'studio-home' && (
-          <StudioDashboardPage
-            projects={library.studioProjects}
-            storageWarning={library.storageWarning}
-            onCreateProject={library.createStudioProject}
-            onOpenWorkEditor={goStudioWork}
-            onOpenWorkChapters={goStudioChapters}
-            onOpenWorkPricing={goStudioPricing}
-            onOpenRules={goStudioRules}
-            onOpenPublicWork={openWork}
-          />
-        )}
-
-        {page === 'studio-rules' && (
-          <StudioRulesPage
-            back={makeBackTarget(STUDIO_HOME_PATH, 'Mes œuvres', 'Retour à mes œuvres', goStudioHome)}
-            onCreateProjectAndOpen={() => {
-              const created = library.createStudioProject()
-              goStudioWork(created.id)
-            }}
-          />
-        )}
-
-        {page === 'studio-work' && activeStudioProject && (
-          <StudioWorkDetailsPage
-            key={activeStudioProject.id}
-            project={activeStudioProject}
-            canDelete={library.studioProjects.length > 1}
-            storageWarning={library.storageWarning}
-            onUpdateProject={library.updateStudioProject}
-            onDeleteProject={library.deleteStudioProject}
-            onGoDashboard={goStudioHome}
-            onGoDetails={goStudioWork}
-            onGoChapters={goStudioChapters}
-            onGoPricing={goStudioPricing}
-            onOpenPublicWork={openWork}
-            onOpenReader={(work, startPage) => openReader(work, startPage ?? 1, 0)}
-          />
-        )}
-
-        {page === 'studio-chapters' && activeStudioProject && (
-          <StudioChaptersListPage
-            key={activeStudioProject.id}
-            project={activeStudioProject}
-            onUpdateProject={library.updateStudioProject}
-            onAddChapter={library.addChapter}
-            onUpdateChapter={library.updateChapter}
-            onDeleteChapter={library.deleteChapter}
-            onMoveChapter={library.moveChapter}
-            onGoDashboard={goStudioHome}
-            onGoDetails={goStudioWork}
-            onGoChapters={goStudioChapters}
-            onGoPricing={goStudioPricing}
-            onOpenChapterEditor={goStudioChapterEditor}
-            onOpenPublicWork={openWork}
-            onOpenReader={(work, startPage) => openReader(work, startPage ?? 1, 0)}
-          />
-        )}
-
-        {page === 'studio-chapter-editor' && activeStudioProject && activeStudioChapter && (
-          <StudioChapterEditorPage
-            key={`${activeStudioProject.id}-${activeStudioChapter.id}`}
-            project={activeStudioProject}
-            chapter={activeStudioChapter}
-            storageWarning={library.storageWarning}
-            onUpdateProject={library.updateStudioProject}
-            onUpdateChapter={library.updateChapter}
-            onAddPlates={library.addPlatesToChapter}
-            onMovePlate={library.movePlate}
-            onDeletePlate={library.deletePlate}
-            onGoDashboard={goStudioHome}
-            onGoDetails={goStudioWork}
-            onGoChapters={goStudioChapters}
-            onGoPricing={goStudioPricing}
-            onOpenChapterEditor={goStudioChapterEditor}
-            onOpenPublicWork={openWork}
-            onOpenReader={(work, startPage) => openReader(work, startPage ?? 1, 0)}
-          />
-        )}
-
-        {page === 'studio-pricing' && activeStudioProject && (
-          <StudioWorkPricingPage
-            key={activeStudioProject.id}
-            project={activeStudioProject}
-            onUpdateProject={library.updateStudioProject}
-            onRevisePricing={library.reviseProjectPricing}
-            onGoDashboard={goStudioHome}
-            onGoDetails={goStudioWork}
-            onGoChapters={goStudioChapters}
-            onGoPricing={goStudioPricing}
-            onOpenPublicWork={openWork}
-            onOpenReader={(work, startPage) => openReader(work, startPage ?? 1, 0)}
-          />
-        )}
-
-        {page === 'trust' && (
-          <TrustCenter
-            topic={trustTopic}
-            back={makeBackTarget('/', t.navHome, t.notFoundHome, goHome)}
-          />
-        )}
-
-        {(page === 'not-found' ||
-          ((page === 'studio-work' || page === 'studio-chapters' || page === 'studio-pricing') && !activeStudioProject) ||
-          (page === 'studio-chapter-editor' && (!activeStudioProject || !activeStudioChapter))) && (
+        {isWaitingForData ? (
           <section className="not-found-page">
-            <span className="section-kicker">{t.notFoundKicker}</span>
-            <h1>{t.notFoundTitle}</h1>
-            <p>{t.notFoundBody}</p>
-            <a href="/" className="btn-primary" onClick={(e) => followInternalLink(e, goHome)}>
-              <ArrowLeft size={16} aria-hidden="true" />
-              {t.notFoundHome}
-            </a>
+            <span className="section-kicker">AFROCOMICS · SUPABASE N2</span>
+            <h1>Chargement en cours…</h1>
+            <p>Récupération des données en temps réel.</p>
           </section>
+        ) : (
+          <>
+            {page === 'home' && (
+              <HomePage
+                works={allWorks}
+                creators={library.catalogCreators}
+                unlockedIds={library.unlockedIds}
+                onOpenWork={openWork}
+                onReadPreview={(work) => openReader(work, 1)}
+                onOpenDiscover={(genre) => goDiscover(genre ?? 'all')}
+                onOpenCreators={goCreators}
+                onOpenCreator={openCreator}
+                onOpenPublish={goStudioHome}
+                onOpenStudioRules={goStudioRules}
+              />
+            )}
+
+            {page === 'discover' && (
+              <DiscoverPage
+                key={`discover-${routeEpoch}`}
+                works={allWorks}
+                unlockedIds={library.unlockedIds}
+                initialGenre={discoverGenre}
+                onOpenWork={openWork}
+              />
+            )}
+
+            {page === 'creators' && (
+              <CreatorsPage
+                key={`creators-${routeEpoch}`}
+                works={allWorks}
+                creators={library.catalogCreators}
+                followedCreators={library.followedCreators}
+                onToggleFollow={library.toggleFollowCreator}
+                onOpenCreator={openCreator}
+                onOpenStudio={goStudioHome}
+              />
+            )}
+
+            {page === 'work' && selectedWork && (
+              <WorkDetailPage
+                work={selectedWork}
+                allWorks={allWorks}
+                creators={library.catalogCreators}
+                isFavorite={library.favoriteIds.includes(selectedWork.id)}
+                isUnlocked={library.unlockedIds.includes(selectedWork.id)}
+                progress={library.progressByWork[selectedWork.id]}
+                back={makeBackTarget('/decouvrir', t.navSearch, t.backCatalog, () => goDiscover('all'))}
+                onOpenReader={openReader}
+                onOpenCheckout={(work) => setCheckoutWork(work)}
+                onToggleFavorite={library.toggleFavorite}
+                onOpenCreator={openCreator}
+                onOpenWork={openWork}
+              />
+            )}
+
+            {page === 'reader' && selectedWork && (
+              <ReaderPage
+                key={`${selectedWork.id}-${readerChapterIndex}-${readerStartPage}`}
+                work={selectedWork}
+                chapterIndex={readerChapterIndex}
+                initialPage={readerStartPage}
+                isUnlocked={library.unlockedIds.includes(selectedWork.id)}
+                prefs={library.readerPrefs}
+                back={makeBackTarget(workPath(selectedWork), selectedWork.title, `Retour · ${selectedWork.title}`, () =>
+                  openWork(selectedWork),
+                )}
+                onUpdatePrefs={library.updateReaderPrefs}
+                onSaveProgress={library.saveProgress}
+                onOpenNextChapter={switchReaderChapter}
+                onOpenCheckout={(work) => setCheckoutWork(work)}
+              />
+            )}
+
+            {page === 'creator' && (
+              <CreatorProfilePage
+                creatorName={creatorName}
+                works={allWorks}
+                creators={library.catalogCreators}
+                isFollowing={library.followedCreators.includes(creatorName)}
+                unlockedIds={library.unlockedIds}
+                back={makeBackTarget(CREATORS_PATH, t.navCreators, t.backCreators, goCreators)}
+                onToggleFollow={library.toggleFollowCreator}
+                onOpenWork={openWork}
+              />
+            )}
+
+            {page === 'library' && (
+              <LibraryPage
+                key={`library-${routeEpoch}`}
+                works={allWorks}
+                creators={library.catalogCreators}
+                isSignedIn={library.isSignedIn}
+                favoriteIds={library.favoriteIds}
+                unlockedIds={library.unlockedIds}
+                followedCreators={library.followedCreators}
+                progressByWork={library.progressByWork}
+                onOpenWork={openWork}
+                onResumeWork={(work, startPage, chapterIndex) => openReader(work, startPage, chapterIndex)}
+                onOpenCreator={openCreator}
+                onGoDiscover={() => goDiscover('all')}
+              />
+            )}
+
+            {page === 'account' && (
+              <AccountPage
+                key={library.profile?.id ?? 'guest'}
+                isSupabaseConfigured={library.isSupabaseConfigured}
+                authReady={library.authReady}
+                profile={library.profile}
+                works={allWorks}
+                activeSubscriptions={library.activeSubscriptions}
+                back={makeBackTarget('/', t.navHome, t.notFoundHome, goHome)}
+                onSignIn={library.signIn}
+                onSignUp={library.signUp}
+                onSignOut={library.signOut}
+                onSaveProfile={library.saveProfile}
+                onCancelSubscription={library.cancelSubscription}
+                onGoLibrary={goLibrary}
+                onGoStudio={goStudioHome}
+                onGoAdmin={goAdmin}
+                onOpenWork={openWork}
+              />
+            )}
+
+            {page === 'admin' && (
+              <AdminModerationPage
+                profile={library.profile}
+                back={makeBackTarget(ACCOUNT_PATH, 'Compte', 'Retour · Compte', goAccount)}
+                onPreviewWork={(work) => openReader(work, 1, 0)}
+                onCatalogChanged={async () => {
+                  await Promise.all([library.refreshCatalog(), library.refreshStudioProjects()])
+                }}
+              />
+            )}
+
+            {/* DEDICATED CREATOR STUDIO PAGES (1 page = 1 function) */}
+            {page === 'studio-home' && (
+              <StudioDashboardPage
+                isSupabaseConfigured={library.isSupabaseConfigured}
+                isSignedIn={library.isSignedIn}
+                studioLoading={library.studioLoading}
+                projects={library.studioProjects}
+                storageWarning={library.storageWarning}
+                onGoAccount={goAccount}
+                onCreateProject={library.createStudioProject}
+                onOpenWorkEditor={goStudioWork}
+                onOpenWorkChapters={goStudioChapters}
+                onOpenWorkPricing={goStudioPricing}
+                onOpenRules={goStudioRules}
+                onOpenPublicWork={openWork}
+              />
+            )}
+
+            {page === 'studio-rules' && (
+              <StudioRulesPage
+                back={makeBackTarget(STUDIO_HOME_PATH, 'Mes œuvres', 'Retour à mes œuvres', goStudioHome)}
+                onCreateProjectAndOpen={() => {
+                  if (library.isSupabaseConfigured && !library.isSignedIn) {
+                    goAccount()
+                    return
+                  }
+                  void library.createStudioProject().then((created) => goStudioWork(created.id))
+                }}
+              />
+            )}
+
+            {page === 'studio-work' && activeStudioProject && (
+              <StudioWorkDetailsPage
+                key={activeStudioProject.id}
+                project={activeStudioProject}
+                canDelete={library.isSignedIn || library.studioProjects.length > 1}
+                storageWarning={library.storageWarning}
+                onUpdateProject={library.updateStudioProject}
+                onDeleteProject={library.deleteStudioProject}
+                onGoDashboard={goStudioHome}
+                onGoDetails={goStudioWork}
+                onGoChapters={goStudioChapters}
+                onGoPricing={goStudioPricing}
+                onOpenPublicWork={openWork}
+                onOpenReader={(work, startPage) => openReader(work, startPage ?? 1, 0)}
+              />
+            )}
+
+            {page === 'studio-chapters' && activeStudioProject && (
+              <StudioChaptersListPage
+                key={activeStudioProject.id}
+                project={activeStudioProject}
+                onUpdateProject={library.updateStudioProject}
+                onAddChapter={library.addChapter}
+                onUpdateChapter={library.updateChapter}
+                onDeleteChapter={library.deleteChapter}
+                onMoveChapter={library.moveChapter}
+                onGoDashboard={goStudioHome}
+                onGoDetails={goStudioWork}
+                onGoChapters={goStudioChapters}
+                onGoPricing={goStudioPricing}
+                onOpenChapterEditor={goStudioChapterEditor}
+                onOpenPublicWork={openWork}
+                onOpenReader={(work, startPage) => openReader(work, startPage ?? 1, 0)}
+              />
+            )}
+
+            {page === 'studio-chapter-editor' && activeStudioProject && activeStudioChapter && (
+              <StudioChapterEditorPage
+                key={`${activeStudioProject.id}-${activeStudioChapter.id}`}
+                project={activeStudioProject}
+                chapter={activeStudioChapter}
+                storageWarning={library.storageWarning}
+                onUpdateProject={library.updateStudioProject}
+                onUpdateChapter={library.updateChapter}
+                onAddPlates={library.addPlatesToChapter}
+                onMovePlate={library.movePlate}
+                onDeletePlate={library.deletePlate}
+                onGoDashboard={goStudioHome}
+                onGoDetails={goStudioWork}
+                onGoChapters={goStudioChapters}
+                onGoPricing={goStudioPricing}
+                onOpenChapterEditor={goStudioChapterEditor}
+                onOpenPublicWork={openWork}
+                onOpenReader={(work, startPage) => openReader(work, startPage ?? 1, 0)}
+              />
+            )}
+
+            {page === 'studio-pricing' && activeStudioProject && (
+              <StudioWorkPricingPage
+                key={activeStudioProject.id}
+                project={activeStudioProject}
+                onUpdateProject={library.updateStudioProject}
+                onRevisePricing={library.reviseProjectPricing}
+                onGoDashboard={goStudioHome}
+                onGoDetails={goStudioWork}
+                onGoChapters={goStudioChapters}
+                onGoPricing={goStudioPricing}
+                onOpenPublicWork={openWork}
+                onOpenReader={(work, startPage) => openReader(work, startPage ?? 1, 0)}
+              />
+            )}
+
+            {page === 'trust' && (
+              <TrustCenter
+                topic={trustTopic}
+                back={makeBackTarget('/', t.navHome, t.notFoundHome, goHome)}
+              />
+            )}
+
+            {(page === 'not-found' ||
+              ((page === 'work' || page === 'reader') && !selectedWork) ||
+              ((page === 'studio-work' || page === 'studio-chapters' || page === 'studio-pricing') && !activeStudioProject) ||
+              (page === 'studio-chapter-editor' && (!activeStudioProject || !activeStudioChapter))) && (
+              <section className="not-found-page">
+                <span className="section-kicker">{t.notFoundKicker}</span>
+                <h1>{t.notFoundTitle}</h1>
+                <p>{t.notFoundBody}</p>
+                <a href="/" className="btn-primary" onClick={(e) => followInternalLink(e, goHome)}>
+                  <ArrowLeft size={16} aria-hidden="true" />
+                  {t.notFoundHome}
+                </a>
+              </section>
+            )}
+          </>
         )}
       </main>
 
@@ -750,8 +834,11 @@ export default function App() {
 
       <CheckoutModal
         work={checkoutWork}
+        isSignedIn={library.isSignedIn}
+        isSupabaseConfigured={library.isSupabaseConfigured}
         onClose={() => setCheckoutWork(null)}
-        onConfirmUnlock={library.unlockWork}
+        onRequireAuth={goAccount}
+        onConfirmCheckout={library.completeCheckout}
       />
     </div>
   )

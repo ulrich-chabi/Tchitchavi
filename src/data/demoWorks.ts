@@ -4,10 +4,10 @@ export type Creator = {
   country: string
   city: string
   bio: string
-  bioEn: string
+  bioEn?: string
   accentHex: string
   avatarArt: string
-  is_demo: true
+  is_demo: boolean
 }
 
 export type PricingModel = 'free' | 'purchase' | 'subscription'
@@ -15,6 +15,7 @@ export type SubscriptionCadence = 'unlimited' | 'daily-1' | 'weekly-3' | 'weekly
 
 export type CustomChapterData = {
   id: string
+  chapterNumber?: number
   title: string
   isFree: boolean
   plates: string[]
@@ -22,6 +23,8 @@ export type CustomChapterData = {
 
 export type Work = {
   id: string
+  slug?: string
+  creatorId?: string
   title: string
   creator: string
   country: string
@@ -42,7 +45,7 @@ export type Work = {
   coverImage?: string
   accentHex?: string
   status?: 'ongoing' | 'completed' | 'new'
-  is_demo: true
+  is_demo: boolean
   popularityRank?: number
   pass_eligible?: boolean
   preorder_open?: boolean

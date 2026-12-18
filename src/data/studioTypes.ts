@@ -4,6 +4,7 @@ import { formatWorkPrice } from './i18n'
 export type StudioPlate = {
   id: string
   src: string
+  storagePath?: string
   name: string
   origin: 'upload' | 'pdf' | 'preset'
   fromDoubleSpread?: boolean
@@ -12,6 +13,7 @@ export type StudioPlate = {
 
 export type StudioChapter = {
   id: string
+  chapterNumber?: number
   title: string
   status: 'draft' | 'published'
   isFree: boolean
@@ -19,6 +21,8 @@ export type StudioChapter = {
   plates: StudioPlate[]
   updatedAt: number
 }
+
+export type StudioWorkStatus = 'draft' | 'pending_review' | 'published' | 'rejected'
 
 export type SubscriberPricePolicy = 'notice-30d' | 'grandfather-existing' | 'immediate-drop'
 
@@ -37,6 +41,8 @@ export type PriceRevision = {
 
 export type StudioProject = {
   id: string
+  slug?: string
+  creatorId?: string
   title: string
   creator: string
   genre: string
@@ -48,7 +54,9 @@ export type StudioProject = {
   summary: string
   coverImage: string
   accentHex: string
-  status: 'draft' | 'published'
+  status: StudioWorkStatus
+  firstApprovedAt?: string | null
+  reviewNote?: string
   chapters: StudioChapter[]
   updatedAt: number
 }
@@ -203,22 +211,37 @@ export function studioProjectToWork(project: StudioProject): Work {
     pages: Math.max(1, totalPlates),
     description: project.summary.trim() || 'Une nouvelle œuvre publiée depuis l’Espace Créateur Afrocomics.',
     longDescription:
-      project.summary.trim() || 'Œuvre créée et organisée depuis l’Espace Créateur Afrocomics (prototype N1).',
+      project.summary.trim() || 'Œuvre créée et organisée depuis l’Espace Créateur Afrocomics.',
     art: 'coral',
     mark: '✦',
     coverImage: project.coverImage || COVER_PRESETS[0].src,
     accentHex: project.accentHex || '#FF5336',
     status: 'new',
-    is_demo: true,
+    is_demo: false,
     popularityRank: 0,
     featured: true,
     reader_effect: 'fade',
-    verifiedByWebLabel: true,
-    customChapters: effectiveChapters.map((ch) => ({
+    verifiedByWebLabel: Boolean(project.firstApprovedAt),
+    customChapters: effectiveChapters.map((ch, idx) => ({
       id: ch.id,
+      chapterNumber: ch.chapterNumber ?? idx + 1,
       title: ch.title.trim() || 'Chapitre sans titre',
       isFree: ch.isFree,
       plates: ch.plates.map((p) => p.src),
     })),
   }
+}
+
+export function studioStatusLabel(status: StudioWorkStatus): string {
+  if (status === 'published') return 'Publiée · Vérifiée Web Label'
+  if (status === 'pending_review') return 'En vérification Web Label'
+  if (status === 'rejected') return 'Modifications demandées'
+  return 'Brouillon privé'
+}
+
+export function studioStatusClass(status: StudioWorkStatus): string {
+  if (status === 'published') return 'is-published'
+  if (status === 'pending_review') return 'is-pending'
+  if (status === 'rejected') return 'is-rejected'
+  return 'is-draft'
 }

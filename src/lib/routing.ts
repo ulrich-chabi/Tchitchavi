@@ -18,6 +18,8 @@ export function replaceCurrentQuery(params: URLSearchParams) {
 }
 
 export const CREATORS_PATH = '/createurs'
+export const ACCOUNT_PATH = '/compte'
+export const ADMIN_PATH = '/admin'
 export const STUDIO_HOME_PATH = '/devenir-createur'
 export const STUDIO_RULES_PATH = '/devenir-createur/regles'
 

@@ -1540,6 +1540,12 @@
   color: var(--accent);
 }
 
+.page-hero-compact .back-link {
+  display: flex;
+  width: fit-content;
+  margin-bottom: 10px;
+}
+
 .detail-layout {
   position: relative;
   z-index: 2;
@@ -2781,6 +2787,78 @@ dialog.tc-dialog::backdrop {
   border-color: rgba(11, 122, 92, 0.3);
 }
 
+.studio-status-pill.is-pending {
+  background: rgba(245, 184, 46, 0.16);
+  color: #f5b82e;
+  border: 1px solid rgba(245, 184, 46, 0.42);
+}
+
+.theme-light .studio-status-pill.is-pending {
+  color: #8f5f00;
+  border-color: rgba(198, 134, 0, 0.38);
+}
+
+.studio-status-pill.is-rejected {
+  background: rgba(255, 83, 54, 0.14);
+  color: #ff8570;
+  border: 1px solid rgba(255, 83, 54, 0.42);
+}
+
+.theme-light .studio-status-pill.is-rejected {
+  color: #b82914;
+  border-color: rgba(217, 56, 30, 0.38);
+}
+
+.header-account-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 0 13px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-card);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  max-width: 150px;
+  transition: border-color 0.16s, background-color 0.16s;
+}
+
+.header-account-btn span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.header-account-btn:hover,
+.header-account-btn.is-active {
+  border-color: var(--accent);
+  background: rgba(255, 83, 54, 0.12);
+}
+
+.mobile-drawer-account-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-card);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.mobile-drawer-account-link.is-active {
+  border-color: var(--accent);
+  background: rgba(255, 83, 54, 0.12);
+}
+
 .studio-pricing-mini {
   display: inline-flex;
   align-items: center;
@@ -3804,7 +3882,8 @@ dialog.tc-dialog::backdrop {
     font-weight: 700;
   }
 
-  .header-theme-desktop {
+  .header-theme-desktop,
+  .header-account-btn {
     display: none;
   }
 

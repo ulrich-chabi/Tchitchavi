@@ -1,7 +1,7 @@
 import { ArrowRight, BookOpen } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { WorkCard } from '../components/WorkCard'
-import { demoCreators, type Work } from '../data/demoWorks'
+import type { Creator, Work } from '../data/demoWorks'
 import { uiCopy } from '../data/i18n'
 import { creatorPath, followInternalLink, replaceCurrentQuery, workPath } from '../lib/routing'
 import type { ReadingProgressEntry } from '../state/useLibraryState'
@@ -25,6 +25,8 @@ function readInitialLibraryTab(): LibraryTab {
 
 type LibraryPageProps = {
   works: Work[]
+  creators: Creator[]
+  isSignedIn: boolean
   favoriteIds: string[]
   unlockedIds: string[]
   followedCreators: string[]
@@ -37,6 +39,8 @@ type LibraryPageProps = {
 
 export function LibraryPage({
   works,
+  creators,
+  isSignedIn,
   favoriteIds,
   unlockedIds,
   followedCreators,
@@ -69,7 +73,7 @@ export function LibraryPage({
     .filter((w): w is Work => Boolean(w))
 
   const creatorItems = followedCreators.map((name) => {
-    const found = demoCreators.find((c) => c.name === name)
+    const found = creators.find((c) => c.name === name)
     const count = works.filter((w) => w.creator === name).length
     return {
       name,
@@ -85,9 +89,11 @@ export function LibraryPage({
         <div className="tc-container">
           <h1>{t.libraryTitle}</h1>
           <p>{t.librarySub}</p>
-          <div className="tc-dialog-notice" style={{ marginTop: 16, maxWidth: 680 }}>
-            {t.libraryDemoNotice}
-          </div>
+          {!isSignedIn && (
+            <div className="tc-dialog-notice" style={{ marginTop: 16, maxWidth: 680 }}>
+              {t.libraryDemoNotice}
+            </div>
+          )}
         </div>
       </section>
 

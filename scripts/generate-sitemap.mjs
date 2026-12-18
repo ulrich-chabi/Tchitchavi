@@ -12,7 +12,7 @@ try {
   siteUrl = new URL(configuredSiteUrl)
   if (siteUrl.protocol !== 'https:' || siteUrl.username || siteUrl.password || siteUrl.pathname !== '/' || siteUrl.search || siteUrl.hash) throw new Error()
 } catch {
-  console.error('VITE_PUBLIC_SITE_URL doit être une origine HTTPS, par exemple https://tchitchavi.example.')
+  console.error('VITE_PUBLIC_SITE_URL doit être une origine HTTPS, par exemple https://afrocomics.example.')
   process.exit(1)
 }
 

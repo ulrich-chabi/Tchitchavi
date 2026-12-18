@@ -14,7 +14,7 @@ import {
 import { useEffect, useId, useRef, useState, type DragEvent } from 'react'
 import { StudioWorkHeader } from '../../components/StudioWorkHeader'
 import type { Work } from '../../data/demoWorks'
-import { validateCreatorPricing, type StudioChapter, type StudioPlate, type StudioProject } from '../../data/studioTypes'
+import { validateCreatorPricing, type StudioChapter, type StudioPlate, type StudioProject, type StudioWorkStatus } from '../../data/studioTypes'
 import { readImageAsDataUrl, sortFilesNaturally } from '../../lib/imageResize'
 import { followInternalLink, slugify, studioChapterEditorPath, studioWorkChaptersPath } from '../../lib/routing'
 import { exportPlatesToPdf } from '../../lib/studioPdf'
@@ -24,9 +24,12 @@ type StudioChapterEditorPageProps = {
   project: StudioProject
   chapter: StudioChapter
   storageWarning: string | null
-  onUpdateProject: (projectId: string, patch: Partial<StudioProject>) => void
+  onUpdateProject: (
+    projectId: string,
+    patch: Partial<StudioProject>,
+  ) => Promise<{ status?: StudioWorkStatus; error: string | null }>
   onUpdateChapter: (projectId: string, chapterId: string, patch: Partial<StudioChapter>) => void
-  onAddPlates: (projectId: string, chapterId: string, plates: StudioPlate[]) => void
+  onAddPlates: (projectId: string, chapterId: string, plates: StudioPlate[]) => Promise<void> | void
   onMovePlate: (projectId: string, chapterId: string, plateId: string, dir: -1 | 1) => void
   onDeletePlate: (projectId: string, chapterId: string, plateId: string) => void
   onGoDashboard: () => void
@@ -143,7 +146,8 @@ export function StudioChapterEditorPage({
       }
 
       if (addedPlates.length > 0) {
-        onAddPlates(project.id, chapter.id, addedPlates)
+        setImportProgress('Enregistrement sécurisé dans le stockage privé…')
+        await onAddPlates(project.id, chapter.id, addedPlates)
         const parts: string[] = [
           `${addedPlates.length} planche${addedPlates.length > 1 ? 's' : ''} prête${addedPlates.length > 1 ? 's' : ''}`,
         ]
@@ -177,15 +181,19 @@ export function StudioChapterEditorPage({
     }
   }
 
-  const handleAddSamplePlates = () => {
+  const handleAddSamplePlates = async () => {
     const now = Date.now()
     const samples: StudioPlate[] = [
       { id: `pl-${now}-1`, src: '/artworks/page-niani-01.jpg', name: 'planche-01.jpg', origin: 'preset' },
       { id: `pl-${now}-2`, src: project.coverImage || '/artworks/cover-niani.jpg', name: 'planche-02.jpg', origin: 'preset' },
       { id: `pl-${now}-3`, src: '/artworks/cover-kora.jpg', name: 'planche-03.jpg', origin: 'preset' },
     ]
-    onAddPlates(project.id, chapter.id, samples)
-    setFeedback({ kind: 'ok', text: '3 planches d’essai ajoutées au chapitre.' })
+    try {
+      await onAddPlates(project.id, chapter.id, samples)
+      setFeedback({ kind: 'ok', text: '3 planches d’essai ajoutées au chapitre.' })
+    } catch (err) {
+      setFeedback({ kind: 'warn', text: err instanceof Error ? err.message : 'Erreur d’ajout.' })
+    }
   }
 
   const handleExportPdf = async () => {
@@ -205,7 +213,7 @@ export function StudioChapterEditorPage({
     }
   }
 
-  const handlePublishWork = () => {
+  const handlePublishWork = async () => {
     if (!project.title.trim() || !project.creator.trim()) {
       setFeedback({ kind: 'warn', text: 'Renseignez d’abord le titre et le créateur dans la section Fiche.' })
       return
@@ -218,11 +226,14 @@ export function StudioChapterEditorPage({
       setFeedback({ kind: 'warn', text: 'Ajoutez au moins une planche avant de publier.' })
       return
     }
-    const updatedChapters = project.chapters.some((c) => c.status === 'published')
-      ? project.chapters
-      : project.chapters.map((c) => (c.id === chapter.id ? { ...c, status: 'published' as const } : c))
-    onUpdateProject(project.id, { status: 'published', chapters: updatedChapters })
-    setFeedback({ kind: 'ok', text: 'Œuvre publiée !' })
+    const desired: StudioWorkStatus = project.firstApprovedAt ? 'published' : 'pending_review'
+    const res = await onUpdateProject(project.id, { status: desired })
+    if (res.error) setFeedback({ kind: 'warn', text: res.error })
+    else if (res.status === 'pending_review' || desired === 'pending_review') {
+      setFeedback({ kind: 'ok', text: 'Œuvre transmise à Web Label pour sa 1re validation unique !' })
+    } else {
+      setFeedback({ kind: 'ok', text: 'Œuvre publiée !' })
+    }
   }
 
   return (
@@ -235,7 +246,7 @@ export function StudioChapterEditorPage({
         onGoDetails={onGoDetails}
         onGoChapters={onGoChapters}
         onGoPricing={onGoPricing}
-        onPublishProject={handlePublishWork}
+        onPublishProject={() => void handlePublishWork()}
         onOpenWork={onOpenPublicWork}
         onOpenReader={onOpenReader}
       />
@@ -393,7 +404,7 @@ export function StudioChapterEditorPage({
                     }}
                   />
                 </label>
-                <button type="button" className="btn-secondary" onClick={handleAddSamplePlates}>
+                <button type="button" className="btn-secondary" onClick={() => void handleAddSamplePlates()}>
                   + Planches d’essai
                 </button>
               </div>

@@ -1,8 +1,10 @@
-import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, ShoppingBag } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, Lock, ShoppingBag } from 'lucide-react'
 import { useEffect, useMemo, useState, type CSSProperties } from 'react'
-import { getReaderPlatesForWork, type Work } from '../data/demoWorks'
+import { getReaderPlatesForWork, type ReaderPlate, type Work } from '../data/demoWorks'
 import { formatWorkPrice, uiCopy } from '../data/i18n'
+import { fetchSecureChapterPages } from '../lib/n2Api'
 import type { BackTarget } from '../lib/routing'
+import { isSupabaseConfigured } from '../lib/supabaseClient'
 import type { ReaderPrefs } from '../state/useLibraryState'
 
 type ReaderPageProps = {
@@ -18,6 +20,10 @@ type ReaderPageProps = {
   onOpenCheckout: (work: Work) => void
 }
 
+function isUuid(value: string): boolean {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)
+}
+
 export function ReaderPage({
   work,
   chapterIndex = 0,
@@ -31,11 +37,51 @@ export function ReaderPage({
   onOpenCheckout,
 }: ReaderPageProps) {
   const t = uiCopy
-  const plates = useMemo(() => getReaderPlatesForWork(work, chapterIndex), [work, chapterIndex])
-  const [currentPage, setCurrentPage] = useState(() => Math.min(Math.max(1, initialPage), plates.length))
+  const useRemotePages = isSupabaseConfigured && isUuid(work.id)
+  const targetChapterNumber = work.customChapters?.[chapterIndex]?.chapterNumber ?? chapterIndex + 1
+
+  const localFallbackPlates = useMemo(
+    () => (useRemotePages ? [] : getReaderPlatesForWork(work, chapterIndex)),
+    [useRemotePages, work, chapterIndex],
+  )
+
+  const [remoteState, setRemoteState] = useState<{
+    loading: boolean
+    allowed: boolean
+    plates: ReaderPlate[]
+    error: string | null
+  }>({
+    loading: useRemotePages,
+    allowed: true,
+    plates: [],
+    error: null,
+  })
+
+  useEffect(() => {
+    if (!useRemotePages) return
+    let cancelled = false
+
+    void fetchSecureChapterPages(work.id, targetChapterNumber).then((res) => {
+      if (cancelled) return
+      setRemoteState({
+        loading: false,
+        allowed: res.allowed,
+        plates: res.pages.map((p) => ({ pageNumber: p.pageNumber, imageSrc: p.imageSrc })),
+        error: res.error,
+      })
+    })
+
+    return () => {
+      cancelled = true
+    }
+  }, [useRemotePages, work.id, targetChapterNumber, isUnlocked])
+
+  const plates = useRemotePages ? remoteState.plates : localFallbackPlates
+  const [currentPage, setCurrentPage] = useState(() => Math.max(1, initialPage))
   const [barsVisible, setBarsVisible] = useState(true)
   const [scrollRatio, setScrollRatio] = useState(0)
 
+  const safeCurrentPage = plates.length > 0 ? Math.min(currentPage, plates.length) : 1
   const mode = prefs.mode
   const hasFullAccess = work.price <= 0 || isUnlocked
   const totalChapters =
@@ -48,8 +94,10 @@ export function ReaderPage({
     nextChapterIndex < totalChapters && (hasFullAccess || Boolean(nextCustomChapter?.isFree))
 
   useEffect(() => {
-    onSaveProgress(work.id, chapterIndex + 1, currentPage, plates.length)
-  }, [work.id, chapterIndex, currentPage, plates.length, onSaveProgress])
+    if (plates.length > 0 && remoteState.allowed) {
+      onSaveProgress(work.id, chapterIndex + 1, safeCurrentPage, plates.length)
+    }
+  }, [work.id, chapterIndex, safeCurrentPage, plates.length, remoteState.allowed, onSaveProgress])
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -64,7 +112,7 @@ export function ReaderPage({
         setBarsVisible(true)
         return
       }
-      if (mode === 'page') {
+      if (mode === 'page' && plates.length > 0) {
         if (event.key === 'ArrowLeft') setCurrentPage((p) => Math.max(1, p - 1))
         else if (event.key === 'ArrowRight' || event.key === ' ') {
           event.preventDefault()
@@ -77,7 +125,7 @@ export function ReaderPage({
   }, [mode, plates.length])
 
   useEffect(() => {
-    if (mode !== 'scroll') return
+    if (mode !== 'scroll' || plates.length === 0) return
     const nodes = Array.from(document.querySelectorAll<HTMLElement>('[data-reader-page]'))
     if (!nodes.length) return
 
@@ -109,9 +157,9 @@ export function ReaderPage({
     }
   }, [mode, plates.length])
 
-  const visiblePlates = mode === 'page' ? [plates[currentPage - 1] ?? plates[0]] : plates
-  const showEndCard = mode === 'scroll' || currentPage === plates.length
-  const progressValue = mode === 'page' ? currentPage / Math.max(plates.length, 1) : scrollRatio
+  const visiblePlates = mode === 'page' && plates.length > 0 ? [plates[safeCurrentPage - 1] ?? plates[0]] : plates
+  const showEndCard = !remoteState.loading && remoteState.allowed && (mode === 'scroll' || safeCurrentPage === plates.length)
+  const progressValue = mode === 'page' ? safeCurrentPage / Math.max(plates.length, 1) : scrollRatio
 
   return (
     <div className="reader-shell">
@@ -131,7 +179,7 @@ export function ReaderPage({
           <div className="reader-top-title">
             <h1>{work.title}</h1>
             <span>
-              CH. {String(chapterIndex + 1).padStart(2, '0')} · {currentPage} / {plates.length}
+              CH. {String(targetChapterNumber).padStart(2, '0')} · {plates.length > 0 ? `${safeCurrentPage} / ${plates.length}` : '…'}
             </span>
           </div>
 
@@ -161,33 +209,64 @@ export function ReaderPage({
         </div>
       </header>
 
-      <div
-        className={`reader-canvas ${mode === 'scroll' ? 'reader-canvas--scroll' : 'reader-canvas--page'}`}
-        onClick={() => setBarsVisible((prev) => !prev)}
-      >
-        {visiblePlates.map((plate) => (
-          <figure
-            key={`${work.id}-plate-${plate.pageNumber}`}
-            data-reader-page={plate.pageNumber}
-            className="reader-plate"
-          >
-            <img
-              src={plate.imageSrc}
-              alt={`${work.title} — Page ${plate.pageNumber}`}
-              width={720}
-              height={1080}
-              fetchPriority={plate.pageNumber === 1 ? 'high' : undefined}
-              decoding={plate.pageNumber <= 2 ? 'sync' : 'async'}
-            />
-          </figure>
-        ))}
-      </div>
+      {remoteState.loading ? (
+        <div className="reader-end-wrap" style={{ paddingTop: 120 }}>
+          <section className="reader-end-card">
+            <span className="section-kicker">LECTEUR SÉCURISÉ N2</span>
+            <h2>Chargement des planches…</h2>
+            <p>Vérification de vos droits de lecture et signature sécurisée des planches en cours.</p>
+          </section>
+        </div>
+      ) : !remoteState.allowed ? (
+        <div className="reader-end-wrap" style={{ paddingTop: 120 }}>
+          <section className="reader-end-card">
+            <Lock size={28} style={{ color: '#F5B82E' }} aria-hidden="true" />
+            <span className="section-kicker">CHAPITRE RÉSERVÉ</span>
+            <h2>Débloquez la suite pour lire ce chapitre</h2>
+            <p>L’accès aux planches privées est vérifié côté serveur avant toute signature d’image.</p>
+            <div className="hero-ctas" style={{ justifyContent: 'center' }}>
+              <button type="button" className="btn-primary" onClick={() => onOpenCheckout(work)}>
+                <ShoppingBag size={17} aria-hidden="true" />
+                {work.pricingModel === 'subscription'
+                  ? `${t.subscribeWork} · ${formatWorkPrice(work.price)} / mois`
+                  : `${t.buyWork} · ${formatWorkPrice(work.price)}`}
+              </button>
+              <button type="button" className="btn-secondary" onClick={back.onBack}>
+                <ArrowLeft size={16} aria-hidden="true" />
+                {back.label}
+              </button>
+            </div>
+          </section>
+        </div>
+      ) : (
+        <div
+          className={`reader-canvas ${mode === 'scroll' ? 'reader-canvas--scroll' : 'reader-canvas--page'}`}
+          onClick={() => setBarsVisible((prev) => !prev)}
+        >
+          {visiblePlates.map((plate) => (
+            <figure
+              key={`${work.id}-ch${targetChapterNumber}-plate-${plate.pageNumber}`}
+              data-reader-page={plate.pageNumber}
+              className="reader-plate"
+            >
+              <img
+                src={plate.imageSrc}
+                alt={`${work.title} — Page ${plate.pageNumber}`}
+                width={720}
+                height={1080}
+                fetchPriority={plate.pageNumber === 1 ? 'high' : undefined}
+                decoding={plate.pageNumber <= 2 ? 'sync' : 'async'}
+              />
+            </figure>
+          ))}
+        </div>
+      )}
 
       {showEndCard && (
         <div className="reader-end-wrap">
           <section className="reader-end-card">
             <span className="section-kicker">
-              {canReadNextChapter ? `FIN DU CHAPITRE ${chapterIndex + 1}` : t.readerEndKicker}
+              {canReadNextChapter ? `FIN DU CHAPITRE ${targetChapterNumber}` : t.readerEndKicker}
             </span>
             <h2>
               {canReadNextChapter
@@ -200,7 +279,7 @@ export function ReaderPage({
               {canReadNextChapter
                 ? (nextCustomChapter?.title ?? `Chapitre ${nextChapterIndex + 1}`)
                 : hasFullAccess
-                  ? t.readerEndUnlockedBody
+                  ? 'Vous avez atteint la fin des chapitres publiés pour cette œuvre.'
                   : t.readerEndBody}
             </p>
             <div className="hero-ctas" style={{ justifyContent: 'center' }}>
@@ -235,7 +314,7 @@ export function ReaderPage({
         </div>
       )}
 
-      {mode === 'page' && (
+      {mode === 'page' && plates.length > 0 && remoteState.allowed && (
         <nav
           className={`reader-floating-dock ${barsVisible ? '' : 'is-hidden'}`}
           aria-label="Navigation des pages"
@@ -244,7 +323,7 @@ export function ReaderPage({
             type="button"
             className="reader-dock-btn"
             aria-label={t.readerPrevPage}
-            disabled={currentPage <= 1}
+            disabled={safeCurrentPage <= 1}
             onClick={() => {
               setCurrentPage((p) => Math.max(1, p - 1))
               window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -255,14 +334,14 @@ export function ReaderPage({
           </button>
 
           <span className="reader-page-counter">
-            {String(currentPage).padStart(2, '0')} / {String(plates.length).padStart(2, '0')}
+            {String(safeCurrentPage).padStart(2, '0')} / {String(plates.length).padStart(2, '0')}
           </span>
 
           <button
             type="button"
             className="reader-dock-btn"
             aria-label={t.readerNextPage}
-            disabled={currentPage >= plates.length}
+            disabled={safeCurrentPage >= plates.length}
             onClick={() => {
               setCurrentPage((p) => Math.min(plates.length, p + 1))
               window.scrollTo({ top: 0, behavior: 'smooth' })

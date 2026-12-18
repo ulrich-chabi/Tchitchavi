@@ -4,16 +4,16 @@ import { followInternalLink, type BackTarget } from '../lib/routing'
 export type TrustTopic = 'terms' | 'refunds' | 'content' | 'copyright' | 'privacy' | 'creator' | 'cookies'
 
 const trustCopy = {
-  draft: 'DOCUMENTS DE TRAVAIL · PROTOTYPE N1',
+  draft: 'DOCUMENTS DE TRAVAIL · PRODUIT TEST N2',
   back: 'Retour à l’accueil',
   intro:
-    'Ces informations cadrent le prototype Afrocomics (édité par Web Label). Elles constituent des documents de travail qui seront finalisés et validés juridiquement avant toute commercialisation (Niveau 3).',
+    'Ces informations cadrent la version Produit Test N2 d’Afrocomics (éditée par Web Label). Elles constituent des documents de travail qui seront finalisés et validés juridiquement avant toute ouverture commerciale (Niveau 3).',
   pages: {
     terms: {
       title: 'Conditions d’utilisation',
       sections: [
-        ['Le service', 'Afrocomics est une plateforme de lecture numérique éditée par Web Label, dédiée aux récits illustrés et créations vérifiées. En phase N1, le site fonctionne en mode prototype local sans débit réel.'],
-        ['Accès et comptes', 'Les fonctionnalités de compte et de synchronisation serveur seront activées lors de la phase N2. En N1, vos préférences et lectures de test restent enregistrées sur votre appareil.'],
+        ['Le service', 'Afrocomics est une plateforme de lecture numérique éditée par Web Label, dédiée aux récits illustrés et créations vérifiées. En phase N2 (Produit Test), la plateforme fonctionne en temps réel sur Supabase avec paiements sandbox sans débit bancaire réel.'],
+        ['Accès et comptes', 'Vous pouvez créer un compte test pour synchroniser votre bibliothèque, gérer vos abonnements sandbox et publier des brouillons dans l’Espace Créateur (soumis à la 1re validation Web Label).'],
         ['Propriété des œuvres', 'Chaque créateur conserve intégralement ses droits d’auteur sur ses créations. Les illustrations présentes dans cette démonstration sont des créations de prototype.'],
       ],
     },
@@ -21,7 +21,7 @@ const trustCopy = {
       title: 'Achats et remboursements',
       sections: [
         ['Moyens de paiement prévus', 'La version commerciale prévoit le règlement international par carte bancaire (Visa / Mastercard), PayPal, Apple Pay et Google Pay.'],
-        ['Mode prototype N1', 'Aucun paiement réel n’est encaissé dans cette version de démonstration. Le bouton d’achat simule uniquement le déblocage local d’une œuvre.'],
+        ['Mode Produit Test N2 (Sandbox)', 'Aucun paiement réel n’est encaissé dans cette version de test. Les achats et abonnements passent par un bac à sable serveur sécurisé pour valider le parcours complet avant l’intégration Stripe / PayPal de Niveau 3.'],
         ['Politique de remboursement', 'Les délais de réclamation et conditions de remboursement seront précisés et validés juridiquement avant la mise en ligne commerciale.'],
       ],
     },
@@ -42,7 +42,7 @@ const trustCopy = {
     privacy: {
       title: 'Données et confidentialité',
       sections: [
-        ['Prototype local N1', 'Dans ce prototype N1, aucune donnée personnelle n’est collectée ni envoyée vers un serveur externe : vos favoris, suivis et progressions de lecture restent uniquement dans le stockage local de votre navigateur.'],
+        ['Données en phase Produit Test N2', 'Les comptes test, bibliothèques, abonnements sandbox et brouillons créateurs sont hébergés en Europe (Supabase Paris) avec contrôle d’accès serveur (RLS) et planches privées délivrées par liens signés temporaires. Toutes les données synthétiques de test sont isolées et purgées avant la mise en production commerciale (N3).'],
         ['Avant lancement commercial', 'La politique définitive détaillera les finalités, durées de conservation, sous-traitants et droits des utilisateurs conformément au cadre juridique applicable (incluant la Loi n° 2017-20 et l’APDP au Bénin pour l’entité opératrice).'],
       ],
     },
@@ -57,7 +57,7 @@ const trustCopy = {
     cookies: {
       title: 'Cookies et stockage local',
       sections: [
-        ['Stockage minimal', 'Aucun traceur publicitaire n’est chargé. Le navigateur conserve uniquement votre thème et vos données de prototype locales. Vous pouvez les effacer à tout moment depuis les réglages de votre navigateur.'],
+        ['Stockage minimal', 'Aucun traceur publicitaire n’est chargé. Le navigateur conserve uniquement votre thème, votre session d’authentification Supabase et vos préférences locales d’affichage.'],
       ],
     },
   } satisfies Record<TrustTopic, { title: string; sections: [string, string][] }>,

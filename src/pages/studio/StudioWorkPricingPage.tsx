@@ -10,12 +10,16 @@ import {
   SUBSCRIPTION_CADENCE_OPTIONS,
   validateCreatorPricing,
   type StudioProject,
+  type StudioWorkStatus,
   type SubscriberPricePolicy,
 } from '../../data/studioTypes'
 
 type StudioWorkPricingPageProps = {
   project: StudioProject
-  onUpdateProject: (projectId: string, patch: Partial<StudioProject>) => void
+  onUpdateProject: (
+    projectId: string,
+    patch: Partial<StudioProject>,
+  ) => Promise<{ status?: StudioWorkStatus; error: string | null }>
   onRevisePricing: (
     projectId: string,
     input: {
@@ -25,7 +29,7 @@ type StudioWorkPricingPageProps = {
       reason: string
       subscriberPolicy?: SubscriberPricePolicy
     },
-  ) => void
+  ) => Promise<{ error: string | null }>
   onGoDashboard: () => void
   onGoDetails: (workId: string) => void
   onGoChapters: (workId: string) => void
@@ -108,7 +112,9 @@ export function StudioWorkPricingPage({
     }
   }
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const [saving, setSaving] = useState(false)
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (!validation.valid) {
       setFeedback({ kind: 'warn', text: validation.reason ?? 'Veuillez saisir un tarif valide.' })
@@ -122,23 +128,33 @@ export function StudioWorkPricingPage({
           : subscriberPolicy
         : undefined
 
-    onRevisePricing(project.id, {
-      pricingModel: model,
-      price: model === 'free' ? 0 : cleanPrice,
-      subscriptionCadence: cadence,
-      reason,
-      subscriberPolicy: effectivePolicy,
-    })
+    setSaving(true)
+    try {
+      const res = await onRevisePricing(project.id, {
+        pricingModel: model,
+        price: model === 'free' ? 0 : cleanPrice,
+        subscriptionCadence: cadence,
+        reason,
+        subscriberPolicy: effectivePolicy,
+      })
 
-    setFeedback({
-      kind: 'ok',
-      text: isPublished
-        ? `Nouveau tarif appliqué en ligne : ${formatPricingSummary(model, model === 'free' ? 0 : cleanPrice, cadence)}. Aucune nouvelle modération Web Label requise.`
-        : `Tarification enregistrée : ${formatPricingSummary(model, model === 'free' ? 0 : cleanPrice, cadence)}.`,
-    })
+      if (res.error) {
+        setFeedback({ kind: 'warn', text: res.error })
+        return
+      }
+
+      setFeedback({
+        kind: 'ok',
+        text: isPublished
+          ? `Nouveau tarif appliqué en ligne : ${formatPricingSummary(model, model === 'free' ? 0 : cleanPrice, cadence)}. Aucune nouvelle modération Web Label requise.`
+          : `Tarification enregistrée : ${formatPricingSummary(model, model === 'free' ? 0 : cleanPrice, cadence)}.`,
+      })
+    } finally {
+      setSaving(false)
+    }
   }
 
-  const handleQuickPublish = () => {
+  const handleQuickPublish = async () => {
     if (!project.title.trim() || !project.creator.trim()) {
       setFeedback({ kind: 'warn', text: 'Complétez d’abord le titre et le créateur dans la section Fiche.' })
       return
@@ -147,11 +163,14 @@ export function StudioWorkPricingPage({
       setFeedback({ kind: 'warn', text: 'Ajoutez au moins une planche dans la section Chapitres avant de publier.' })
       return
     }
-    const updatedChapters = project.chapters.some((c) => c.status === 'published')
-      ? project.chapters
-      : project.chapters.map((ch, idx) => (idx === 0 ? { ...ch, status: 'published' as const } : ch))
-    onUpdateProject(project.id, { status: 'published', chapters: updatedChapters })
-    setFeedback({ kind: 'ok', text: 'Œuvre publiée ! Vous pouvez désormais tester la révision de prix après lancement.' })
+    const desired: StudioWorkStatus = project.firstApprovedAt ? 'published' : 'pending_review'
+    const res = await onUpdateProject(project.id, { status: desired })
+    if (res.error) setFeedback({ kind: 'warn', text: res.error })
+    else if (res.status === 'pending_review' || desired === 'pending_review') {
+      setFeedback({ kind: 'ok', text: 'Œuvre transmise à Web Label pour sa 1re validation unique !' })
+    } else {
+      setFeedback({ kind: 'ok', text: 'Œuvre publiée ! Vous pouvez désormais réviser vos prix à tout moment.' })
+    }
   }
 
   const revisions = project.priceHistory ?? []
@@ -165,7 +184,7 @@ export function StudioWorkPricingPage({
         onGoDetails={onGoDetails}
         onGoChapters={onGoChapters}
         onGoPricing={onGoPricing}
-        onPublishProject={handleQuickPublish}
+        onPublishProject={() => void handleQuickPublish()}
         onOpenWork={onOpenPublicWork}
         onOpenReader={onOpenReader}
       />
@@ -215,7 +234,7 @@ export function StudioWorkPricingPage({
             </div>
 
             {/* MAIN PRICING & POST-LAUNCH REVISION FORM */}
-            <form className="studio-page-card tc-form" onSubmit={handleSubmit} noValidate>
+            <form className="studio-page-card tc-form" onSubmit={(e) => void handleSubmit(e)} noValidate>
               <div className="studio-page-head">
                 <h2>{isPublished ? 'Réviser le tarif après lancement' : 'Fixer librement votre tarification'}</h2>
                 <p>
@@ -435,8 +454,8 @@ export function StudioWorkPricingPage({
                       ? `Aperçu lecteur : ${formatWorkPrice(cleanPrice)} en achat unique`
                       : 'Aperçu lecteur : Accès gratuit'}
                 </span>
-                <button type="submit" className="btn-primary" disabled={!hasChanges && isPublished}>
-                  {isPublished ? 'Appliquer le nouveau tarif' : 'Enregistrer ce tarif'}
+                <button type="submit" className="btn-primary" disabled={saving || (!hasChanges && isPublished)}>
+                  {saving ? 'Application…' : isPublished ? 'Appliquer le nouveau tarif' : 'Enregistrer ce tarif'}
                 </button>
               </div>
             </form>

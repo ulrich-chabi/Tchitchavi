@@ -1,29 +1,47 @@
-import { Check, CreditCard, ShieldCheck, Wallet, X } from 'lucide-react'
+import { AlertTriangle, Check, CreditCard, LogIn, ShieldCheck, Wallet, X } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import type { Work } from '../data/demoWorks'
 import { formatWorkPrice, uiCopy, type Currency } from '../data/i18n'
 import { getCadenceLabel } from '../data/studioTypes'
 
+type PaymentMethod = 'card' | 'paypal' | 'apple' | 'google'
+
 type CheckoutModalProps = {
   work: Work | null
+  isSignedIn: boolean
+  isSupabaseConfigured: boolean
   onClose: () => void
-  onConfirmUnlock: (workId: string) => void
+  onRequireAuth: () => void
+  onConfirmCheckout: (
+    workId: string,
+    currency: Currency,
+    paymentMethod: PaymentMethod,
+  ) => Promise<{ ok: boolean; error: string | null }>
 }
 
-const CHANNELS = [
+const CHANNELS: ReadonlyArray<{ id: PaymentMethod; label: string; badge: string; icon: 'card' | 'wallet' }> = [
   { id: 'card', label: 'Carte bancaire', badge: 'Visa · Mastercard', icon: 'card' },
   { id: 'paypal', label: 'PayPal', badge: 'Express', icon: 'wallet' },
   { id: 'apple', label: 'Apple Pay', badge: 'Rapide', icon: 'wallet' },
   { id: 'google', label: 'Google Pay', badge: 'Rapide', icon: 'wallet' },
-] as const
+]
 
 const CURRENCIES: Currency[] = ['EUR', 'USD', 'XOF']
 
-export function CheckoutModal({ work, onClose, onConfirmUnlock }: CheckoutModalProps) {
+export function CheckoutModal({
+  work,
+  isSignedIn,
+  isSupabaseConfigured,
+  onClose,
+  onRequireAuth,
+  onConfirmCheckout,
+}: CheckoutModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const titleId = useId()
   const [currency, setCurrency] = useState<Currency>('EUR')
-  const [channel, setChannel] = useState<string>('card')
+  const [channel, setChannel] = useState<PaymentMethod>('card')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   const t = uiCopy
 
   useEffect(() => {
@@ -61,9 +79,32 @@ export function CheckoutModal({ work, onClose, onConfirmUnlock }: CheckoutModalP
   }, [])
 
   const handleClose = () => {
+    setError(null)
+    setBusy(false)
     const dialog = dialogRef.current
     if (dialog) dialog.returnValue = ''
     onClose()
+  }
+
+  const handleSubmit = async () => {
+    if (!work) return
+    if (isSupabaseConfigured && !isSignedIn) {
+      dialogRef.current?.close()
+      onRequireAuth()
+      return
+    }
+    setBusy(true)
+    setError(null)
+    try {
+      const res = await onConfirmCheckout(work.id, currency, channel)
+      if (!res.ok) {
+        setError(res.error ?? 'Paiement test impossible pour le moment.')
+      } else {
+        dialogRef.current?.close('unlocked')
+      }
+    } finally {
+      setBusy(false)
+    }
   }
 
   return (
@@ -79,7 +120,7 @@ export function CheckoutModal({ work, onClose, onConfirmUnlock }: CheckoutModalP
           <div className="tc-dialog-header">
             <div>
               <span className="demo-stamp" style={{ marginBottom: 8 }}>
-                PROTOTYPE N1
+                PAIEMENT TEST N2
               </span>
               <h1 id={titleId}>
                 {work.pricingModel === 'subscription' ? t.checkoutSubscribeTitle : t.checkoutTitle}
@@ -94,8 +135,16 @@ export function CheckoutModal({ work, onClose, onConfirmUnlock }: CheckoutModalP
 
           <div className="tc-dialog-notice" role="note">
             <ShieldCheck size={15} style={{ display: 'inline', verticalAlign: 'text-bottom', marginRight: 6 }} />
-            {t.checkoutDemoAlert}
+            Mode Test N2 (serveur Supabase) : l’achat ou l’abonnement est enregistré en base de test sans aucun débit
+            bancaire réel.
           </div>
+
+          {error && (
+            <div className="price-guard-error" role="alert">
+              <AlertTriangle size={16} aria-hidden="true" />
+              <span>{error}</span>
+            </div>
+          )}
 
           <div className="tc-dialog-summary">
             <div>
@@ -160,7 +209,7 @@ export function CheckoutModal({ work, onClose, onConfirmUnlock }: CheckoutModalP
 
           <div className="tc-dialog-actions">
             <form method="dialog">
-              <button type="submit" className="btn-ghost">
+              <button type="submit" className="btn-ghost" disabled={busy}>
                 {t.checkoutCancel}
               </button>
             </form>
@@ -168,12 +217,21 @@ export function CheckoutModal({ work, onClose, onConfirmUnlock }: CheckoutModalP
               type="button"
               className="btn-primary"
               autoFocus
-              onClick={() => {
-                onConfirmUnlock(work.id)
-                dialogRef.current?.close('unlocked')
-              }}
+              disabled={busy}
+              onClick={() => void handleSubmit()}
             >
-              {work.pricingModel === 'subscription' ? t.checkoutSubscribeConfirm : t.checkoutConfirm}
+              {isSupabaseConfigured && !isSignedIn ? (
+                <>
+                  <LogIn size={16} aria-hidden="true" />
+                  Se connecter pour continuer
+                </>
+              ) : busy ? (
+                'Validation serveur…'
+              ) : work.pricingModel === 'subscription' ? (
+                'Activer l’abonnement (test N2)'
+              ) : (
+                'Confirmer l’achat (test N2)'
+              )}
             </button>
           </div>
         </div>

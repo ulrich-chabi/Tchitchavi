@@ -1,7 +1,8 @@
-import { BookMarked, Home, Menu, Moon, Search, Sparkles, Sun, Users, X } from 'lucide-react'
+import { BookMarked, Home, Menu, Moon, Search, ShieldCheck, Sparkles, Sun, User, Users, X } from 'lucide-react'
 import { useEffect } from 'react'
 import { uiCopy } from '../data/i18n'
-import { CREATORS_PATH, followInternalLink, STUDIO_HOME_PATH } from '../lib/routing'
+import type { UserProfile } from '../lib/n2Api'
+import { ACCOUNT_PATH, ADMIN_PATH, CREATORS_PATH, followInternalLink, STUDIO_HOME_PATH } from '../lib/routing'
 import { BrandLogo } from './BrandLogo'
 
 type SiteHeaderProps = {
@@ -9,6 +10,7 @@ type SiteHeaderProps = {
   theme: 'dark' | 'light'
   menuOpen: boolean
   libraryCount: number
+  profile: UserProfile | null
   onToggleMenu: () => void
   onCloseMenu: () => void
   onToggleTheme: () => void
@@ -17,6 +19,8 @@ type SiteHeaderProps = {
   onGoCreators: () => void
   onGoLibrary: () => void
   onGoPublish: () => void
+  onGoAccount: () => void
+  onGoAdmin: () => void
 }
 
 export function SiteHeader({
@@ -24,6 +28,7 @@ export function SiteHeader({
   theme,
   menuOpen,
   libraryCount,
+  profile,
   onToggleMenu,
   onCloseMenu,
   onToggleTheme,
@@ -32,6 +37,8 @@ export function SiteHeader({
   onGoCreators,
   onGoLibrary,
   onGoPublish,
+  onGoAccount,
+  onGoAdmin,
 }: SiteHeaderProps) {
   const t = uiCopy
 
@@ -43,6 +50,8 @@ export function SiteHeader({
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [menuOpen, onCloseMenu])
+
+  const accountLabel = profile ? profile.displayName.split(' ')[0] || 'Compte' : 'Connexion'
 
   return (
     <>
@@ -134,9 +143,28 @@ export function SiteHeader({
                 <Sparkles size={15} aria-hidden="true" />
                 {t.navPublish}
               </a>
+              {profile?.role === 'admin' && (
+                <a
+                  className={page === 'admin' ? 'active' : ''}
+                  aria-current={page === 'admin' ? 'page' : undefined}
+                  href={ADMIN_PATH}
+                  onClick={(event) => followInternalLink(event, onGoAdmin)}
+                >
+                  <ShieldCheck size={15} aria-hidden="true" />
+                  Web Label
+                </a>
+              )}
             </div>
 
             <div className="mobile-drawer-controls">
+              <a
+                href={ACCOUNT_PATH}
+                className={`mobile-drawer-account-link ${page === 'account' ? 'is-active' : ''}`}
+                onClick={(event) => followInternalLink(event, onGoAccount)}
+              >
+                <User size={16} aria-hidden="true" />
+                <span>{profile ? `Compte · ${accountLabel}` : 'Connexion / Inscription'}</span>
+              </a>
               <button type="button" onClick={onToggleTheme}>
                 {theme === 'dark' ? (
                   <>
@@ -152,6 +180,16 @@ export function SiteHeader({
           </nav>
 
           <div className="header-actions">
+            <a
+              href={ACCOUNT_PATH}
+              className={`header-account-btn ${page === 'account' ? 'is-active' : ''}`}
+              aria-current={page === 'account' ? 'page' : undefined}
+              onClick={(event) => followInternalLink(event, onGoAccount)}
+            >
+              <User size={15} aria-hidden="true" />
+              <span>{accountLabel}</span>
+            </a>
+
             <button
               type="button"
               className="icon-btn header-theme-desktop"

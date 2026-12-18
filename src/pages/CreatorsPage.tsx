@@ -1,11 +1,12 @@
 import { ArrowRight, Search, Sparkles, UserCheck, UserPlus, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
-import { demoCreators, type Work } from '../data/demoWorks'
+import type { Creator, Work } from '../data/demoWorks'
 import { GENRES, uiCopy } from '../data/i18n'
 import { creatorPath, followInternalLink, genreClass, replaceCurrentQuery, STUDIO_HOME_PATH } from '../lib/routing'
 
 type CreatorsPageProps = {
   works: Work[]
+  creators: Creator[]
   followedCreators: string[]
   onToggleFollow: (name: string) => void
   onOpenCreator: (name: string) => void
@@ -39,6 +40,7 @@ function readCreatorsInitial() {
 
 export function CreatorsPage({
   works,
+  creators,
   followedCreators,
   onToggleFollow,
   onOpenCreator,
@@ -59,11 +61,10 @@ export function CreatorsPage({
     replaceCurrentQuery(params)
   }, [query, genre, sortBy])
 
-  // Merge curated creators + any creator published from the local studio
   const allCreators = useMemo<DirectoryCreator[]>(() => {
     const byName = new Map<string, DirectoryCreator>()
 
-    for (const item of demoCreators) {
+    for (const item of creators) {
       const creatorWorks = works.filter((w) => w.creator === item.name)
       const genres = [...new Set(creatorWorks.map((w) => w.genre))]
       const bestRank = creatorWorks.reduce((min, w) => Math.min(min, w.popularityRank ?? 99), 99)
@@ -94,7 +95,7 @@ export function CreatorsPage({
     }
 
     return [...byName.values()]
-  }, [works])
+  }, [works, creators])
 
   const genreOptions = useMemo(() => {
     const present = new Set(allCreators.flatMap((c) => c.genres))

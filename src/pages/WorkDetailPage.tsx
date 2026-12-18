@@ -1,7 +1,7 @@
 import { ArrowLeft, BookOpen, CalendarClock, CheckCircle2, Heart, Layers, Lock, ShieldCheck, ShoppingBag } from 'lucide-react'
 import type { CSSProperties } from 'react'
 import { WorkCard, WorkCoverVisual } from '../components/WorkCard'
-import { demoCreators, type Work } from '../data/demoWorks'
+import type { Creator, Work } from '../data/demoWorks'
 import { formatWorkPrice, uiCopy } from '../data/i18n'
 import { getCadenceLabel } from '../data/studioTypes'
 import { creatorPath, followInternalLink, genreClass, type BackTarget } from '../lib/routing'
@@ -10,6 +10,7 @@ import type { ReadingProgressEntry } from '../state/useLibraryState'
 type WorkDetailPageProps = {
   work: Work
   allWorks: Work[]
+  creators: Creator[]
   isFavorite: boolean
   isUnlocked: boolean
   progress?: ReadingProgressEntry
@@ -24,6 +25,7 @@ type WorkDetailPageProps = {
 export function WorkDetailPage({
   work,
   allWorks,
+  creators,
   isFavorite,
   isUnlocked,
   progress,
@@ -35,7 +37,7 @@ export function WorkDetailPage({
   onOpenWork,
 }: WorkDetailPageProps) {
   const t = uiCopy
-  const creatorObj = demoCreators.find((c) => c.name === work.creator)
+  const creatorObj = creators.find((c) => c.name === work.creator)
   const isFree = work.price <= 0
   const hasFullAccess = isFree || isUnlocked
 
@@ -252,6 +254,7 @@ export function WorkDetailPage({
                     <button
                       type="button"
                       className="btn-secondary"
+                      aria-label={`Lire le chapitre ${ch.num} — ${ch.title}`}
                       style={{ minHeight: 38, padding: '0 16px', fontSize: 13 }}
                       onClick={() => onOpenReader(work, 1, ch.chapterIndex)}
                     >

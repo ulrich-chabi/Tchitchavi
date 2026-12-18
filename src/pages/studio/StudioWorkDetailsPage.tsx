@@ -3,7 +3,7 @@ import { useState, type ChangeEvent } from 'react'
 import { StudioWorkHeader } from '../../components/StudioWorkHeader'
 import { COVER_PRESETS, type Work } from '../../data/demoWorks'
 import { GENRES } from '../../data/i18n'
-import { formatPricingSummary, validateCreatorPricing, type StudioProject } from '../../data/studioTypes'
+import { formatPricingSummary, validateCreatorPricing, type StudioProject, type StudioWorkStatus } from '../../data/studioTypes'
 import { readImageAsDataUrl } from '../../lib/imageResize'
 import { followInternalLink, studioWorkChaptersPath, studioWorkPricingPath } from '../../lib/routing'
 
@@ -11,8 +11,11 @@ type StudioWorkDetailsPageProps = {
   project: StudioProject
   canDelete: boolean
   storageWarning: string | null
-  onUpdateProject: (projectId: string, patch: Partial<StudioProject>) => void
-  onDeleteProject: (projectId: string) => void
+  onUpdateProject: (
+    projectId: string,
+    patch: Partial<StudioProject>,
+  ) => Promise<{ status?: StudioWorkStatus; error: string | null }>
+  onDeleteProject: (projectId: string) => Promise<void> | void
   onGoDashboard: () => void
   onGoDetails: (workId: string) => void
   onGoChapters: (workId: string) => void
@@ -47,14 +50,15 @@ export function StudioWorkDetailsPage({
     }
     try {
       const dataUrl = await readImageAsDataUrl(file, 640, 0.84)
-      onUpdateProject(project.id, { coverImage: dataUrl })
-      setFeedback({ kind: 'ok', text: `Couverture « ${file.name} » enregistrée dans votre brouillon.` })
+      const res = await onUpdateProject(project.id, { coverImage: dataUrl })
+      if (res.error) setFeedback({ kind: 'warn', text: res.error })
+      else setFeedback({ kind: 'ok', text: `Couverture « ${file.name} » enregistrée dans votre espace créateur.` })
     } catch {
       setFeedback({ kind: 'warn', text: 'Impossible de lire cette image. Essayez un fichier JPG, PNG ou WebP.' })
     }
   }
 
-  const handlePublish = () => {
+  const handlePublish = async () => {
     if (!project.title.trim() || !project.creator.trim()) {
       setFeedback({ kind: 'warn', text: 'Renseignez un titre et un nom de créateur avant de publier.' })
       return
@@ -73,16 +77,23 @@ export function StudioWorkDetailsPage({
       return
     }
 
-    const hasPublishedChapter = project.chapters.some((ch) => ch.status === 'published')
-    const updatedChapters = hasPublishedChapter
-      ? project.chapters
-      : project.chapters.map((ch, idx) => (idx === 0 ? { ...ch, status: 'published' as const } : ch))
-
-    onUpdateProject(project.id, { status: 'published', chapters: updatedChapters })
-    setFeedback({
-      kind: 'ok',
-      text: 'Œuvre publiée dans le prototype ! Elle est visible dans Rechercher. Vous pourrez modifier ses tarifs ou ajouter des chapitres à tout moment.',
-    })
+    const desiredStatus: StudioWorkStatus = project.firstApprovedAt ? 'published' : 'pending_review'
+    const res = await onUpdateProject(project.id, { status: desiredStatus })
+    if (res.error) {
+      setFeedback({ kind: 'warn', text: res.error })
+      return
+    }
+    if (res.status === 'pending_review' || desiredStatus === 'pending_review') {
+      setFeedback({
+        kind: 'ok',
+        text: 'Œuvre transmise à Web Label pour sa 1re validation unique ! Une fois approuvée, vos prochains chapitres et ajustements de prix paraîtront directement.',
+      })
+    } else {
+      setFeedback({
+        kind: 'ok',
+        text: 'Œuvre publiée en ligne ! Vous pouvez modifier ses tarifs ou ajouter des chapitres à tout moment.',
+      })
+    }
   }
 
   const publishedChaptersCount = project.chapters.filter((c) => c.status === 'published').length
@@ -96,7 +107,7 @@ export function StudioWorkDetailsPage({
         onGoDetails={onGoDetails}
         onGoChapters={onGoChapters}
         onGoPricing={onGoPricing}
-        onPublishProject={handlePublish}
+        onPublishProject={() => void handlePublish()}
         onOpenWork={onOpenPublicWork}
         onOpenReader={onOpenReader}
       />
@@ -107,6 +118,15 @@ export function StudioWorkDetailsPage({
             <div className="weblabel-review-box" role="alert" style={{ marginBottom: 18 }}>
               <ShieldCheck size={17} aria-hidden="true" />
               <span>{storageWarning}</span>
+            </div>
+          )}
+
+          {project.status === 'rejected' && project.reviewNote && (
+            <div className="weblabel-review-box" role="alert" style={{ marginBottom: 18 }}>
+              <ShieldCheck size={17} aria-hidden="true" />
+              <span>
+                <strong>Retour Web Label :</strong> {project.reviewNote}
+              </span>
             </div>
           )}
 

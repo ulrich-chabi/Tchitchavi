@@ -1,6 +1,11 @@
-import { BookOpen, Eye, FileText, Layers, Send, Tag } from 'lucide-react'
+import { BookOpen, Clock, Eye, FileText, Layers, Send, Tag } from 'lucide-react'
 import type { Work } from '../data/demoWorks'
-import { studioProjectToWork, type StudioProject } from '../data/studioTypes'
+import {
+  studioProjectToWork,
+  studioStatusClass,
+  studioStatusLabel,
+  type StudioProject,
+} from '../data/studioTypes'
 import {
   followInternalLink,
   STUDIO_HOME_PATH,
@@ -115,8 +120,8 @@ export function StudioWorkHeader({
             </span>
             <div className="studio-work-header-copy">
               <div className="studio-topbar-badges">
-                <span className={`studio-status-pill ${project.status === 'published' ? 'is-published' : 'is-draft'}`}>
-                  {project.status === 'published' ? 'Publiée (prototype N1)' : 'Brouillon privé'}
+                <span className={`studio-status-pill ${studioStatusClass(project.status)}`}>
+                  {studioStatusLabel(project.status)}
                 </span>
                 <span className="studio-autosave">Enregistré · {formatSavedTime(project.updatedAt)}</span>
               </div>
@@ -136,11 +141,20 @@ export function StudioWorkHeader({
                   Lire
                 </button>
               </>
+            ) : project.status === 'pending_review' ? (
+              <span className="btn-secondary" style={{ cursor: 'default' }}>
+                <Clock size={15} aria-hidden="true" />
+                En attente Web Label
+              </span>
             ) : (
               onPublishProject && (
                 <button type="button" className="btn-gold" onClick={onPublishProject}>
                   <Send size={15} aria-hidden="true" />
-                  Publier l’œuvre
+                  {project.firstApprovedAt
+                    ? 'Publier l’œuvre'
+                    : project.status === 'rejected'
+                      ? 'Soumettre à nouveau'
+                      : 'Soumettre à Web Label'}
                 </button>
               )
             )}

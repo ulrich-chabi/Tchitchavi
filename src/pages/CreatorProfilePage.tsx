@@ -1,12 +1,13 @@
 import { ArrowLeft, MapPin, UserCheck, UserPlus } from 'lucide-react'
 import { WorkCard } from '../components/WorkCard'
-import { demoCreators, type Work } from '../data/demoWorks'
+import type { Creator, Work } from '../data/demoWorks'
 import { uiCopy } from '../data/i18n'
 import { followInternalLink, type BackTarget } from '../lib/routing'
 
 type CreatorProfilePageProps = {
   creatorName: string
   works: Work[]
+  creators: Creator[]
   isFollowing: boolean
   unlockedIds: string[]
   back: BackTarget
@@ -17,6 +18,7 @@ type CreatorProfilePageProps = {
 export function CreatorProfilePage({
   creatorName,
   works,
+  creators,
   isFollowing,
   unlockedIds,
   back,
@@ -24,7 +26,7 @@ export function CreatorProfilePage({
   onOpenWork,
 }: CreatorProfilePageProps) {
   const t = uiCopy
-  const creator = demoCreators.find((c) => c.name === creatorName)
+  const creator = creators.find((c) => c.name === creatorName)
   const creatorWorks = works.filter((w) => w.creator === creatorName)
 
   return (

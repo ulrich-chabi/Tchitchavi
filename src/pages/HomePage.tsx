@@ -1,7 +1,7 @@
 import { ArrowRight, BookOpen, Flame, Sparkles } from 'lucide-react'
 import { useState, type CSSProperties } from 'react'
 import { WorkCard } from '../components/WorkCard'
-import { demoCreators, HERO_SPOTLIGHT_IDS, type Work } from '../data/demoWorks'
+import type { Creator, Work } from '../data/demoWorks'
 import { formatWorkPrice, uiCopy } from '../data/i18n'
 import {
   creatorPath,
@@ -15,6 +15,7 @@ import {
 
 type HomePageProps = {
   works: Work[]
+  creators: Creator[]
   unlockedIds: string[]
   onOpenWork: (work: Work) => void
   onReadPreview: (work: Work) => void
@@ -36,6 +37,7 @@ const GENRE_TILES = [
 
 export function HomePage({
   works,
+  creators,
   unlockedIds,
   onOpenWork,
   onReadPreview,
@@ -46,16 +48,15 @@ export function HomePage({
   onOpenStudioRules,
 }: HomePageProps) {
   const t = uiCopy
-  const spotlightWorks = HERO_SPOTLIGHT_IDS
-    .map((id) => works.find((w) => w.id === id))
-    .filter((w): w is Work => Boolean(w))
+  const featured = works.filter((w) => w.featured)
+  const spotlightWorks = (featured.length > 0 ? featured : works).slice(0, 5)
 
   const [activeIndex, setActiveIndex] = useState(0)
   const heroWork = spotlightWorks[activeIndex] ?? works[0]
 
   const trendingWorks = works.slice(0, 5)
   const latestWorks = works.slice(5, 11)
-  const spotlightCreators = demoCreators.slice(0, 3).map((creator) => ({
+  const spotlightCreators = creators.slice(0, 3).map((creator) => ({
     ...creator,
     count: works.filter((w) => w.creator === creator.name).length,
   }))
