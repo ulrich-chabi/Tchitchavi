@@ -35,6 +35,7 @@ export function StudioWorkDetailsPage({
   onOpenReader,
 }: StudioWorkDetailsPageProps) {
   const [feedback, setFeedback] = useState<{ kind: 'ok' | 'warn'; text: string } | null>(null)
+  const [confirmDelete, setConfirmDelete] = useState(false)
 
   const handleCoverUpload = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0]
@@ -235,19 +236,38 @@ export function StudioWorkDetailsPage({
                       </button>
                     )}
 
-                    {canDelete && (
-                      <button
-                        type="button"
-                        className="btn-ghost studio-danger-btn"
-                        onClick={() => {
-                          onDeleteProject(project.id)
-                          onGoDashboard()
-                        }}
-                      >
-                        <Trash2 size={15} aria-hidden="true" />
-                        Supprimer l’œuvre
-                      </button>
-                    )}
+                    {canDelete &&
+                      (confirmDelete ? (
+                        <div className="studio-confirm-inline" role="group" aria-label="Confirmer la suppression">
+                          <span>Supprimer ?</span>
+                          <button
+                            type="button"
+                            className="btn-primary studio-card-btn"
+                            onClick={() => {
+                              onDeleteProject(project.id)
+                              onGoDashboard()
+                            }}
+                          >
+                            Confirmer
+                          </button>
+                          <button
+                            type="button"
+                            className="btn-ghost studio-card-btn"
+                            onClick={() => setConfirmDelete(false)}
+                          >
+                            Annuler
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          className="btn-ghost studio-danger-btn"
+                          onClick={() => setConfirmDelete(true)}
+                        >
+                          <Trash2 size={15} aria-hidden="true" />
+                          Supprimer l’œuvre
+                        </button>
+                      ))}
                   </div>
                 </div>
               </div>

@@ -2,6 +2,21 @@ import type { MouseEvent } from 'react'
 import type { TrustTopic } from '../components/TrustCenter'
 import type { Work } from '../data/demoWorks'
 
+export type BackTarget = {
+  href: string
+  label: string
+  originName: string
+  onBack: () => void
+}
+
+export function replaceCurrentQuery(params: URLSearchParams) {
+  const qs = params.toString()
+  const nextUrl = qs ? `${window.location.pathname}?${qs}` : window.location.pathname
+  if (window.location.pathname + window.location.search !== nextUrl) {
+    window.history.replaceState(window.history.state, '', nextUrl)
+  }
+}
+
 export const CREATORS_PATH = '/createurs'
 export const STUDIO_HOME_PATH = '/devenir-createur'
 export const STUDIO_RULES_PATH = '/devenir-createur/regles'

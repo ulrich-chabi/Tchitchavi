@@ -1,7 +1,8 @@
-import { ArrowLeft, ChevronLeft, ChevronRight, ShoppingBag } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, ShoppingBag } from 'lucide-react'
 import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { getReaderPlatesForWork, type Work } from '../data/demoWorks'
 import { formatWorkPrice, uiCopy } from '../data/i18n'
+import type { BackTarget } from '../lib/routing'
 import type { ReaderPrefs } from '../state/useLibraryState'
 
 type ReaderPageProps = {
@@ -10,9 +11,10 @@ type ReaderPageProps = {
   initialPage?: number
   isUnlocked: boolean
   prefs: ReaderPrefs
+  back: BackTarget
   onUpdatePrefs: (patch: Partial<ReaderPrefs>) => void
   onSaveProgress: (workId: string, chapter: number, page: number, totalPages: number) => void
-  onBackWork: () => void
+  onOpenNextChapter?: (nextChapterIndex: number) => void
   onOpenCheckout: (work: Work) => void
 }
 
@@ -22,9 +24,10 @@ export function ReaderPage({
   initialPage = 1,
   isUnlocked,
   prefs,
+  back,
   onUpdatePrefs,
   onSaveProgress,
-  onBackWork,
+  onOpenNextChapter,
   onOpenCheckout,
 }: ReaderPageProps) {
   const t = uiCopy
@@ -35,10 +38,18 @@ export function ReaderPage({
 
   const mode = prefs.mode
   const hasFullAccess = work.price <= 0 || isUnlocked
+  const totalChapters =
+    work.customChapters && work.customChapters.length > 0
+      ? work.customChapters.length
+      : Math.min(Math.max(work.chapters, 1), 8)
+  const nextChapterIndex = chapterIndex + 1
+  const nextCustomChapter = work.customChapters?.[nextChapterIndex]
+  const canReadNextChapter =
+    nextChapterIndex < totalChapters && (hasFullAccess || Boolean(nextCustomChapter?.isFree))
 
   useEffect(() => {
-    onSaveProgress(work.id, 1, currentPage, plates.length)
-  }, [work.id, currentPage, plates.length, onSaveProgress])
+    onSaveProgress(work.id, chapterIndex + 1, currentPage, plates.length)
+  }, [work.id, chapterIndex, currentPage, plates.length, onSaveProgress])
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -106,7 +117,13 @@ export function ReaderPage({
     <div className="reader-shell">
       <header className={`reader-fixed-top ${barsVisible ? '' : 'is-hidden'}`}>
         <div className="reader-fixed-top-inner">
-          <button type="button" className="reader-back-btn" aria-label={t.readerBack} onClick={onBackWork}>
+          <button
+            type="button"
+            className="reader-back-btn"
+            aria-label={back.label}
+            title={back.label}
+            onClick={back.onBack}
+          >
             <ArrowLeft size={16} aria-hidden="true" />
             <span>{t.readerBack}</span>
           </button>
@@ -169,10 +186,34 @@ export function ReaderPage({
       {showEndCard && (
         <div className="reader-end-wrap">
           <section className="reader-end-card">
-            <span className="section-kicker">{t.readerEndKicker}</span>
-            <h2>{hasFullAccess ? t.readerEndUnlockedTitle : t.readerEndTitle}</h2>
-            <p>{hasFullAccess ? t.readerEndUnlockedBody : t.readerEndBody}</p>
+            <span className="section-kicker">
+              {canReadNextChapter ? `FIN DU CHAPITRE ${chapterIndex + 1}` : t.readerEndKicker}
+            </span>
+            <h2>
+              {canReadNextChapter
+                ? 'Poursuivre avec le chapitre suivant'
+                : hasFullAccess
+                  ? t.readerEndUnlockedTitle
+                  : t.readerEndTitle}
+            </h2>
+            <p>
+              {canReadNextChapter
+                ? (nextCustomChapter?.title ?? `Chapitre ${nextChapterIndex + 1}`)
+                : hasFullAccess
+                  ? t.readerEndUnlockedBody
+                  : t.readerEndBody}
+            </p>
             <div className="hero-ctas" style={{ justifyContent: 'center' }}>
+              {canReadNextChapter && onOpenNextChapter && (
+                <button
+                  type="button"
+                  className="btn-primary"
+                  onClick={() => onOpenNextChapter(nextChapterIndex)}
+                >
+                  Chapitre {nextChapterIndex + 1}
+                  <ArrowRight size={17} aria-hidden="true" />
+                </button>
+              )}
               {!hasFullAccess && (
                 <button
                   type="button"
@@ -185,9 +226,9 @@ export function ReaderPage({
                     : `${t.buyWork} · ${formatWorkPrice(work.price)}`}
                 </button>
               )}
-              <button type="button" className="btn-secondary" onClick={onBackWork}>
+              <button type="button" className="btn-secondary" onClick={back.onBack}>
                 <ArrowLeft size={16} aria-hidden="true" />
-                {t.readerBack}
+                {back.label}
               </button>
             </div>
           </section>

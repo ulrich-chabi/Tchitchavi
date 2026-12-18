@@ -1,4 +1,5 @@
 import { ArrowLeft } from 'lucide-react'
+import { followInternalLink, type BackTarget } from '../lib/routing'
 
 export type TrustTopic = 'terms' | 'refunds' | 'content' | 'copyright' | 'privacy' | 'creator' | 'cookies'
 
@@ -62,18 +63,17 @@ const trustCopy = {
   } satisfies Record<TrustTopic, { title: string; sections: [string, string][] }>,
 }
 
-export function TrustCenter({ topic, onBack }: { topic: TrustTopic; onBack: () => void }) {
+export function TrustCenter({ topic, back }: { topic: TrustTopic; back: BackTarget }) {
   const page = trustCopy.pages[topic]
   return (
     <section className="trust-page">
       <div className="trust-inner">
-        <a className="back-link" href="/" onClick={(event) => {
-            if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
-            event.preventDefault()
-            onBack()
-          }}
+        <a
+          className="back-link"
+          href={back.href}
+          onClick={(event) => followInternalLink(event, back.onBack)}
         >
-          <ArrowLeft size={15} /> {trustCopy.back}
+          <ArrowLeft size={15} aria-hidden="true" /> {back.label}
         </a>
         <div className="trust-heading">
           <span className="section-kicker">AFROCOMICS · WEB LABEL · {trustCopy.draft}</span>

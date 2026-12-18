@@ -106,7 +106,7 @@ test('primary, footer, and trust navigation use addressable links', async () => 
   assert.doesNotMatch(footer, /\/#creators/, 'Footer Creators link must open dedicated /createurs page')
   assert.match(header, /className="brand"[\s\S]*?href="\/"/)
   assert.match(footer, /href=\{trustPaths\[topic\]\}/)
-  assert.match(trust, /<a className="back-link" href="\/"/)
+  assert.match(trust, /className="back-link"[\s\S]*?href=\{back\.href\}/)
   assert.match(home, /CREATORS_PATH/)
   assert.match(home, /className="creator-spotlight-card"/)
   assert.match(creatorsPage, /creators-directory-grid/)
@@ -155,6 +155,11 @@ test('dark mode keeps high-contrast ink on gold/demo accents, avatars never squi
   assert.match(header, /navSearch/)
   assert.match(css, /dialog\.tc-dialog:modal\s*\{[^}]*overscroll-behavior:\s*contain/)
   assert.ok(logo.includes('Afrocomics') && !logo.includes('lightning'), 'logo SVG should be Afrocomics AC emblem without lightning')
+  assert.doesNotMatch(logo, /stroke="#F7F5EF"/, 'logo SVG must not have an outer white square border')
+  assert.doesNotMatch(await read('src/components/BrandLogo.tsx'), /--logo-frame/, 'BrandLogo must render only the notched gold frame and AC without outer border')
+  assert.match(await read('src/App.tsx'), /makeBackTarget/, 'App must provide dynamic context-aware BackTarget navigation')
+  assert.match(await read('src/pages/CreatorProfilePage.tsx'), /href=\{back\.href\}/, 'CreatorProfilePage must navigate back to its dynamic origin')
+  assert.match(await read('src/pages/WorkDetailPage.tsx'), /href=\{back\.href\}/, 'WorkDetailPage must navigate back to its dynamic origin')
   assert.doesNotMatch(header, /onToggleLanguage/, 'header must not include a manual language switcher')
   const [chapterEditor, pricingPage, studioTypes, studioDashboard] = await Promise.all([
     read('src/pages/studio/StudioChapterEditorPage.tsx'),

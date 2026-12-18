@@ -1,10 +1,27 @@
 import { ArrowRight, BookOpen } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { WorkCard } from '../components/WorkCard'
 import { demoCreators, type Work } from '../data/demoWorks'
 import { uiCopy } from '../data/i18n'
-import { creatorPath, followInternalLink } from '../lib/routing'
+import { creatorPath, followInternalLink, replaceCurrentQuery, workPath } from '../lib/routing'
 import type { ReadingProgressEntry } from '../state/useLibraryState'
+
+type LibraryTab = 'continue' | 'unlocked' | 'favorites' | 'following'
+
+const TAB_TO_SLUG: Record<LibraryTab, string> = {
+  continue: 'en-cours',
+  unlocked: 'debloques',
+  favorites: 'favoris',
+  following: 'suivis',
+}
+
+function readInitialLibraryTab(): LibraryTab {
+  const raw = new URLSearchParams(window.location.search).get('onglet')
+  if (raw === 'en-cours') return 'continue'
+  if (raw === 'debloques') return 'unlocked'
+  if (raw === 'suivis') return 'following'
+  return 'favorites'
+}
 
 type LibraryPageProps = {
   works: Work[]
@@ -13,7 +30,7 @@ type LibraryPageProps = {
   followedCreators: string[]
   progressByWork: Record<string, ReadingProgressEntry>
   onOpenWork: (work: Work) => void
-  onResumeWork: (work: Work, page: number) => void
+  onResumeWork: (work: Work, page: number, chapterIndex: number) => void
   onOpenCreator: (name: string) => void
   onGoDiscover: () => void
 }
@@ -30,7 +47,13 @@ export function LibraryPage({
   onGoDiscover,
 }: LibraryPageProps) {
   const t = uiCopy
-  const [tab, setTab] = useState<'continue' | 'unlocked' | 'favorites' | 'following'>('favorites')
+  const [tab, setTab] = useState<LibraryTab>(readInitialLibraryTab)
+
+  useEffect(() => {
+    const params = new URLSearchParams()
+    if (tab !== 'favorites') params.set('onglet', TAB_TO_SLUG[tab])
+    replaceCurrentQuery(params)
+  }, [tab])
 
   const continueItems = Object.entries(progressByWork)
     .sort((a, b) => b[1].updatedAt - a[1].updatedAt)
@@ -122,13 +145,25 @@ export function LibraryPage({
                 const pct = Math.min(100, Math.round((entry.page / Math.max(entry.totalPages, 1)) * 100))
                 return (
                   <div key={work.id} className="progress-card">
-                    <div className="progress-card-thumb">
+                    <a
+                      href={workPath(work)}
+                      className="progress-card-thumb"
+                      aria-label={work.title}
+                      onClick={(e) => followInternalLink(e, () => onOpenWork(work))}
+                    >
                       <img src={work.coverImage} alt="" width={136} height={204} />
-                    </div>
+                    </a>
                     <div style={{ flex: 1, minWidth: 0 }}>
-                      <strong className="progress-card-title">{work.title}</strong>
+                      <a
+                        href={workPath(work)}
+                        className="progress-card-title"
+                        style={{ textDecoration: 'none' }}
+                        onClick={(e) => followInternalLink(e, () => onOpenWork(work))}
+                      >
+                        {work.title}
+                      </a>
                       <span className="progress-card-meta">
-                        {work.creator} · Page {entry.page} / {entry.totalPages}
+                        {work.creator} · Ch. {entry.chapter} · Page {entry.page} / {entry.totalPages}
                       </span>
                       <div className="progress-bar-track">
                         <div className="progress-bar-fill" style={{ width: `${pct}%` }} />
@@ -137,7 +172,7 @@ export function LibraryPage({
                     <button
                       type="button"
                       className="btn-primary progress-card-cta"
-                      onClick={() => onResumeWork(work, entry.page)}
+                      onClick={() => onResumeWork(work, entry.page, Math.max(0, entry.chapter - 1))}
                     >
                       <BookOpen size={16} aria-hidden="true" />
                       {t.resumeAtPage} {entry.page}

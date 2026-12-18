@@ -1,8 +1,9 @@
 import { Search, X } from 'lucide-react'
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { WorkCard } from '../components/WorkCard'
 import type { Work } from '../data/demoWorks'
 import { GENRES, uiCopy } from '../data/i18n'
+import { replaceCurrentQuery } from '../lib/routing'
 
 type DiscoverPageProps = {
   works: Work[]
@@ -14,6 +15,22 @@ type DiscoverPageProps = {
 type PriceFilter = 'all' | 'free' | 'paid-asc' | 'paid-desc'
 type SortMode = 'popular' | 'newest' | 'alpha'
 
+function readDiscoverInitial(fallbackGenre: string) {
+  const params = new URLSearchParams(window.location.search)
+  const rawPrice = params.get('prix')
+  const rawSort = params.get('tri')
+  return {
+    query: params.get('q') ?? '',
+    genre: params.get('genre') || fallbackGenre || 'all',
+    priceFilter:
+      rawPrice === 'free' || rawPrice === 'paid-asc' || rawPrice === 'paid-desc'
+        ? (rawPrice as PriceFilter)
+        : ('all' as PriceFilter),
+    sortBy:
+      rawSort === 'newest' || rawSort === 'alpha' ? (rawSort as SortMode) : ('popular' as SortMode),
+  }
+}
+
 export function DiscoverPage({
   works,
   unlockedIds,
@@ -22,11 +39,21 @@ export function DiscoverPage({
 }: DiscoverPageProps) {
   const t = uiCopy
   const searchInputRef = useRef<HTMLInputElement>(null)
+  const init = useMemo(() => readDiscoverInitial(initialGenre), [initialGenre])
 
-  const [query, setQuery] = useState('')
-  const [genre, setGenre] = useState(initialGenre)
-  const [priceFilter, setPriceFilter] = useState<PriceFilter>('all')
-  const [sortBy, setSortBy] = useState<SortMode>('popular')
+  const [query, setQuery] = useState(init.query)
+  const [genre, setGenre] = useState(init.genre)
+  const [priceFilter, setPriceFilter] = useState<PriceFilter>(init.priceFilter)
+  const [sortBy, setSortBy] = useState<SortMode>(init.sortBy)
+
+  useEffect(() => {
+    const params = new URLSearchParams()
+    if (query.trim()) params.set('q', query.trim())
+    if (genre !== 'all') params.set('genre', genre)
+    if (priceFilter !== 'all') params.set('prix', priceFilter)
+    if (sortBy !== 'popular') params.set('tri', sortBy)
+    replaceCurrentQuery(params)
+  }, [query, genre, priceFilter, sortBy])
 
   const genreOptions = useMemo(() => {
     const dynamicGenres = [...new Set(works.map((w) => w.genre))]
@@ -87,13 +114,15 @@ export function DiscoverPage({
       </section>
 
       <div className="tc-container">
-        <div className="discover-controls">
+        <search className="discover-controls" aria-label="Filtrer le catalogue">
           <div className="discover-top-row">
             <label className="search-box" aria-label={t.searchPlaceholder}>
               <Search size={18} aria-hidden="true" />
               <input
                 ref={searchInputRef}
                 type="search"
+                autoCorrect="off"
+                spellCheck={false}
                 value={query}
                 placeholder={t.searchPlaceholder}
                 onChange={(e) => setQuery(e.target.value)}
@@ -151,7 +180,7 @@ export function DiscoverPage({
               </button>
             ))}
           </div>
-        </div>
+        </search>
 
         <div className="results-bar">
           <span>

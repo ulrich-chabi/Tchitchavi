@@ -4,7 +4,7 @@ import { WorkCard, WorkCoverVisual } from '../components/WorkCard'
 import { demoCreators, type Work } from '../data/demoWorks'
 import { formatWorkPrice, uiCopy } from '../data/i18n'
 import { getCadenceLabel } from '../data/studioTypes'
-import { creatorPath, followInternalLink, genreClass } from '../lib/routing'
+import { creatorPath, followInternalLink, genreClass, type BackTarget } from '../lib/routing'
 import type { ReadingProgressEntry } from '../state/useLibraryState'
 
 type WorkDetailPageProps = {
@@ -13,7 +13,7 @@ type WorkDetailPageProps = {
   isFavorite: boolean
   isUnlocked: boolean
   progress?: ReadingProgressEntry
-  onBackCatalog: () => void
+  back: BackTarget
   onOpenReader: (work: Work, startPage?: number, chapterIndex?: number) => void
   onOpenCheckout: (work: Work) => void
   onToggleFavorite: (workId: string) => void
@@ -27,7 +27,7 @@ export function WorkDetailPage({
   isFavorite,
   isUnlocked,
   progress,
-  onBackCatalog,
+  back,
   onOpenReader,
   onOpenCheckout,
   onToggleFavorite,
@@ -90,12 +90,12 @@ export function WorkDetailPage({
 
         <div className="tc-container" style={{ position: 'relative', zIndex: 2 }}>
           <a
-            href="/decouvrir"
+            href={back.href}
             className="back-link"
-            onClick={(e) => followInternalLink(e, onBackCatalog)}
+            onClick={(e) => followInternalLink(e, back.onBack)}
           >
             <ArrowLeft size={16} aria-hidden="true" />
-            {t.backCatalog}
+            {back.label}
           </a>
 
           <div className="detail-layout">
@@ -160,7 +160,13 @@ export function WorkDetailPage({
                   <button
                     type="button"
                     className="btn-primary"
-                    onClick={() => onOpenReader(work, progress?.page ?? 1)}
+                    onClick={() =>
+                      onOpenReader(
+                        work,
+                        progress?.page ?? 1,
+                        progress ? Math.max(0, progress.chapter - 1) : 0,
+                      )
+                    }
                   >
                     <BookOpen size={17} aria-hidden="true" />
                     {progress && progress.page > 1

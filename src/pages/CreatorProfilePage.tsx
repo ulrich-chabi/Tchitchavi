@@ -2,15 +2,15 @@ import { ArrowLeft, MapPin, UserCheck, UserPlus } from 'lucide-react'
 import { WorkCard } from '../components/WorkCard'
 import { demoCreators, type Work } from '../data/demoWorks'
 import { uiCopy } from '../data/i18n'
-import { CREATORS_PATH, followInternalLink } from '../lib/routing'
+import { followInternalLink, type BackTarget } from '../lib/routing'
 
 type CreatorProfilePageProps = {
   creatorName: string
   works: Work[]
   isFollowing: boolean
   unlockedIds: string[]
+  back: BackTarget
   onToggleFollow: (name: string) => void
-  onBackCreators: () => void
   onOpenWork: (work: Work) => void
 }
 
@@ -19,8 +19,8 @@ export function CreatorProfilePage({
   works,
   isFollowing,
   unlockedIds,
+  back,
   onToggleFollow,
-  onBackCreators,
   onOpenWork,
 }: CreatorProfilePageProps) {
   const t = uiCopy
@@ -32,12 +32,12 @@ export function CreatorProfilePage({
       <section className="creator-banner">
         <div className="tc-container">
           <a
-            href={CREATORS_PATH}
+            href={back.href}
             className="back-link"
-            onClick={(e) => followInternalLink(e, onBackCreators)}
+            onClick={(e) => followInternalLink(e, back.onBack)}
           >
             <ArrowLeft size={16} aria-hidden="true" />
-            {t.backCreators}
+            {back.label}
           </a>
 
           <div className="creator-banner-row">

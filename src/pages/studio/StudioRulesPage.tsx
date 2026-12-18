@@ -1,12 +1,12 @@
 import { ArrowLeft, CheckCircle2, FileUp, Plus, ShieldCheck, Tag } from 'lucide-react'
-import { followInternalLink, STUDIO_HOME_PATH, STUDIO_RULES_PATH } from '../../lib/routing'
+import { followInternalLink, STUDIO_RULES_PATH, type BackTarget } from '../../lib/routing'
 
 type StudioRulesPageProps = {
-  onBackDashboard: () => void
+  back: BackTarget
   onCreateProjectAndOpen: () => void
 }
 
-export function StudioRulesPage({ onBackDashboard, onCreateProjectAndOpen }: StudioRulesPageProps) {
+export function StudioRulesPage({ back, onCreateProjectAndOpen }: StudioRulesPageProps) {
   return (
     <div style={{ paddingBottom: 80 }}>
       <section className="page-hero-compact">
@@ -14,8 +14,8 @@ export function StudioRulesPage({ onBackDashboard, onCreateProjectAndOpen }: Stu
           <nav aria-label="Fil d’Ariane" className="tc-breadcrumb">
             <ol>
               <li>
-                <a href={STUDIO_HOME_PATH} onClick={(e) => followInternalLink(e, onBackDashboard)}>
-                  Mes œuvres
+                <a href={back.href} onClick={(e) => followInternalLink(e, back.onBack)}>
+                  {back.originName}
                 </a>
               </li>
               <li>
@@ -89,12 +89,12 @@ export function StudioRulesPage({ onBackDashboard, onCreateProjectAndOpen }: Stu
 
           <div className="studio-rules-actions">
             <a
-              href={STUDIO_HOME_PATH}
+              href={back.href}
               className="btn-secondary"
-              onClick={(e) => followInternalLink(e, onBackDashboard)}
+              onClick={(e) => followInternalLink(e, back.onBack)}
             >
               <ArrowLeft size={16} aria-hidden="true" />
-              Retour à mes œuvres
+              {back.label}
             </a>
             <button type="button" className="btn-primary" onClick={onCreateProjectAndOpen}>
               <Plus size={16} aria-hidden="true" />

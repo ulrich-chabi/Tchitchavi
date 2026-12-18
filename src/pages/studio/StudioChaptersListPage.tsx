@@ -37,6 +37,7 @@ export function StudioChaptersListPage({
   onOpenReader,
 }: StudioChaptersListPageProps) {
   const [feedback, setFeedback] = useState<{ kind: 'ok' | 'warn'; text: string } | null>(null)
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
 
   const handleAddChapter = () => {
     const created = onAddChapter(project.id)
@@ -179,16 +180,37 @@ export function StudioChaptersListPage({
                       >
                         {ch.status === 'published' ? <Unlock size={14} /> : <Lock size={14} />}
                       </button>
-                      {project.chapters.length > 1 && (
-                        <button
-                          type="button"
-                          className="studio-icon-mini studio-icon-mini--danger"
-                          aria-label="Supprimer ce chapitre"
-                          onClick={() => onDeleteChapter(project.id, ch.id)}
-                        >
-                          <Trash2 size={14} />
-                        </button>
-                      )}
+                      {project.chapters.length > 1 &&
+                        (confirmDeleteId === ch.id ? (
+                          <span className="studio-confirm-inline" role="group" aria-label="Confirmer la suppression">
+                            <button
+                              type="button"
+                              className="btn-primary studio-confirm-mini"
+                              onClick={() => {
+                                onDeleteChapter(project.id, ch.id)
+                                setConfirmDeleteId(null)
+                              }}
+                            >
+                              Supprimer
+                            </button>
+                            <button
+                              type="button"
+                              className="btn-ghost studio-confirm-mini"
+                              onClick={() => setConfirmDeleteId(null)}
+                            >
+                              Annuler
+                            </button>
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            className="studio-icon-mini studio-icon-mini--danger"
+                            aria-label="Supprimer ce chapitre"
+                            onClick={() => setConfirmDeleteId(ch.id)}
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        ))}
                     </div>
 
                     <a

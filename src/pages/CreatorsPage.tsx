@@ -1,8 +1,8 @@
 import { ArrowRight, Search, Sparkles, UserCheck, UserPlus, X } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { demoCreators, type Work } from '../data/demoWorks'
 import { GENRES, uiCopy } from '../data/i18n'
-import { creatorPath, followInternalLink, genreClass, STUDIO_HOME_PATH } from '../lib/routing'
+import { creatorPath, followInternalLink, genreClass, replaceCurrentQuery, STUDIO_HOME_PATH } from '../lib/routing'
 
 type CreatorsPageProps = {
   works: Work[]
@@ -26,6 +26,17 @@ type DirectoryCreator = {
 
 const PAGE_SIZE = 12
 
+function readCreatorsInitial() {
+  const params = new URLSearchParams(window.location.search)
+  const rawSort = params.get('tri')
+  return {
+    query: params.get('q') ?? '',
+    genre: params.get('genre') || 'all',
+    sortBy:
+      rawSort === 'works' || rawSort === 'alpha' ? (rawSort as CreatorSortMode) : ('popular' as CreatorSortMode),
+  }
+}
+
 export function CreatorsPage({
   works,
   followedCreators,
@@ -34,10 +45,19 @@ export function CreatorsPage({
   onOpenStudio,
 }: CreatorsPageProps) {
   const t = uiCopy
-  const [query, setQuery] = useState('')
-  const [genre, setGenre] = useState('all')
-  const [sortBy, setSortBy] = useState<CreatorSortMode>('popular')
+  const init = useMemo(() => readCreatorsInitial(), [])
+  const [query, setQuery] = useState(init.query)
+  const [genre, setGenre] = useState(init.genre)
+  const [sortBy, setSortBy] = useState<CreatorSortMode>(init.sortBy)
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
+
+  useEffect(() => {
+    const params = new URLSearchParams()
+    if (query.trim()) params.set('q', query.trim())
+    if (genre !== 'all') params.set('genre', genre)
+    if (sortBy !== 'popular') params.set('tri', sortBy)
+    replaceCurrentQuery(params)
+  }, [query, genre, sortBy])
 
   // Merge curated creators + any creator published from the local studio
   const allCreators = useMemo<DirectoryCreator[]>(() => {

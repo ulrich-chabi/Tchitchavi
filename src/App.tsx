@@ -1,5 +1,5 @@
 import { ArrowLeft } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { CheckoutModal } from './components/CheckoutModal'
 import { SiteFooter } from './components/SiteFooter'
 import { SiteHeader } from './components/SiteHeader'
@@ -7,6 +7,13 @@ import { TrustCenter, type TrustTopic } from './components/TrustCenter'
 import { demoWorks, type Work } from './data/demoWorks'
 import { uiCopy } from './data/i18n'
 import type { StudioProject } from './data/studioTypes'
+import {
+  getNavHistorySnapshot,
+  initNavHistory,
+  pushNavHistory,
+  subscribeNavHistory,
+  syncNavHistoryOnPopState,
+} from './lib/navHistory'
 import {
   creatorPath,
   CREATORS_PATH,
@@ -20,6 +27,7 @@ import {
   trustPaths,
   trustTopicByPath,
   workPath,
+  type BackTarget,
 } from './lib/routing'
 import { CreatorProfilePage } from './pages/CreatorProfilePage'
 import { CreatorsPage } from './pages/CreatorsPage'
@@ -54,6 +62,16 @@ type Page =
   | 'trust'
   | 'not-found'
 
+type ParsedRoute = {
+  page: Page
+  work?: Work
+  creatorName?: string
+  trustTopic?: TrustTopic
+  discoverGenre?: string
+  studioProjectId?: string
+  studioChapterId?: string
+}
+
 function readInitialTheme(): 'dark' | 'light' {
   try {
     const saved = window.localStorage.getItem('afrocomics:theme:v2')
@@ -64,18 +82,7 @@ function readInitialTheme(): 'dark' | 'light' {
   return 'light'
 }
 
-function parseRoute(
-  allWorks: Work[],
-  studioProjects: StudioProject[],
-): {
-  page: Page
-  work?: Work
-  creatorName?: string
-  trustTopic?: TrustTopic
-  discoverGenre?: string
-  studioProjectId?: string
-  studioChapterId?: string
-} {
+function parseRoute(allWorks: Work[], studioProjects: StudioProject[]): ParsedRoute {
   const path = window.location.pathname.replace(/\/+$/, '') || '/'
   const params = new URLSearchParams(window.location.search)
 
@@ -154,6 +161,50 @@ function parseRoute(
   return { page: 'not-found' }
 }
 
+function getRouteLabel(route: ParsedRoute, studioProjects: StudioProject[]): string {
+  switch (route.page) {
+    case 'home':
+      return uiCopy.navHome
+    case 'discover':
+      return uiCopy.navSearch
+    case 'creators':
+      return uiCopy.navCreators
+    case 'creator':
+      return route.creatorName || uiCopy.navCreators
+    case 'work':
+      return route.work?.title || 'Œuvre'
+    case 'reader':
+      return route.work ? `Lecture · ${route.work.title}` : 'Lecture'
+    case 'library':
+      return uiCopy.libraryTitle
+    case 'studio-home':
+      return 'Mes œuvres'
+    case 'studio-rules':
+      return 'Règles créateurs'
+    case 'studio-work': {
+      const p = studioProjects.find((item) => item.id === route.studioProjectId)
+      return p?.title.trim() ? `Fiche · ${p.title.trim()}` : 'Fiche'
+    }
+    case 'studio-chapters': {
+      const p = studioProjects.find((item) => item.id === route.studioProjectId)
+      return p?.title.trim() ? `Chapitres · ${p.title.trim()}` : 'Chapitres'
+    }
+    case 'studio-chapter-editor': {
+      const p = studioProjects.find((item) => item.id === route.studioProjectId)
+      const ch = p?.chapters.find((c) => c.id === route.studioChapterId)
+      return ch?.title.trim() || 'Éditeur chapitre'
+    }
+    case 'studio-pricing': {
+      const p = studioProjects.find((item) => item.id === route.studioProjectId)
+      return p?.title.trim() ? `Tarifs · ${p.title.trim()}` : 'Tarifs'
+    }
+    case 'trust':
+      return 'Informations'
+    default:
+      return uiCopy.navHome
+  }
+}
+
 export default function App() {
   const library = useLibraryState()
   const allWorks = useMemo(
@@ -182,6 +233,13 @@ export default function App() {
     initialRoute.studioChapterId ?? library.studioProjects[0]?.chapters[0]?.id ?? '',
   )
   const [checkoutWork, setCheckoutWork] = useState<Work | null>(null)
+  const [routeEpoch, setRouteEpoch] = useState(0)
+
+  // Synchronized in-app history store for dynamic context-aware Back navigation & scroll restoration
+  const navHistory = useSyncExternalStore(subscribeNavHistory, getNavHistorySnapshot)
+  useEffect(() => {
+    initNavHistory(getRouteLabel(initialRoute, library.studioProjects))
+  }, [initialRoute, library.studioProjects])
 
   const selectedWork = useMemo(
     () => allWorks.find((w) => w.id === selectedWorkId) ?? allWorks[0],
@@ -246,8 +304,13 @@ export default function App() {
   }, [page, selectedWork, creatorName, activeStudioProject, activeStudioChapter])
 
   useEffect(() => {
-    const onPopState = () => {
+    const onPopState = (event: PopStateEvent) => {
       const next = parseRoute(allWorks, library.studioProjects)
+      const restoreScrollY = syncNavHistoryOnPopState(
+        event.state,
+        getRouteLabel(next, library.studioProjects),
+      )
+
       setPage(next.page)
       if (next.work) setSelectedWorkId(next.work.id)
       if (next.creatorName) setCreatorName(next.creatorName)
@@ -255,127 +318,183 @@ export default function App() {
       if (next.discoverGenre) setDiscoverGenre(next.discoverGenre)
       if (next.studioProjectId) setStudioProjectId(next.studioProjectId)
       if (next.studioChapterId) setStudioChapterId(next.studioChapterId)
+      setRouteEpoch((prev) => prev + 1)
       setMenuOpen(false)
+
+      window.requestAnimationFrame(() => {
+        window.scrollTo({ top: restoreScrollY, behavior: 'auto' })
+      })
     }
     window.addEventListener('popstate', onPopState)
     return () => window.removeEventListener('popstate', onPopState)
   }, [allWorks, library.studioProjects])
 
-  const pushPath = (url: string) => {
-    if (window.location.pathname + window.location.search !== url) {
-      window.history.pushState({}, '', url)
+  const pushNavigation = useCallback((nextUrl: string, nextLabel: string) => {
+    if (pushNavHistory(nextUrl, nextLabel)) {
+      setRouteEpoch((epoch) => epoch + 1)
     }
-  }
+  }, [])
 
   const goHome = useCallback(() => {
     setMenuOpen(false)
     setPage('home')
-    pushPath('/')
-    window.scrollTo({ top: 0, behavior: 'smooth' })
-  }, [])
+    pushNavigation('/', uiCopy.navHome)
+  }, [pushNavigation])
 
   const goCreators = useCallback(() => {
     setMenuOpen(false)
     setPage('creators')
-    pushPath(CREATORS_PATH)
+    pushNavigation(CREATORS_PATH, uiCopy.navCreators)
+  }, [pushNavigation])
+
+  const goDiscover = useCallback(
+    (presetGenre = 'all') => {
+      setMenuOpen(false)
+      setDiscoverGenre(presetGenre)
+      setPage('discover')
+      const url = presetGenre !== 'all' ? `/decouvrir?genre=${encodeURIComponent(presetGenre)}` : '/decouvrir'
+      pushNavigation(url, uiCopy.navSearch)
+    },
+    [pushNavigation],
+  )
+
+  const openWork = useCallback(
+    (work: Work) => {
+      setMenuOpen(false)
+      setSelectedWorkId(work.id)
+      setPage('work')
+      pushNavigation(workPath(work), work.title)
+    },
+    [pushNavigation],
+  )
+
+  const openReader = useCallback(
+    (work: Work, startPage = 1, chapterIndex = 0) => {
+      setMenuOpen(false)
+      setSelectedWorkId(work.id)
+      setReaderStartPage(startPage)
+      setReaderChapterIndex(chapterIndex)
+      setPage('reader')
+      pushNavigation(`/lire/${encodeURIComponent(work.id)}`, `Lecture · ${work.title}`)
+    },
+    [pushNavigation],
+  )
+
+  const switchReaderChapter = useCallback((nextChapterIndex: number) => {
+    setReaderChapterIndex(nextChapterIndex)
+    setReaderStartPage(1)
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }, [])
 
-  const goDiscover = useCallback((presetGenre = 'all') => {
-    setMenuOpen(false)
-    setDiscoverGenre(presetGenre)
-    setPage('discover')
-    pushPath(presetGenre !== 'all' ? `/decouvrir?genre=${encodeURIComponent(presetGenre)}` : '/decouvrir')
-    window.scrollTo({ top: 0, behavior: 'smooth' })
-  }, [])
-
-  const openWork = useCallback((work: Work) => {
-    setMenuOpen(false)
-    setSelectedWorkId(work.id)
-    setPage('work')
-    pushPath(workPath(work))
-    window.scrollTo({ top: 0, behavior: 'smooth' })
-  }, [])
-
-  const openReader = useCallback((work: Work, startPage = 1, chapterIndex = 0) => {
-    setMenuOpen(false)
-    setSelectedWorkId(work.id)
-    setReaderStartPage(startPage)
-    setReaderChapterIndex(chapterIndex)
-    setPage('reader')
-    pushPath(`/lire/${encodeURIComponent(work.id)}`)
-    window.scrollTo({ top: 0, behavior: 'smooth' })
-  }, [])
-
-  const openCreator = useCallback((name: string) => {
-    setMenuOpen(false)
-    setCreatorName(name)
-    setPage('creator')
-    pushPath(creatorPath(name))
-    window.scrollTo({ top: 0, behavior: 'smooth' })
-  }, [])
+  const openCreator = useCallback(
+    (name: string) => {
+      setMenuOpen(false)
+      setCreatorName(name)
+      setPage('creator')
+      pushNavigation(creatorPath(name), name)
+    },
+    [pushNavigation],
+  )
 
   const goLibrary = useCallback(() => {
     setMenuOpen(false)
     setPage('library')
-    pushPath('/bibliotheque')
-    window.scrollTo({ top: 0, behavior: 'smooth' })
-  }, [])
+    pushNavigation('/bibliotheque', uiCopy.libraryTitle)
+  }, [pushNavigation])
 
   const goStudioHome = useCallback(() => {
     setMenuOpen(false)
     setPage('studio-home')
-    pushPath(STUDIO_HOME_PATH)
-    window.scrollTo({ top: 0, behavior: 'smooth' })
-  }, [])
+    pushNavigation(STUDIO_HOME_PATH, 'Mes œuvres')
+  }, [pushNavigation])
 
   const goStudioRules = useCallback(() => {
     setMenuOpen(false)
     setPage('studio-rules')
-    pushPath(STUDIO_RULES_PATH)
-    window.scrollTo({ top: 0, behavior: 'smooth' })
-  }, [])
+    pushNavigation(STUDIO_RULES_PATH, 'Règles créateurs')
+  }, [pushNavigation])
 
-  const goStudioWork = useCallback((workId: string) => {
-    setMenuOpen(false)
-    setStudioProjectId(workId)
-    setPage('studio-work')
-    pushPath(studioWorkPath(workId))
-    window.scrollTo({ top: 0, behavior: 'smooth' })
-  }, [])
+  const goStudioWork = useCallback(
+    (workId: string) => {
+      const proj = library.studioProjects.find((p) => p.id === workId)
+      const title = proj?.title.trim() ? `Fiche · ${proj.title.trim()}` : 'Fiche'
+      setMenuOpen(false)
+      setStudioProjectId(workId)
+      setPage('studio-work')
+      pushNavigation(studioWorkPath(workId), title)
+    },
+    [library.studioProjects, pushNavigation],
+  )
 
-  const goStudioChapters = useCallback((workId: string) => {
-    setMenuOpen(false)
-    setStudioProjectId(workId)
-    setPage('studio-chapters')
-    pushPath(studioWorkChaptersPath(workId))
-    window.scrollTo({ top: 0, behavior: 'smooth' })
-  }, [])
+  const goStudioChapters = useCallback(
+    (workId: string) => {
+      const proj = library.studioProjects.find((p) => p.id === workId)
+      const title = proj?.title.trim() ? `Chapitres · ${proj.title.trim()}` : 'Chapitres'
+      setMenuOpen(false)
+      setStudioProjectId(workId)
+      setPage('studio-chapters')
+      pushNavigation(studioWorkChaptersPath(workId), title)
+    },
+    [library.studioProjects, pushNavigation],
+  )
 
-  const goStudioChapterEditor = useCallback((workId: string, chapterId: string) => {
-    setMenuOpen(false)
-    setStudioProjectId(workId)
-    setStudioChapterId(chapterId)
-    setPage('studio-chapter-editor')
-    pushPath(studioChapterEditorPath(workId, chapterId))
-    window.scrollTo({ top: 0, behavior: 'smooth' })
-  }, [])
+  const goStudioChapterEditor = useCallback(
+    (workId: string, chapterId: string) => {
+      const proj = library.studioProjects.find((p) => p.id === workId)
+      const ch = proj?.chapters.find((c) => c.id === chapterId)
+      setMenuOpen(false)
+      setStudioProjectId(workId)
+      setStudioChapterId(chapterId)
+      setPage('studio-chapter-editor')
+      pushNavigation(studioChapterEditorPath(workId, chapterId), ch?.title.trim() || 'Éditeur chapitre')
+    },
+    [library.studioProjects, pushNavigation],
+  )
 
-  const goStudioPricing = useCallback((workId: string) => {
-    setMenuOpen(false)
-    setStudioProjectId(workId)
-    setPage('studio-pricing')
-    pushPath(studioWorkPricingPath(workId))
-    window.scrollTo({ top: 0, behavior: 'smooth' })
-  }, [])
+  const goStudioPricing = useCallback(
+    (workId: string) => {
+      const proj = library.studioProjects.find((p) => p.id === workId)
+      const title = proj?.title.trim() ? `Tarifs · ${proj.title.trim()}` : 'Tarifs'
+      setMenuOpen(false)
+      setStudioProjectId(workId)
+      setPage('studio-pricing')
+      pushNavigation(studioWorkPricingPath(workId), title)
+    },
+    [library.studioProjects, pushNavigation],
+  )
 
-  const openTrust = useCallback((topic: TrustTopic) => {
-    setMenuOpen(false)
-    setTrustTopic(topic)
-    setPage('trust')
-    pushPath(trustPaths[topic])
-    window.scrollTo({ top: 0, behavior: 'smooth' })
-  }, [])
+  const openTrust = useCallback(
+    (topic: TrustTopic) => {
+      setMenuOpen(false)
+      setTrustTopic(topic)
+      setPage('trust')
+      pushNavigation(trustPaths[topic], 'Informations')
+    },
+    [pushNavigation],
+  )
+
+  // Dynamic BackTarget resolver: always returns to the true origin page if user navigated here in-app
+  const previousEntry = navHistory.cursor > 0 ? navHistory.stack[navHistory.cursor - 1] : null
+
+  const makeBackTarget = useCallback(
+    (fallbackHref: string, fallbackOriginName: string, fallbackLabel: string, fallbackNav: () => void): BackTarget => {
+      if (previousEntry) {
+        return {
+          href: previousEntry.url,
+          originName: previousEntry.label,
+          label: `Retour · ${previousEntry.label}`,
+          onBack: () => window.history.back(),
+        }
+      }
+      return {
+        href: fallbackHref,
+        originName: fallbackOriginName,
+        label: fallbackLabel,
+        onBack: fallbackNav,
+      }
+    },
+    [previousEntry],
+  )
 
   const t = uiCopy
   const libraryBadgeCount = library.favoriteIds.length + library.unlockedIds.length
@@ -420,7 +539,7 @@ export default function App() {
 
         {page === 'discover' && (
           <DiscoverPage
-            key={discoverGenre}
+            key={`discover-${routeEpoch}`}
             works={allWorks}
             unlockedIds={library.unlockedIds}
             initialGenre={discoverGenre}
@@ -430,6 +549,7 @@ export default function App() {
 
         {page === 'creators' && (
           <CreatorsPage
+            key={`creators-${routeEpoch}`}
             works={allWorks}
             followedCreators={library.followedCreators}
             onToggleFollow={library.toggleFollowCreator}
@@ -445,7 +565,7 @@ export default function App() {
             isFavorite={library.favoriteIds.includes(selectedWork.id)}
             isUnlocked={library.unlockedIds.includes(selectedWork.id)}
             progress={library.progressByWork[selectedWork.id]}
-            onBackCatalog={() => goDiscover('all')}
+            back={makeBackTarget('/decouvrir', t.navSearch, t.backCatalog, () => goDiscover('all'))}
             onOpenReader={openReader}
             onOpenCheckout={(work) => setCheckoutWork(work)}
             onToggleFavorite={library.toggleFavorite}
@@ -462,9 +582,12 @@ export default function App() {
             initialPage={readerStartPage}
             isUnlocked={library.unlockedIds.includes(selectedWork.id)}
             prefs={library.readerPrefs}
+            back={makeBackTarget(workPath(selectedWork), selectedWork.title, `Retour · ${selectedWork.title}`, () =>
+              openWork(selectedWork),
+            )}
             onUpdatePrefs={library.updateReaderPrefs}
             onSaveProgress={library.saveProgress}
-            onBackWork={() => openWork(selectedWork)}
+            onOpenNextChapter={switchReaderChapter}
             onOpenCheckout={(work) => setCheckoutWork(work)}
           />
         )}
@@ -475,21 +598,22 @@ export default function App() {
             works={allWorks}
             isFollowing={library.followedCreators.includes(creatorName)}
             unlockedIds={library.unlockedIds}
+            back={makeBackTarget(CREATORS_PATH, t.navCreators, t.backCreators, goCreators)}
             onToggleFollow={library.toggleFollowCreator}
-            onBackCreators={goCreators}
             onOpenWork={openWork}
           />
         )}
 
         {page === 'library' && (
           <LibraryPage
+            key={`library-${routeEpoch}`}
             works={allWorks}
             favoriteIds={library.favoriteIds}
             unlockedIds={library.unlockedIds}
             followedCreators={library.followedCreators}
             progressByWork={library.progressByWork}
             onOpenWork={openWork}
-            onResumeWork={(work, startPage) => openReader(work, startPage)}
+            onResumeWork={(work, startPage, chapterIndex) => openReader(work, startPage, chapterIndex)}
             onOpenCreator={openCreator}
             onGoDiscover={() => goDiscover('all')}
           />
@@ -511,7 +635,7 @@ export default function App() {
 
         {page === 'studio-rules' && (
           <StudioRulesPage
-            onBackDashboard={goStudioHome}
+            back={makeBackTarget(STUDIO_HOME_PATH, 'Mes œuvres', 'Retour à mes œuvres', goStudioHome)}
             onCreateProjectAndOpen={() => {
               const created = library.createStudioProject()
               goStudioWork(created.id)
@@ -591,7 +715,12 @@ export default function App() {
           />
         )}
 
-        {page === 'trust' && <TrustCenter topic={trustTopic} onBack={goHome} />}
+        {page === 'trust' && (
+          <TrustCenter
+            topic={trustTopic}
+            back={makeBackTarget('/', t.navHome, t.notFoundHome, goHome)}
+          />
+        )}
 
         {(page === 'not-found' ||
           ((page === 'studio-work' || page === 'studio-chapters' || page === 'studio-pricing') && !activeStudioProject) ||

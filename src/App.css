@@ -23,8 +23,6 @@
   --ink-on-gold: #090b10;
   --ink-on-lime: #090b10;
 
-  --logo-bg: #090b10;
-  --logo-frame: #f7f5ef;
   --logo-gold: #f5b82e;
   --logo-a: #f7f5ef;
   --logo-c: #ff5336;
@@ -78,8 +76,6 @@
   --ink-on-gold: #090b10;
   --ink-on-lime: #090b10;
 
-  --logo-bg: #f7f5ef;
-  --logo-frame: #111319;
   --logo-gold: #c68600;
   --logo-a: #111319;
   --logo-c: #d9381e;
@@ -2973,6 +2969,22 @@ dialog.tc-dialog::backdrop {
 
 .theme-light .studio-danger-btn {
   color: #b82914;
+}
+
+.studio-confirm-inline {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.studio-confirm-mini {
+  min-height: 32px;
+  padding: 0 10px;
+  font-size: 12px;
 }
 
 /* Chapters List Sub-Page (/chapitres) */
