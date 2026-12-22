@@ -13,6 +13,7 @@ type WorkDetailPageProps = {
   creators: Creator[]
   isFavorite: boolean
   isUnlocked: boolean
+  unlockedIds: string[]
   progress?: ReadingProgressEntry
   back: BackTarget
   onOpenReader: (work: Work, startPage?: number, chapterIndex?: number) => void
@@ -28,6 +29,7 @@ export function WorkDetailPage({
   creators,
   isFavorite,
   isUnlocked,
+  unlockedIds,
   progress,
   back,
   onOpenReader,
@@ -295,7 +297,7 @@ export function WorkDetailPage({
                 <WorkCard
                   key={item.id}
                   work={item}
-                  unlocked={isUnlocked && work.id === item.id}
+                  unlocked={unlockedIds.includes(item.id)}
                   onOpen={onOpenWork}
                 />
               ))}

@@ -6,7 +6,7 @@ import { SiteHeader } from './components/SiteHeader'
 import { TrustCenter, type TrustTopic } from './components/TrustCenter'
 import type { Work } from './data/demoWorks'
 import { uiCopy } from './data/i18n'
-import type { StudioProject } from './data/studioTypes'
+import { studioProjectToWork, type StudioProject } from './data/studioTypes'
 import {
   getNavHistorySnapshot,
   initNavHistory,
@@ -243,9 +243,13 @@ export default function App() {
   }, [initialRoute, allWorks, library.studioProjects])
 
   const selectedWork = useMemo(() => {
+    const publicMatch = allWorks.find((w) => w.id === selectedWorkId)
+    if (publicMatch) return publicMatch
     if (ephemeralPreviewWork && ephemeralPreviewWork.id === selectedWorkId) return ephemeralPreviewWork
-    return allWorks.find((w) => w.id === selectedWorkId) ?? null
-  }, [allWorks, selectedWorkId, ephemeralPreviewWork])
+    const studioMatch = library.studioProjects.find((p) => p.id === selectedWorkId)
+    if (studioMatch) return studioProjectToWork(studioMatch)
+    return null
+  }, [allWorks, selectedWorkId, ephemeralPreviewWork, library.studioProjects])
 
   const activeStudioProject = useMemo(
     () => library.studioProjects.find((p) => p.id === studioProjectId) ?? null,
@@ -516,13 +520,21 @@ export default function App() {
 
   const t = uiCopy
   const libraryBadgeCount = library.favoriteIds.length + library.unlockedIds.length
+  const isStudioSubpage =
+    page === 'studio-work' ||
+    page === 'studio-chapters' ||
+    page === 'studio-chapter-editor' ||
+    page === 'studio-pricing'
+
+  // NEVER unmount an already-rendered Studio / Work / Reader page during background refreshes!
+  // Only show the loading screen when the required target data is not yet hydrated.
   const isWaitingForData =
-    (library.catalogLoading && (page === 'work' || page === 'reader' || page === 'home')) ||
-    (library.studioLoading &&
-      (page === 'studio-work' ||
-        page === 'studio-chapters' ||
-        page === 'studio-chapter-editor' ||
-        page === 'studio-pricing'))
+    (library.catalogLoading &&
+      ((page === 'home' && allWorks.length === 0) ||
+        ((page === 'work' || page === 'reader') && !selectedWork))) ||
+    (isStudioSubpage &&
+      !activeStudioProject &&
+      (!library.authReady || library.studioLoading))
 
   return (
     <div className={`site-shell ${theme === 'light' ? 'theme-light' : ''}`}>
@@ -603,6 +615,7 @@ export default function App() {
                 creators={library.catalogCreators}
                 isFavorite={library.favoriteIds.includes(selectedWork.id)}
                 isUnlocked={library.unlockedIds.includes(selectedWork.id)}
+                unlockedIds={library.unlockedIds}
                 progress={library.progressByWork[selectedWork.id]}
                 back={makeBackTarget('/decouvrir', t.navSearch, t.backCatalog, () => goDiscover('all'))}
                 onOpenReader={openReader}
@@ -684,6 +697,7 @@ export default function App() {
 
             {page === 'admin' && (
               <AdminModerationPage
+                authReady={library.authReady}
                 profile={library.profile}
                 back={makeBackTarget(ACCOUNT_PATH, 'Compte', 'Retour · Compte', goAccount)}
                 onPreviewWork={(work) => openReader(work, 1, 0)}
@@ -833,7 +847,9 @@ export default function App() {
       )}
 
       <CheckoutModal
+        key={library.profile?.preferredCurrency ?? 'EUR'}
         work={checkoutWork}
+        defaultCurrency={library.profile?.preferredCurrency ?? 'EUR'}
         isSignedIn={library.isSignedIn}
         isSupabaseConfigured={library.isSupabaseConfigured}
         onClose={() => setCheckoutWork(null)}

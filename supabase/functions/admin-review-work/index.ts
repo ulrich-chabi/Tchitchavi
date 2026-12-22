@@ -78,7 +78,7 @@ Deno.serve(async (req: Request) => {
 
     const { data: work } = await admin
       .from('works')
-      .select('id, status, first_approved_at, published_at')
+      .select('id, creator_id, status, first_approved_at, published_at')
       .eq('id', workId)
       .maybeSingle()
 
@@ -106,18 +106,28 @@ Deno.serve(async (req: Request) => {
         return jsonResponse({ error: 'Impossible de valider cette œuvre.' }, 500)
       }
 
-      // Ensure at least the first chapter is published if none was published yet
+      // Publish the creator's public profile automatically once their first work is approved
+      if (work.creator_id) {
+        await admin
+          .from('creators')
+          .update({ status: 'published', updated_at: nowIso })
+          .eq('id', work.creator_id)
+          .eq('status', 'draft')
+      }
+
+      // Ensure at least the first chapter WITH plates (fallback to first chapter) is published
       const { data: chapters } = await admin
         .from('work_chapters')
-        .select('id, status')
+        .select('id, status, plate_count')
         .eq('work_id', workId)
         .order('chapter_number', { ascending: true })
 
       if (chapters && chapters.length > 0 && !chapters.some((c) => c.status === 'published')) {
+        const chapterWithPlates = chapters.find((c) => (c.plate_count ?? 0) > 0) ?? chapters[0]
         await admin
           .from('work_chapters')
           .update({ status: 'published', updated_at: nowIso })
-          .eq('id', chapters[0].id)
+          .eq('id', chapterWithPlates.id)
       }
 
       return jsonResponse({ ok: true, work: updated })

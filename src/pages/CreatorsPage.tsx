@@ -66,6 +66,7 @@ export function CreatorsPage({
 
     for (const item of creators) {
       const creatorWorks = works.filter((w) => w.creator === item.name)
+      if (creatorWorks.length === 0) continue
       const genres = [...new Set(creatorWorks.map((w) => w.genre))]
       const bestRank = creatorWorks.reduce((min, w) => Math.min(min, w.popularityRank ?? 99), 99)
       byName.set(item.name, {

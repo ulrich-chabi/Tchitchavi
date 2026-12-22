@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, Lock, ShoppingBag } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, Lock, RefreshCw, ShoppingBag } from 'lucide-react'
 import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { getReaderPlatesForWork, type ReaderPlate, type Work } from '../data/demoWorks'
 import { formatWorkPrice, uiCopy } from '../data/i18n'
@@ -45,6 +45,7 @@ export function ReaderPage({
     [useRemotePages, work, chapterIndex],
   )
 
+  const [retryNonce, setRetryNonce] = useState(0)
   const [remoteState, setRemoteState] = useState<{
     loading: boolean
     allowed: boolean
@@ -61,20 +62,30 @@ export function ReaderPage({
     if (!useRemotePages) return
     let cancelled = false
 
-    void fetchSecureChapterPages(work.id, targetChapterNumber).then((res) => {
-      if (cancelled) return
-      setRemoteState({
-        loading: false,
-        allowed: res.allowed,
-        plates: res.pages.map((p) => ({ pageNumber: p.pageNumber, imageSrc: p.imageSrc })),
-        error: res.error,
+    void fetchSecureChapterPages(work.id, targetChapterNumber)
+      .then((res) => {
+        if (cancelled) return
+        setRemoteState({
+          loading: false,
+          allowed: res.allowed,
+          plates: res.pages.map((p) => ({ pageNumber: p.pageNumber, imageSrc: p.imageSrc })),
+          error: res.error,
+        })
       })
-    })
+      .catch(() => {
+        if (cancelled) return
+        setRemoteState({
+          loading: false,
+          allowed: false,
+          plates: [],
+          error: 'Connexion interrompue pendant le chargement des planches.',
+        })
+      })
 
     return () => {
       cancelled = true
     }
-  }, [useRemotePages, work.id, targetChapterNumber, isUnlocked])
+  }, [useRemotePages, work.id, targetChapterNumber, isUnlocked, retryNonce])
 
   const plates = useRemotePages ? remoteState.plates : localFallbackPlates
   const [currentPage, setCurrentPage] = useState(() => Math.max(1, initialPage))
@@ -95,9 +106,9 @@ export function ReaderPage({
 
   useEffect(() => {
     if (plates.length > 0 && remoteState.allowed) {
-      onSaveProgress(work.id, chapterIndex + 1, safeCurrentPage, plates.length)
+      onSaveProgress(work.id, targetChapterNumber, safeCurrentPage, plates.length)
     }
-  }, [work.id, chapterIndex, safeCurrentPage, plates.length, remoteState.allowed, onSaveProgress])
+  }, [work.id, targetChapterNumber, safeCurrentPage, plates.length, remoteState.allowed, onSaveProgress])
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -215,6 +226,32 @@ export function ReaderPage({
             <span className="section-kicker">LECTEUR SÉCURISÉ N2</span>
             <h2>Chargement des planches…</h2>
             <p>Vérification de vos droits de lecture et signature sécurisée des planches en cours.</p>
+          </section>
+        </div>
+      ) : remoteState.error ? (
+        <div className="reader-end-wrap" style={{ paddingTop: 120 }}>
+          <section className="reader-end-card">
+            <AlertTriangle size={28} style={{ color: 'var(--accent)' }} aria-hidden="true" />
+            <span className="section-kicker">CHARGEMENT INTERROMPU</span>
+            <h2>Impossible de charger ce chapitre</h2>
+            <p>{remoteState.error}</p>
+            <div className="hero-ctas" style={{ justifyContent: 'center' }}>
+              <button
+                type="button"
+                className="btn-primary"
+                onClick={() => {
+                  setRemoteState((prev) => ({ ...prev, loading: true, error: null }))
+                  setRetryNonce((n) => n + 1)
+                }}
+              >
+                <RefreshCw size={16} aria-hidden="true" />
+                Réessayer
+              </button>
+              <button type="button" className="btn-secondary" onClick={back.onBack}>
+                <ArrowLeft size={16} aria-hidden="true" />
+                {back.label}
+              </button>
+            </div>
           </section>
         </div>
       ) : !remoteState.allowed ? (

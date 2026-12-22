@@ -7,35 +7,52 @@ type JpegPage = {
 }
 
 async function imageUrlToJpegBytes(src: string, maxWidth = 1000): Promise<JpegPage> {
-  const img = await new Promise<HTMLImageElement>((resolve, reject) => {
-    const el = new Image()
-    el.crossOrigin = 'anonymous'
-    el.onload = () => resolve(el)
-    el.onerror = () => reject(new Error(`Impossible de lire la planche : ${src}`))
-    el.src = src
-  })
-
-  const scale = img.naturalWidth > maxWidth ? maxWidth / img.naturalWidth : 1
-  const width = Math.max(1, Math.round(img.naturalWidth * scale))
-  const height = Math.max(1, Math.round(img.naturalHeight * scale))
-
-  const canvas = document.createElement('canvas')
-  canvas.width = width
-  canvas.height = height
-  const ctx = canvas.getContext('2d')
-  if (!ctx) throw new Error('Contexte graphique indisponible.')
-  ctx.fillStyle = '#090B10'
-  ctx.fillRect(0, 0, width, height)
-  ctx.drawImage(img, 0, 0, width, height)
-
-  const dataUrl = canvas.toDataURL('image/jpeg', 0.88)
-  const base64 = dataUrl.split(',')[1] ?? ''
-  const binary = atob(base64)
-  const bytes = new Uint8Array(binary.length)
-  for (let i = 0; i < binary.length; i += 1) {
-    bytes[i] = binary.charCodeAt(i)
+  // Fetch remote URLs as Blob first to avoid browser image-cache CORS taint on signed Supabase URLs
+  let loadSrc = src
+  let revokeAfter = false
+  if (src.startsWith('http://') || src.startsWith('https://')) {
+    const resp = await fetch(src, { mode: 'cors' })
+    if (!resp.ok) throw new Error('Impossible de télécharger une planche pour l’export PDF.')
+    const blob = await resp.blob()
+    loadSrc = URL.createObjectURL(blob)
+    revokeAfter = true
   }
-  return { bytes, width, height }
+
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image()
+      el.crossOrigin = 'anonymous'
+      el.onload = () => resolve(el)
+      el.onerror = () => reject(new Error('Impossible de lire une planche pour l’export PDF.'))
+      el.src = loadSrc
+    })
+
+    const scale = img.naturalWidth > maxWidth ? maxWidth / img.naturalWidth : 1
+    const width = Math.max(1, Math.round(img.naturalWidth * scale))
+    const height = Math.max(1, Math.round(img.naturalHeight * scale))
+
+    const canvas = document.createElement('canvas')
+    canvas.width = width
+    canvas.height = height
+    const ctx = canvas.getContext('2d', { alpha: false })
+    if (!ctx) throw new Error('Contexte graphique indisponible.')
+    ctx.fillStyle = '#ffffff'
+    ctx.fillRect(0, 0, width, height)
+    ctx.drawImage(img, 0, 0, width, height)
+
+    const dataUrl = canvas.toDataURL('image/jpeg', 0.88)
+    canvas.width = 0
+    canvas.height = 0
+    const base64 = dataUrl.split(',')[1] ?? ''
+    const binary = atob(base64)
+    const bytes = new Uint8Array(binary.length)
+    for (let i = 0; i < binary.length; i += 1) {
+      bytes[i] = binary.charCodeAt(i)
+    }
+    return { bytes, width, height }
+  } finally {
+    if (revokeAfter) URL.revokeObjectURL(loadSrc)
+  }
 }
 
 function encodeAscii(text: string): Uint8Array {

@@ -8,6 +8,7 @@ type PaymentMethod = 'card' | 'paypal' | 'apple' | 'google'
 
 type CheckoutModalProps = {
   work: Work | null
+  defaultCurrency?: Currency
   isSignedIn: boolean
   isSupabaseConfigured: boolean
   onClose: () => void
@@ -30,6 +31,7 @@ const CURRENCIES: Currency[] = ['EUR', 'USD', 'XOF']
 
 export function CheckoutModal({
   work,
+  defaultCurrency = 'EUR',
   isSignedIn,
   isSupabaseConfigured,
   onClose,
@@ -38,7 +40,7 @@ export function CheckoutModal({
 }: CheckoutModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const titleId = useId()
-  const [currency, setCurrency] = useState<Currency>('EUR')
+  const [currency, setCurrency] = useState<Currency>(defaultCurrency)
   const [channel, setChannel] = useState<PaymentMethod>('card')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)

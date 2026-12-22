@@ -11,6 +11,7 @@ import {
 import { followInternalLink, type BackTarget } from '../lib/routing'
 
 type AdminModerationPageProps = {
+  authReady: boolean
   profile: UserProfile | null
   back: BackTarget
   onPreviewWork: (work: Work) => void
@@ -18,6 +19,7 @@ type AdminModerationPageProps = {
 }
 
 export function AdminModerationPage({
+  authReady,
   profile,
   back,
   onPreviewWork,
@@ -110,7 +112,11 @@ export function AdminModerationPage({
 
       <section className="tc-section tc-section--compact">
         <div className="tc-container">
-          {!isAdmin ? (
+          {!authReady ? (
+            <div className="panel-card studio-empty-card">
+              <p style={{ margin: 0 }}>Vérification des droits Web Label…</p>
+            </div>
+          ) : !isAdmin ? (
             <div className="panel-card studio-empty-card">
               <ShieldCheck size={28} style={{ color: 'var(--accent)' }} aria-hidden="true" />
               <h2>Accès réservé à l’équipe Web Label</h2>
@@ -198,6 +204,13 @@ export function AdminModerationPage({
                                   mark: '✦',
                                   coverImage: item.coverUrl,
                                   is_demo: item.isDemo,
+                                  customChapters: item.chapters.map((c) => ({
+                                    id: c.id,
+                                    chapterNumber: c.chapterNumber,
+                                    title: c.title,
+                                    isFree: c.isFree,
+                                    plates: [],
+                                  })),
                                 })
                               }
                             >

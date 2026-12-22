@@ -15,7 +15,7 @@ import { useEffect, useId, useRef, useState, type DragEvent } from 'react'
 import { StudioWorkHeader } from '../../components/StudioWorkHeader'
 import type { Work } from '../../data/demoWorks'
 import { validateCreatorPricing, type StudioChapter, type StudioPlate, type StudioProject, type StudioWorkStatus } from '../../data/studioTypes'
-import { readImageAsDataUrl, sortFilesNaturally } from '../../lib/imageResize'
+import { isImageFile, isPdfFile, readImageAsDataUrl, sortFilesNaturally } from '../../lib/imageResize'
 import { followInternalLink, slugify, studioChapterEditorPath, studioWorkChaptersPath } from '../../lib/routing'
 import { exportPlatesToPdf } from '../../lib/studioPdf'
 import { extractPdfToPlates } from '../../lib/studioPdfImport'
@@ -86,8 +86,8 @@ export function StudioChapterEditorPage({
     const files = sortFilesNaturally(Array.from(fileList))
     if (files.length === 0) return
 
-    const pdfFiles = files.filter((f) => f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf'))
-    const imageFiles = files.filter((f) => f.type.startsWith('image/'))
+    const pdfFiles = files.filter(isPdfFile)
+    const imageFiles = files.filter((f) => !isPdfFile(f) && isImageFile(f))
 
     if (pdfFiles.length === 0 && imageFiles.length === 0) {
       setFeedback({ kind: 'warn', text: 'Formats acceptés : images JPG, PNG, WebP ou fichier PDF.' })
@@ -106,17 +106,24 @@ export function StudioChapterEditorPage({
     const addedPlates: StudioPlate[] = []
     let splitSpreadsCount = 0
     let blankHintsCount = 0
+    let truncatedByLimit = false
 
     try {
       for (const pdfFile of pdfFiles) {
+        const slotsLeft = remainingSlots - addedPlates.length
+        if (slotsLeft <= 0) {
+          truncatedByLimit = true
+          break
+        }
         setImportProgress(`Lecture du PDF « ${pdfFile.name} »…`)
         const result = await extractPdfToPlates(pdfFile, {
           splitDoubleSpreads,
-          remainingSlots: Math.max(1, remainingSlots - addedPlates.length),
+          remainingSlots: slotsLeft,
           onProgress: (current, total) => setImportProgress(`Extraction PDF : page ${current} / ${total}…`),
         })
         splitSpreadsCount += result.splitSpreads
         blankHintsCount += result.blankHints
+        if (result.truncatedByLimit) truncatedByLimit = true
         for (const extracted of result.plates) {
           addedPlates.push({
             id: extracted.id,
@@ -131,6 +138,7 @@ export function StudioChapterEditorPage({
 
       if (imageFiles.length > 0) {
         const cap = Math.max(0, remainingSlots - addedPlates.length)
+        if (imageFiles.length > cap) truncatedByLimit = true
         const batch = imageFiles.slice(0, cap)
         for (let i = 0; i < batch.length; i += 1) {
           const file = batch[i]
@@ -160,6 +168,9 @@ export function StudioChapterEditorPage({
           parts.push(
             `${blankHintsCount} page${blankHintsCount > 1 ? 's' : ''} quasi blanche${blankHintsCount > 1 ? 's' : ''} repérée${blankHintsCount > 1 ? 's' : ''}`,
           )
+        }
+        if (truncatedByLimit) {
+          parts.push('limite de 40 planches atteinte pour ce chapitre')
         }
         setFeedback({ kind: 'ok', text: `${parts.join(' · ')}.` })
       }
@@ -391,20 +402,42 @@ export function StudioChapterEditorPage({
               <div className="studio-dropzone-actions">
                 <label className="btn-primary studio-file-label">
                   <ImagePlus size={16} aria-hidden="true" />
-                  <span>{importProgress ?? 'Choisir images ou PDF'}</span>
+                  <span>{importProgress ?? 'Ajouter des images'}</span>
                   <input
                     type="file"
-                    accept="image/*,application/pdf"
+                    accept="image/*,.jpg,.jpeg,.png,.webp,.avif"
                     multiple
-                    hidden
+                    className="visually-hidden"
                     disabled={Boolean(importProgress)}
                     onChange={(e) => {
-                      if (e.target.files) void processChapterFiles(e.target.files)
+                      const picked = e.target.files ? Array.from(e.target.files) : []
                       e.target.value = ''
+                      if (picked.length > 0) void processChapterFiles(picked)
                     }}
                   />
                 </label>
-                <button type="button" className="btn-secondary" onClick={() => void handleAddSamplePlates()}>
+                <label className="btn-secondary studio-file-label">
+                  <FileUp size={16} aria-hidden="true" />
+                  <span>Importer un PDF</span>
+                  <input
+                    type="file"
+                    accept="application/pdf,.pdf"
+                    multiple
+                    className="visually-hidden"
+                    disabled={Boolean(importProgress)}
+                    onChange={(e) => {
+                      const picked = e.target.files ? Array.from(e.target.files) : []
+                      e.target.value = ''
+                      if (picked.length > 0) void processChapterFiles(picked)
+                    }}
+                  />
+                </label>
+                <button
+                  type="button"
+                  className="btn-ghost"
+                  disabled={Boolean(importProgress)}
+                  onClick={() => void handleAddSamplePlates()}
+                >
                   + Planches d’essai
                 </button>
               </div>

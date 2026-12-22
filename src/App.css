@@ -3001,6 +3001,7 @@ dialog.tc-dialog::backdrop {
 }
 
 .studio-cover-upload-btn {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -3252,6 +3253,7 @@ dialog.tc-dialog::backdrop {
 }
 
 .studio-file-label {
+  position: relative;
   cursor: pointer;
 }
 

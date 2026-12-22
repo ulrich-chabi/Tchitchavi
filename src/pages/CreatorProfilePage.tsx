@@ -55,12 +55,10 @@ export function CreatorProfilePage({
               <div>
                 <span className="section-kicker">{t.creatorProfileKicker}</span>
                 <h1>{creatorName}</h1>
-                {creator && (
+                {creator && (creator.city || creator.country) && (
                   <p className="creator-location-line">
                     <MapPin size={14} aria-hidden="true" />
-                    <span>
-                      {creator.city}, {creator.country}
-                    </span>
+                    <span>{[creator.city, creator.country].filter(Boolean).join(', ')}</span>
                   </p>
                 )}
                 {creator && (

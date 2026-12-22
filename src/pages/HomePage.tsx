@@ -56,10 +56,13 @@ export function HomePage({
 
   const trendingWorks = works.slice(0, 5)
   const latestWorks = works.slice(5, 11)
-  const spotlightCreators = creators.slice(0, 3).map((creator) => ({
-    ...creator,
-    count: works.filter((w) => w.creator === creator.name).length,
-  }))
+  const spotlightCreators = creators
+    .map((creator) => ({
+      ...creator,
+      count: works.filter((w) => w.creator === creator.name).length,
+    }))
+    .filter((creator) => creator.count > 0)
+    .slice(0, 3)
 
   const heroIsFreeOrUnlocked = heroWork && (heroWork.price <= 0 || unlockedIds.includes(heroWork.id))
 

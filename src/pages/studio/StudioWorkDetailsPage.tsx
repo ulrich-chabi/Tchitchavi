@@ -4,7 +4,7 @@ import { StudioWorkHeader } from '../../components/StudioWorkHeader'
 import { COVER_PRESETS, type Work } from '../../data/demoWorks'
 import { GENRES } from '../../data/i18n'
 import { formatPricingSummary, validateCreatorPricing, type StudioProject, type StudioWorkStatus } from '../../data/studioTypes'
-import { readImageAsDataUrl } from '../../lib/imageResize'
+import { isImageFile, readImageAsDataUrl } from '../../lib/imageResize'
 import { followInternalLink, studioWorkChaptersPath, studioWorkPricingPath } from '../../lib/routing'
 
 type StudioWorkDetailsPageProps = {
@@ -15,7 +15,7 @@ type StudioWorkDetailsPageProps = {
     projectId: string,
     patch: Partial<StudioProject>,
   ) => Promise<{ status?: StudioWorkStatus; error: string | null }>
-  onDeleteProject: (projectId: string) => Promise<void> | void
+  onDeleteProject: (projectId: string) => Promise<{ error: string | null }> | { error: string | null }
   onGoDashboard: () => void
   onGoDetails: (workId: string) => void
   onGoChapters: (workId: string) => void
@@ -44,7 +44,7 @@ export function StudioWorkDetailsPage({
     const file = event.target.files?.[0]
     event.target.value = ''
     if (!file) return
-    if (!file.type.startsWith('image/')) {
+    if (!isImageFile(file)) {
       setFeedback({ kind: 'warn', text: 'Sélectionnez une image JPG, PNG ou WebP pour la couverture.' })
       return
     }
@@ -264,8 +264,14 @@ export function StudioWorkDetailsPage({
                             type="button"
                             className="btn-primary studio-card-btn"
                             onClick={() => {
-                              onDeleteProject(project.id)
-                              onGoDashboard()
+                              void Promise.resolve(onDeleteProject(project.id)).then((res) => {
+                                if (res?.error) {
+                                  setFeedback({ kind: 'warn', text: res.error })
+                                  setConfirmDelete(false)
+                                } else {
+                                  onGoDashboard()
+                                }
+                              })
                             }}
                           >
                             Confirmer
@@ -317,7 +323,12 @@ export function StudioWorkDetailsPage({
                 <label className="studio-cover-upload-btn">
                   <ImagePlus size={16} aria-hidden="true" />
                   <span>Importer une couverture</span>
-                  <input type="file" accept="image/*" hidden onChange={handleCoverUpload} />
+                  <input
+                    type="file"
+                    accept="image/*,.jpg,.jpeg,.png,.webp,.avif"
+                    className="visually-hidden"
+                    onChange={(e) => void handleCoverUpload(e)}
+                  />
                 </label>
 
                 <div className="tc-field">

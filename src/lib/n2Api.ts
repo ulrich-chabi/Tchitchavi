@@ -52,6 +52,7 @@ export type AdminReviewItem = {
   pageCount: number
   isDemo: boolean
   updatedAt: string
+  chapters: Array<{ id: string; chapterNumber: number; title: string; isFree: boolean; plateCount: number }>
 }
 
 type DbWorkRow = {
@@ -154,20 +155,27 @@ async function invokeEdgeFunction<T>(
     headers.Authorization = `Bearer ${accessToken}`
   }
 
-  const response = await fetch(`${url}/functions/v1/${name}`, {
-    method: 'POST',
-    headers,
-    body: JSON.stringify(body),
-  })
+  try {
+    const response = await fetch(`${url}/functions/v1/${name}`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(body),
+    })
 
-  const payload = (await response.json().catch(() => null)) as (T & { error?: string }) | null
-  if (!response.ok) {
+    const payload = (await response.json().catch(() => null)) as (T & { error?: string }) | null
+    if (!response.ok) {
+      return {
+        data: null,
+        error: payload?.error ?? `Erreur serveur (${response.status}).`,
+      }
+    }
+    return { data: payload as T, error: null }
+  } catch {
     return {
       data: null,
-      error: payload?.error ?? `Erreur serveur (${response.status}).`,
+      error: 'Connexion au serveur impossible. Vérifiez votre réseau et réessayez.',
     }
   }
-  return { data: payload as T, error: null }
 }
 
 // ============================================================================
@@ -283,7 +291,7 @@ export async function ensureCreatorRecord(
       display_name: cleanName,
       bio: 'Créateur indépendant publiant sur Afrocomics.',
       avatar_url: '/artworks/cover-niani.jpg',
-      status: 'published',
+      status: 'draft',
       is_demo: false,
     })
     .select('id, display_name')
@@ -735,10 +743,19 @@ export async function updateRemoteStudioProject(
     .from('works')
     .update(dbPatch)
     .eq('id', projectId)
-    .select('status')
+    .select('status, creator_id')
     .single()
 
   if (error) return { error: error.message }
+
+  // Keep creator profile display_name in sync when the creator renames themselves on a work
+  if (patch.creator !== undefined && data?.creator_id) {
+    const cleanCreatorName = patch.creator.trim().slice(0, 80)
+    if (cleanCreatorName) {
+      await supabase.from('creators').update({ display_name: cleanCreatorName }).eq('id', data.creator_id)
+    }
+  }
+
   return { status: data?.status as StudioWorkStatus | undefined, error: null }
 }
 
@@ -818,7 +835,14 @@ export async function reviseRemoteProjectPricing(
 export async function deleteRemoteStudioProject(projectId: string): Promise<{ error: string | null }> {
   if (!supabase) return { error: 'Backend indisponible.' }
   const { error } = await supabase.from('works').delete().eq('id', projectId)
-  return { error: error ? error.message : null }
+  if (!error) return { error: null }
+  if (error.code === '23503' || error.message.toLowerCase().includes('foreign key')) {
+    return {
+      error:
+        'Impossible de supprimer cette œuvre car des lecteurs l’ont déjà achetée ou suivie par abonnement. Vous pouvez la repasser en brouillon privé.',
+    }
+  }
+  return { error: error.message }
 }
 
 export async function addRemoteChapter(projectId: string, nextNumber: number): Promise<StudioChapter> {
@@ -954,30 +978,51 @@ export async function fetchAdminReviewQueue(): Promise<AdminReviewItem[]> {
   const { data, error } = await supabase
     .from('works')
     .select(
-      'id, title, creator_name, genre, cover_url, summary, pricing_model, price_cents, subscription_cadence, status, first_approved_at, review_note, chapter_count, page_count, is_demo, updated_at',
+      'id, title, creator_name, genre, cover_url, summary, pricing_model, price_cents, subscription_cadence, status, first_approved_at, review_note, chapter_count, page_count, is_demo, updated_at, work_chapters (id, chapter_number, title, is_free, plate_count)',
     )
     .order('updated_at', { ascending: false })
 
   if (error || !data) return []
 
-  return data.map((w) => ({
-    id: w.id,
-    title: w.title,
-    creatorName: w.creator_name,
-    genre: w.genre,
-    coverUrl: w.cover_url || '/artworks/cover-niani.jpg',
-    summary: w.summary,
-    pricingModel: w.pricing_model as PricingModel,
-    priceEur: w.price_cents / 100,
-    subscriptionCadence: w.subscription_cadence as SubscriptionCadence,
-    status: w.status as StudioWorkStatus,
-    firstApprovedAt: w.first_approved_at,
-    reviewNote: w.review_note,
-    chapterCount: w.chapter_count,
-    pageCount: w.page_count,
-    isDemo: w.is_demo,
-    updatedAt: w.updated_at,
-  }))
+  return data.map((w) => {
+    const chRows = (
+      (w.work_chapters ?? []) as Array<{
+        id: string
+        chapter_number: number
+        title: string
+        is_free: boolean
+        plate_count: number
+      }>
+    )
+      .slice()
+      .sort((a, b) => a.chapter_number - b.chapter_number)
+
+    return {
+      id: w.id,
+      title: w.title,
+      creatorName: w.creator_name,
+      genre: w.genre,
+      coverUrl: w.cover_url || '/artworks/cover-niani.jpg',
+      summary: w.summary,
+      pricingModel: w.pricing_model as PricingModel,
+      priceEur: w.price_cents / 100,
+      subscriptionCadence: w.subscription_cadence as SubscriptionCadence,
+      status: w.status as StudioWorkStatus,
+      firstApprovedAt: w.first_approved_at,
+      reviewNote: w.review_note,
+      chapterCount: w.chapter_count,
+      pageCount: w.page_count,
+      isDemo: w.is_demo,
+      updatedAt: w.updated_at,
+      chapters: chRows.map((c) => ({
+        id: c.id,
+        chapterNumber: c.chapter_number,
+        title: c.title,
+        isFree: c.is_free,
+        plateCount: c.plate_count,
+      })),
+    }
+  })
 }
 
 export async function submitAdminReviewDecision(

@@ -17,6 +17,7 @@ export type PdfExtractSummary = {
   sourcePages: number
   splitSpreads: number
   blankHints: number
+  truncatedByLimit: boolean
 }
 
 const MAX_PDF_BYTES = 30 * 1024 * 1024 // 30 MB
@@ -132,9 +133,14 @@ export async function extractPdfToPlates(
   const plates: ExtractedPdfPlate[] = []
   let splitSpreads = 0
   let blankHints = 0
+  let truncatedByLimit = false
 
   try {
     for (let pageNum = 1; pageNum <= totalPages; pageNum += 1) {
+      if (plates.length >= remainingSlots) {
+        truncatedByLimit = true
+        break
+      }
       onProgress?.(pageNum, totalPages)
       const page = await pdfDoc.getPage(pageNum)
       const baseViewport = page.getViewport({ scale: 1 })
@@ -162,8 +168,8 @@ export async function extractPdfToPlates(
         if (left.maybeBlank) blankHints += 1
         if (right.maybeBlank) blankHints += 1
 
-        plates.push(
-          {
+        if (plates.length < remainingSlots) {
+          plates.push({
             id: `pdf-${stamp}-a`,
             src: left.src,
             name: `${baseName}-p${pad}-gauche.jpg`,
@@ -171,8 +177,10 @@ export async function extractPdfToPlates(
             height: left.height,
             fromDoubleSpread: true,
             maybeBlank: left.maybeBlank,
-          },
-          {
+          })
+        }
+        if (plates.length < remainingSlots) {
+          plates.push({
             id: `pdf-${stamp}-b`,
             src: right.src,
             name: `${baseName}-p${pad}-droite.jpg`,
@@ -180,8 +188,10 @@ export async function extractPdfToPlates(
             height: right.height,
             fromDoubleSpread: true,
             maybeBlank: right.maybeBlank,
-          },
-        )
+          })
+        } else {
+          truncatedByLimit = true
+        }
       } else {
         const single = sliceCanvasToDataUrl(canvas, 0, 0, canvas.width, canvas.height)
         if (single.maybeBlank) blankHints += 1
@@ -208,5 +218,6 @@ export async function extractPdfToPlates(
     sourcePages: totalPages,
     splitSpreads,
     blankHints,
+    truncatedByLimit,
   }
 }
