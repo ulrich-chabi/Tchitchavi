@@ -52,7 +52,7 @@ export function StudioWorkHeader({
   return (
     <section className="studio-work-header">
       <div className="tc-container">
-        <nav aria-label="Fil d’Ariane" className="studio-breadcrumb">
+        <nav aria-label="Fil d’Ariane" className="tc-breadcrumb">
           <ol>
             <li>
               <a href={STUDIO_HOME_PATH} onClick={(e) => followInternalLink(e, onGoDashboard)}>

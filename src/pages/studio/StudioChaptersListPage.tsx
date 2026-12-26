@@ -188,19 +188,15 @@ export function StudioChaptersListPage({
                         </a>
                         <div className="studio-chapter-full-meta">
                           <span className="studio-pricing-mini">{priceLabel}</span>
-                          <span>·</span>
                           <span>
                             {ch.plates.length} planche{ch.plates.length > 1 ? 's' : ''}
                           </span>
                           {!ch.isFree && ch.priceAmount > 0 && (
-                            <>
-                              <span>·</span>
-                              <span>
-                                {ch.freePreviewPages > 0
-                                  ? `Aperçu ${ch.freePreviewPages} planches`
-                                  : 'Page de vente seule'}
-                              </span>
-                            </>
+                            <span>
+                              {ch.freePreviewPages > 0
+                                ? `Aperçu ${ch.freePreviewPages} planches`
+                                : 'Page de vente seule'}
+                            </span>
                           )}
                           <span className={`studio-status-pill ${ch.status === 'published' ? 'is-published' : 'is-draft'}`}>
                             {ch.status === 'published' ? 'Publié' : 'Brouillon'}

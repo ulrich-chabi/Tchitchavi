@@ -2,7 +2,7 @@
 
 @layer base {
   :root {
-    color-scheme: light dark;
+    color-scheme: light;
     font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
     font-synthesis: none;
     text-rendering: optimizeLegibility;
@@ -11,10 +11,12 @@
     font-optical-sizing: auto;
   }
 
+  :root[data-theme='dark'],
   :root:has(> head > meta[name="color-scheme"][content="dark"]) {
     color-scheme: dark;
   }
 
+  :root[data-theme='light'],
   :root:has(> head > meta[name="color-scheme"][content="light"]) {
     color-scheme: light;
   }
@@ -31,9 +33,14 @@
     color: #111319;
   }
 
+  :root[data-theme='dark'] body,
   :root:has(> head > meta[name="color-scheme"][content="dark"]) body {
     background: #090b10;
     color: #f7f6f2;
+  }
+
+  body:has(dialog.tc-dialog[open]) {
+    overflow: hidden;
   }
 
   img {

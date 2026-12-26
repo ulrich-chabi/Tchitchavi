@@ -100,15 +100,13 @@ export function HomePage({
                 <p className="hero-synopsis">{heroWork.longDescription}</p>
 
                 <div className="hero-meta-row">
-                  <span>
+                  <span className="hero-meta-item">
                     {t.byWord} <strong>{heroWork.creator}</strong>
                   </span>
-                  <span>·</span>
-                  <span>
+                  <span className="hero-meta-item">
                     <strong>{heroWork.chapters}</strong>{' '}
                     {heroWork.chapters === 1 ? t.chapterSingular : t.chaptersWord}
                   </span>
-                  <span>·</span>
                   <strong className="hero-meta-price">
                     {heroWork.price <= 0
                       ? 'Gratuit'

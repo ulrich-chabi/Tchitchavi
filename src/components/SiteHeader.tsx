@@ -45,10 +45,13 @@ export function SiteHeader({
   useEffect(() => {
     if (!menuOpen) return
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onCloseMenu()
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        onCloseMenu()
+      }
     }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
+    document.addEventListener('keydown', onKeyDown, true)
+    return () => document.removeEventListener('keydown', onKeyDown, true)
   }, [menuOpen, onCloseMenu])
 
   const accountLabel = profile ? profile.displayName.split(' ')[0] || 'Compte' : 'Connexion'

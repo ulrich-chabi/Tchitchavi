@@ -281,7 +281,8 @@ export function ReaderPage({
               className={mode === 'page' ? 'is-active' : ''}
               onClick={() => onUpdatePrefs({ mode: 'page' })}
             >
-              {t.readerModePage}
+              <span className="reader-mode-long">{t.readerModePage}</span>
+              <span className="reader-mode-short" aria-hidden="true">Pages</span>
             </button>
           </div>
         </div>
@@ -355,7 +356,7 @@ export function ReaderPage({
         </div>
       ) : (
         <div
-          className={`reader-canvas ${mode === 'scroll' ? 'reader-canvas--scroll' : 'reader-canvas--page'}`}
+          className={`reader-canvas ${mode === 'scroll' ? 'reader-canvas--scroll' : 'reader-canvas--page'}${showEndCard ? ' has-end-card' : ''}`}
           onClick={() => setBarsVisible((prev) => !prev)}
         >
           {visiblePlates.map((plate) => (

@@ -193,20 +193,18 @@ export function CheckoutModal({
                   aria-pressed={channel === item.id}
                   onClick={() => setChannel(item.id)}
                 >
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                  <span className="channel-option-label">
                     {item.icon === 'card' ? (
                       <CreditCard size={15} aria-hidden="true" />
                     ) : (
                       <Wallet size={15} aria-hidden="true" />
                     )}
-                    {item.label}
+                    <span>{item.label}</span>
                   </span>
                   {channel === item.id ? (
                     <Check size={15} style={{ color: 'var(--accent)', flexShrink: 0 }} />
                   ) : (
-                    <span style={{ fontSize: 11, color: 'var(--ink-muted)', fontFamily: 'var(--font-mono)' }}>
-                      {item.badge}
-                    </span>
+                    <span className="channel-option-badge">{item.badge}</span>
                   )}
                 </button>
               ))}

@@ -301,48 +301,46 @@ export function WorkDetailPage({
                       </span>
                     )}
 
-                    <button
-                      type="button"
-                      className="btn-ghost"
-                      aria-label={`Copier le lien du chapitre ${ch.chapterNumber}`}
-                      style={{ minHeight: 38, padding: '0 10px', fontSize: 12 }}
-                      onClick={() => void handleCopyChapterUrl(ch)}
-                    >
-                      {isCopied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
-                    </button>
-
-                    {isChapterOwned ? (
+                    <div className="chapter-row-buttons">
                       <button
                         type="button"
-                        className="btn-secondary"
-                        aria-label={`Lire le chapitre ${ch.chapterNumber} — ${ch.title}`}
-                        style={{ minHeight: 38, padding: '0 16px', fontSize: 13 }}
-                        onClick={() => onOpenReader(work, 1, idx)}
+                        className="btn-ghost chapter-action-icon"
+                        aria-label={`Copier le lien du chapitre ${ch.chapterNumber}`}
+                        onClick={() => void handleCopyChapterUrl(ch)}
                       >
-                        {t.readNow}
+                        {isCopied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
                       </button>
-                    ) : (
-                      <>
-                        {ch.freePreviewPages > 0 && (
-                          <button
-                            type="button"
-                            className="btn-ghost"
-                            style={{ minHeight: 38, padding: '0 12px', fontSize: 13 }}
-                            onClick={() => onOpenReader(work, 1, idx)}
-                          >
-                            Aperçu
-                          </button>
-                        )}
+
+                      {isChapterOwned ? (
                         <button
                           type="button"
-                          className="btn-primary"
-                          style={{ minHeight: 38, padding: '0 16px', fontSize: 13 }}
-                          onClick={() => onOpenChapterCheckout(work, ch)}
+                          className="btn-secondary chapter-action-btn"
+                          aria-label={`Lire le chapitre ${ch.chapterNumber} — ${ch.title}`}
+                          onClick={() => onOpenReader(work, 1, idx)}
                         >
-                          Acheter
+                          {t.readNow}
                         </button>
-                      </>
-                    )}
+                      ) : (
+                        <>
+                          {ch.freePreviewPages > 0 && (
+                            <button
+                              type="button"
+                              className="btn-ghost chapter-action-btn"
+                              onClick={() => onOpenReader(work, 1, idx)}
+                            >
+                              Aperçu
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            className="btn-primary chapter-action-btn"
+                            onClick={() => onOpenChapterCheckout(work, ch)}
+                          >
+                            Acheter
+                          </button>
+                        </>
+                      )}
+                    </div>
                   </div>
                 </div>
               )

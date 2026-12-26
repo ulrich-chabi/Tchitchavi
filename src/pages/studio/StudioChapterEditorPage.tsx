@@ -455,7 +455,7 @@ export function StudioChapterEditorPage({
             </div>
           )}
 
-          <div style={{ display: 'grid', gap: 22 }}>
+          <div className="studio-editor-stack">
             {/* 1. PRIX LIBRE & LIEN DE VENTE PARTAGEABLE (CHARIOW) */}
             <form className="studio-page-card tc-form" onSubmit={(e) => void handleSavePricing(e)} noValidate>
               <div className="studio-chapter-editor-head">
@@ -502,7 +502,7 @@ export function StudioChapterEditorPage({
                   <Tag size={14} aria-hidden="true" />
                   Tarif de ce chapitre (100 % libre, sans plafond)
                 </legend>
-                <div className="pricing-mode-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' }}>
+                <div className="pricing-mode-grid pricing-mode-grid--2">
                   <label className={`creation-mode-option ${isFreeMode ? 'is-selected' : ''}`}>
                     <input
                       type="radio"
@@ -625,28 +625,25 @@ export function StudioChapterEditorPage({
               </div>
 
               {/* SHAREABLE ADS SALES LINK BOX */}
-              <div className="studio-live-price-banner" style={{ marginTop: 6 }}>
-                <div style={{ minWidth: 0, flex: '1 1 240px' }}>
+              <div className="studio-live-price-banner studio-share-box">
+                <div className="studio-share-url-wrap">
                   <span className="section-kicker" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                     <Link2 size={13} aria-hidden="true" />
-                    LIEN DE VENTE DIRECT DU CHAPITRE (PUBS &amp; RÉSEAUX)
+                    LIEN DE VENTE DIRECT (PUBS &amp; RÉSEAUX)
                   </span>
-                  <div
-                    style={{
-                      fontFamily: 'var(--font-mono)',
-                      fontSize: 12,
-                      color: 'var(--ink-soft)',
-                      wordBreak: 'break-all',
-                      marginTop: 4,
-                    }}
-                  >
-                    {shareUrl}
-                  </div>
+                  <input
+                    type="text"
+                    readOnly
+                    aria-label="Lien de vente direct du chapitre"
+                    className="studio-share-url-input"
+                    value={shareUrl}
+                    onFocus={(e) => e.currentTarget.select()}
+                  />
                 </div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                <div className="studio-share-actions">
                   <button type="button" className="btn-secondary studio-card-btn" onClick={() => void handleCopyShareUrl()}>
                     {copiedLink ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
-                    {copiedLink ? 'Lien copié ✓' : 'Copier le lien de vente'}
+                    {copiedLink ? 'Lien copié ✓' : 'Copier le lien'}
                   </button>
                   <a
                     href={chapterSalesPath(previewWork, chapterNumber)}
@@ -654,7 +651,7 @@ export function StudioChapterEditorPage({
                     onClick={(e) => followInternalLink(e, () => onOpenChapterSales(previewWork, chapterNumber))}
                   >
                     <ExternalLink size={14} aria-hidden="true" />
-                    Voir la page de vente
+                    Page de vente
                   </a>
                 </div>
               </div>

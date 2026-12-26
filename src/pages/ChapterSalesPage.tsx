@@ -272,25 +272,25 @@ export function ChapterSalesPage({
                         </span>
                       )}
 
-                      {itemOwned ? (
-                        <button
-                          type="button"
-                          className="btn-secondary"
-                          style={{ minHeight: 38, padding: '0 16px', fontSize: 13 }}
-                          onClick={() => onOpenReader(work, 1, idx)}
-                        >
-                          {t.readNow}
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          className="btn-primary"
-                          style={{ minHeight: 38, padding: '0 16px', fontSize: 13 }}
-                          onClick={() => onOpenChapterCheckout(work, item)}
-                        >
-                          Acheter
-                        </button>
-                      )}
+                      <div className="chapter-row-buttons">
+                        {itemOwned ? (
+                          <button
+                            type="button"
+                            className="btn-secondary chapter-action-btn"
+                            onClick={() => onOpenReader(work, 1, idx)}
+                          >
+                            {t.readNow}
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            className="btn-primary chapter-action-btn"
+                            onClick={() => onOpenChapterCheckout(work, item)}
+                          >
+                            Acheter
+                          </button>
+                        )}
+                      </div>
                     </div>
                   </div>
                 )

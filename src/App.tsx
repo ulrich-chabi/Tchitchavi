@@ -265,6 +265,7 @@ export default function App() {
   }, [activeStudioProject, studioChapterId])
 
   useEffect(() => {
+    document.documentElement.dataset.theme = theme
     const metaScheme = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]')
     if (metaScheme) metaScheme.content = theme
     const metaThemeColor = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')

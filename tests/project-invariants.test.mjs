@@ -180,4 +180,14 @@ test('Afrocomics UI, frameless logo, dynamic back, free pricing, PDF engine, and
   assert.match(css, /--font-display:\s*Georgia/)
   assert.match(css, /transform:\s*translateX\(100%\)/)
   assert.match(css, /dialog\.tc-dialog\s*\{[^}]*overflow-x:\s*hidden/)
+  assert.match(css, /\.chapter-row-right\s*\{[^}]*flex-wrap:\s*wrap/)
+  assert.match(css, /\.detail-creator-dot\s*\{[^}]*border-radius:\s*50%/)
+  assert.match(css, /\.hero-backdrop\s*\{[^}]*inset:\s*0;/)
+  const [studioHeader, indexCss] = await Promise.all([
+    read('src/components/StudioWorkHeader.tsx'),
+    read('src/index.css'),
+  ])
+  assert.match(studioHeader, /className="tc-breadcrumb"/)
+  assert.doesNotMatch(studioHeader, /studio-breadcrumb/)
+  assert.match(indexCss, /body:has\(dialog\.tc-dialog\[open\]\)\s*\{[^}]*overflow:\s*hidden/)
 })
