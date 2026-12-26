@@ -39,8 +39,11 @@ values
   ('22222222-2222-4222-8222-000000000011', 'l-ete-des-lucioles', '11111111-1111-4111-8111-000000000009', 'L’été des lucioles', 'Lina Mensah', 'Romance', 'De retour au quartier après des années d’absence, Aya retrouve Yao sous une pluie de lucioles dorées. Il a oublié leur promesse d’enfance, mais jamais son éclat de rire.', '/artworks/cover-lucioles.jpg', '#F472B6', 'purchase', 349, 'daily-1', 'published', now(), 11, false, true, now())
 on conflict (id) do nothing;
 
--- Chapitres de démonstration (3 chapitres par série, 1 chapitre pour récits complets)
-insert into public.work_chapters (id, work_id, chapter_number, title, status, is_free, is_demo)
+-- Chapitres de démonstration (vente chapitre par chapitre en F CFA + aperçu 2 planches)
+insert into public.work_chapters (
+  id, work_id, chapter_number, title, summary, status, is_free,
+  price_amount, price_currency, free_preview_pages, is_demo
+)
 select
   extensions.uuid_generate_v5('6ba7b810-9dad-11d1-80b4-00c04fd430c8'::uuid, w.slug || '-ch-' || gs.n),
   w.id,
@@ -50,8 +53,34 @@ select
     when gs.n = 2 then 'Chapitre 2 — L’Épreuve'
     else 'Chapitre ' || gs.n
   end,
+  case
+    when gs.n = 1 then 'Premier épisode de la série : plongez dans l’univers et découvrez les origines du récit.'
+    when gs.n = 2 then 'La suite directe de l’intrigue : de nouveaux enjeux bouleversent le parcours des héros.'
+    else 'Un nouvel épisode décisif dans la continuité de la série.'
+  end,
   'published',
-  (gs.n = 1 or w.pricing_model = 'free'),
+  case
+    when w.pricing_model = 'free' then true
+    when w.slug in ('le-tambour-des-etoiles', 'la-gardienne-du-marche') then false
+    else (gs.n = 1)
+  end,
+  case
+    when w.pricing_model = 'free' then 0
+    when w.slug = 'le-tambour-des-etoiles' and gs.n = 1 then 1700
+    when w.slug = 'le-tambour-des-etoiles' and gs.n >= 2 then 2000
+    when w.slug = 'la-gardienne-du-marche' and gs.n = 1 then 1000
+    when w.slug = 'la-gardienne-du-marche' and gs.n >= 2 then 2000
+    when gs.n = 1 then 0
+    when gs.n = 2 then 1500
+    else 2000
+  end,
+  'XOF',
+  case
+    when w.pricing_model = 'free' then 0
+    when w.slug in ('le-tambour-des-etoiles', 'la-gardienne-du-marche') and gs.n = 1 then 2
+    when gs.n >= 2 then 2
+    else 0
+  end,
   true
 from public.works w
 cross join lateral generate_series(1, case when w.slug in ('sable-et-lumiere', 'le-palais-des-reflets') then 1 else 3 end) as gs(n)

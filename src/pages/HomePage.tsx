@@ -2,7 +2,7 @@ import { ArrowRight, BookOpen, Flame, Sparkles } from 'lucide-react'
 import { useState, type CSSProperties } from 'react'
 import { WorkCard } from '../components/WorkCard'
 import type { Creator, Work } from '../data/demoWorks'
-import { formatWorkPrice, uiCopy } from '../data/i18n'
+import { formatChapterPrice, uiCopy } from '../data/i18n'
 import {
   creatorPath,
   CREATORS_PATH,
@@ -111,10 +111,10 @@ export function HomePage({
                   <span>·</span>
                   <strong className="hero-meta-price">
                     {heroWork.price <= 0
-                      ? formatWorkPrice(0)
-                      : heroWork.pricingModel === 'subscription'
-                        ? `${formatWorkPrice(heroWork.price)} / mois`
-                        : formatWorkPrice(heroWork.price)}
+                      ? 'Gratuit'
+                      : heroWork.hasMultiplePrices
+                        ? `Dès ${formatChapterPrice(heroWork.startingPriceAmount ?? heroWork.price, heroWork.startingPriceCurrency ?? 'XOF')}`
+                        : `${formatChapterPrice(heroWork.startingPriceAmount ?? heroWork.price, heroWork.startingPriceCurrency ?? 'XOF')} / ch.`}
                   </strong>
                 </div>
 

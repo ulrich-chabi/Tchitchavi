@@ -22,8 +22,22 @@ function extractBearerToken(req: Request): string | null {
   return token
 }
 
-const VALID_CURRENCIES = new Set(['EUR', 'USD', 'XOF'])
+const VALID_CURRENCIES = new Set(['XOF', 'EUR', 'USD'])
 const VALID_METHODS = new Set(['card', 'paypal', 'apple', 'google'])
+
+// Reference conversion helper (minor units for EUR/USD, whole francs for XOF)
+function convertMinorAmount(amount: number, fromCurrency: string, toCurrency: string): number {
+  if (amount <= 0) return 0
+  if (fromCurrency === toCurrency) return amount
+  // Convert source to XOF whole francs first
+  let amountXof = amount
+  if (fromCurrency === 'EUR') amountXof = (amount / 100) * 655.957
+  else if (fromCurrency === 'USD') amountXof = (amount / 100) * 605
+
+  if (toCurrency === 'XOF') return Math.max(1, Math.round(amountXof))
+  if (toCurrency === 'EUR') return Math.max(1, Math.round((amountXof / 655.957) * 100))
+  return Math.max(1, Math.round((amountXof / 605) * 100))
+}
 
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') {
@@ -42,7 +56,7 @@ Deno.serve(async (req: Request) => {
 
     const token = extractBearerToken(req)
     if (!token) {
-      return jsonResponse({ error: 'Connexion requise pour finaliser ce paiement test.' }, 401)
+      return jsonResponse({ error: 'Connexion requise pour finaliser cet achat test.' }, 401)
     }
 
     const admin = createClient(supabaseUrl, serviceRoleKey, {
@@ -58,108 +72,61 @@ Deno.serve(async (req: Request) => {
     const body = (await req.json().catch(() => null)) as {
       action?: 'checkout' | 'cancel_subscription'
       work_id?: string
+      chapter_id?: string
       currency?: string
       payment_method?: string
     } | null
 
     const workId = typeof body?.work_id === 'string' ? body.work_id.trim() : ''
+    const chapterId = typeof body?.chapter_id === 'string' ? body.chapter_id.trim() : ''
+
     if (!workId) {
       return jsonResponse({ error: 'Œuvre non spécifiée.' }, 400)
     }
 
     if (body?.action === 'cancel_subscription') {
-      const { error: cancelError } = await admin
+      await admin
         .from('subscriptions')
         .update({ status: 'cancelled', updated_at: new Date().toISOString() })
         .eq('user_id', userId)
         .eq('work_id', workId)
         .eq('status', 'active')
-
-      if (cancelError) {
-        return jsonResponse({ error: 'Impossible de résilier cet abonnement.' }, 400)
-      }
       return jsonResponse({ ok: true, action: 'cancelled', work_id: workId })
     }
 
-    const currency = VALID_CURRENCIES.has(body?.currency ?? '') ? body!.currency! : 'EUR'
-    const paymentMethod = VALID_METHODS.has(body?.payment_method ?? '') ? body!.payment_method! : 'card'
+    if (!chapterId) {
+      return jsonResponse({ error: 'Chapitre non spécifié pour cet achat.' }, 400)
+    }
 
-    // Authoritative server-side price lookup (P03 — never trust client amount!)
-    const { data: work, error: workError } = await admin
-      .from('works')
-      .select('id, title, status, pricing_model, price_cents, subscription_cadence')
-      .eq('id', workId)
+    // Authoritative server-side chapter & work lookup (P03 — never trust client amount!)
+    const { data: chapter, error: chErr } = await admin
+      .from('work_chapters')
+      .select('id, work_id, title, status, is_free, price_amount, price_currency, works!inner(id, status)')
+      .eq('id', chapterId)
+      .eq('work_id', workId)
       .maybeSingle()
 
-    if (workError || !work || work.status !== 'published') {
-      return jsonResponse({ error: 'Cette œuvre n’est pas disponible à l’achat.' }, 404)
+    const parentWork = Array.isArray(chapter?.works) ? chapter.works[0] : chapter?.works
+    if (chErr || !chapter || parentWork?.status !== 'published' || chapter.status !== 'published') {
+      return jsonResponse({ error: 'Ce chapitre n’est pas disponible à l’achat.' }, 404)
     }
 
-    if (work.pricing_model === 'free' || work.price_cents <= 0) {
-      return jsonResponse({ ok: true, mode: 'free', work_id: work.id })
+    const baseAmount = chapter.price_amount ?? 0
+    const baseCurrency = chapter.price_currency ?? 'XOF'
+    if (chapter.is_free || baseAmount <= 0) {
+      return jsonResponse({ ok: true, mode: 'free', work_id: workId, chapter_id: chapter.id })
     }
 
-    const ref = `sbx_${work.pricing_model === 'subscription' ? 'sub' : 'pay'}_${crypto.randomUUID().slice(0, 12)}`
+    const paymentCurrency = VALID_CURRENCIES.has(body?.currency ?? '') ? body!.currency! : baseCurrency
+    const paymentMethod = VALID_METHODS.has(body?.payment_method ?? '') ? body!.payment_method! : 'card'
+    const chargedAmount = convertMinorAmount(baseAmount, baseCurrency, paymentCurrency)
 
-    if (work.pricing_model === 'subscription') {
-      const { data: existingSub } = await admin
-        .from('subscriptions')
-        .select('id')
-        .eq('user_id', userId)
-        .eq('work_id', work.id)
-        .eq('status', 'active')
-        .maybeSingle()
-
-      if (existingSub) {
-        return jsonResponse({
-          ok: true,
-          already_active: true,
-          mode: 'subscription',
-          work_id: work.id,
-        })
-      }
-
-      const periodEnd = new Date(Date.now() + 30 * 24 * 3600 * 1000).toISOString()
-      const { data: inserted, error: subErr } = await admin
-        .from('subscriptions')
-        .insert({
-          user_id: userId,
-          work_id: work.id,
-          status: 'active',
-          cadence: work.subscription_cadence,
-          price_cents: work.price_cents,
-          locked_price_cents: work.price_cents,
-          currency,
-          payment_method: paymentMethod,
-          provider: 'sandbox',
-          provider_reference: ref,
-          current_period_start: new Date().toISOString(),
-          current_period_end: periodEnd,
-          is_demo: true,
-        })
-        .select('id, status, cadence, price_cents, locked_price_cents, current_period_end')
-        .single()
-
-      if (subErr) {
-        console.error('subscription insert error:', subErr)
-        return jsonResponse({ error: 'Échec de création de l’abonnement test.' }, 500)
-      }
-
-      return jsonResponse({
-        ok: true,
-        mode: 'subscription',
-        provider: 'sandbox',
-        work_id: work.id,
-        subscription: inserted,
-      })
-    }
-
-    // One-time purchase
+    // Idempotent check for already-unlocked chapter
     const { data: existingPurchase } = await admin
       .from('purchases')
       .select('id')
       .eq('user_id', userId)
-      .eq('work_id', work.id)
+      .eq('chapter_id', chapter.id)
       .eq('status', 'paid')
       .maybeSingle()
 
@@ -167,38 +134,42 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({
         ok: true,
         already_unlocked: true,
-        mode: 'purchase',
-        work_id: work.id,
+        mode: 'chapter_purchase',
+        work_id: workId,
+        chapter_id: chapter.id,
       })
     }
 
+    const ref = `sbx_ch_${crypto.randomUUID().slice(0, 12)}`
     const { data: inserted, error: buyErr } = await admin
       .from('purchases')
       .insert({
         user_id: userId,
-        work_id: work.id,
+        work_id: workId,
+        chapter_id: chapter.id,
         status: 'paid',
-        amount_cents: work.price_cents,
-        currency,
+        amount_cents: chargedAmount,
+        currency: paymentCurrency,
         payment_method: paymentMethod,
         provider: 'sandbox',
         provider_reference: ref,
         is_demo: true,
         paid_at: new Date().toISOString(),
       })
-      .select('id, status, amount_cents, currency, paid_at')
+      .select('id, status, amount_cents, currency, chapter_id, paid_at')
       .single()
 
     if (buyErr) {
-      console.error('purchase insert error:', buyErr)
+      console.error('chapter purchase insert error:', buyErr)
       return jsonResponse({ error: 'Échec d’enregistrement de l’achat test.' }, 500)
     }
 
     return jsonResponse({
       ok: true,
-      mode: 'purchase',
+      mode: 'chapter_purchase',
       provider: 'sandbox',
-      work_id: work.id,
+      work_id: workId,
+      chapter_id: chapter.id,
       purchase: inserted,
     })
   } catch (err) {

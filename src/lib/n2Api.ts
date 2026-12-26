@@ -1,12 +1,11 @@
-import type { Creator, PricingModel, SubscriptionCadence, Work } from '../data/demoWorks'
-import type { Currency } from '../data/i18n'
+import type { Creator, Work } from '../data/demoWorks'
+import { amountToXof, type Currency } from '../data/i18n'
 import type {
   PriceRevision,
   StudioChapter,
   StudioPlate,
   StudioProject,
   StudioWorkStatus,
-  SubscriberPricePolicy,
 } from '../data/studioTypes'
 import { slugify } from './routing'
 import { getSupabaseEnv, supabase } from './supabaseClient'
@@ -23,16 +22,13 @@ export type UserProfile = {
   creatorDisplayName: string | null
 }
 
-export type ActiveSubscription = {
+export type PurchasedChapterRecord = {
   id: string
   workId: string
-  status: 'active' | 'cancelled' | 'expired'
-  cadence: SubscriptionCadence
-  priceEur: number
-  lockedPriceEur: number
-  pendingPriceEur: number | null
-  pendingPriceEffectiveAt: string | null
-  currentPeriodEnd: string
+  chapterId: string | null
+  amountMinor: number
+  currency: Currency
+  paidAt: string
 }
 
 export type AdminReviewItem = {
@@ -42,9 +38,6 @@ export type AdminReviewItem = {
   genre: string
   coverUrl: string
   summary: string
-  pricingModel: PricingModel
-  priceEur: number
-  subscriptionCadence: SubscriptionCadence
   status: StudioWorkStatus
   firstApprovedAt: string | null
   reviewNote: string
@@ -52,7 +45,32 @@ export type AdminReviewItem = {
   pageCount: number
   isDemo: boolean
   updatedAt: string
-  chapters: Array<{ id: string; chapterNumber: number; title: string; isFree: boolean; plateCount: number }>
+  chapters: Array<{
+    id: string
+    chapterNumber: number
+    title: string
+    summary: string
+    isFree: boolean
+    priceAmount: number
+    priceCurrency: Currency
+    freePreviewPages: number
+    plateCount: number
+  }>
+}
+
+type DbChapterRow = {
+  id: string
+  chapter_number: number
+  title: string
+  summary?: string | null
+  status: 'draft' | 'published'
+  is_free: boolean
+  price_amount?: number | null
+  price_currency?: Currency | null
+  free_preview_pages?: number | null
+  author_note: string
+  plate_count: number
+  updated_at: string
 }
 
 type DbWorkRow = {
@@ -65,10 +83,8 @@ type DbWorkRow = {
   summary: string
   cover_url: string
   accent_hex: string
-  pricing_model: PricingModel
+  pricing_model: 'free' | 'purchase' | 'subscription'
   price_cents: number
-  subscription_cadence: SubscriptionCadence
-  subscriber_price_policy: SubscriberPricePolicy
   status: StudioWorkStatus
   first_approved_at: string | null
   review_note: string
@@ -78,16 +94,7 @@ type DbWorkRow = {
   is_featured: boolean
   is_demo: boolean
   updated_at: string
-  work_chapters?: Array<{
-    id: string
-    chapter_number: number
-    title: string
-    status: 'draft' | 'published'
-    is_free: boolean
-    author_note: string
-    plate_count: number
-    updated_at: string
-  }>
+  work_chapters?: DbChapterRow[]
 }
 
 function mapDbWorkToPublicWork(row: DbWorkRow): Work {
@@ -95,7 +102,34 @@ function mapDbWorkToPublicWork(row: DbWorkRow): Work {
     .filter((ch) => ch.status === 'published')
     .sort((a, b) => a.chapter_number - b.chapter_number)
 
-  const chaptersCount = Math.max(publishedChapters.length, row.chapter_count, 1)
+  const mappedChapters = publishedChapters.map((ch) => {
+    const amount = Math.max(0, Math.round(ch.price_amount ?? 0))
+    const currency = (ch.price_currency ?? 'XOF') as Currency
+    const isFree = Boolean(ch.is_free) || amount <= 0
+    return {
+      id: ch.id,
+      chapterNumber: ch.chapter_number,
+      title: ch.title,
+      summary: ch.summary ?? '',
+      isFree,
+      priceAmount: isFree ? 0 : amount,
+      priceCurrency: currency,
+      freePreviewPages: isFree ? 0 : Math.max(0, Math.min(5, ch.free_preview_pages ?? 0)),
+      plateCount: ch.plate_count ?? 0,
+      plates: [] as string[],
+    }
+  })
+
+  const paidChapters = mappedChapters.filter((c) => !c.isFree && c.priceAmount > 0)
+  const sortedPaid = [...paidChapters].sort(
+    (a, b) => amountToXof(a.priceAmount, a.priceCurrency) - amountToXof(b.priceAmount, b.priceCurrency),
+  )
+  const lowestPaid = sortedPaid[0]
+  const highestPaid = sortedPaid[sortedPaid.length - 1]
+  const minPriceXof = lowestPaid ? amountToXof(lowestPaid.priceAmount, lowestPaid.priceCurrency) : 0
+  const maxPriceXof = highestPaid ? amountToXof(highestPaid.priceAmount, highestPaid.priceCurrency) : 0
+
+  const chaptersCount = Math.max(mappedChapters.length, row.chapter_count, 1)
   return {
     id: row.id,
     slug: row.slug,
@@ -106,13 +140,16 @@ function mapDbWorkToPublicWork(row: DbWorkRow): Work {
     genre: row.genre,
     format: 'Série',
     language: 'Français',
-    price: Math.round(row.price_cents) / 100,
-    pricingModel: row.pricing_model,
-    subscriptionCadence: row.pricing_model === 'subscription' ? row.subscription_cadence : undefined,
+    price: minPriceXof,
+    startingPriceAmount: lowestPaid?.priceAmount ?? 0,
+    startingPriceCurrency: lowestPaid?.priceCurrency ?? 'XOF',
+    hasMultiplePrices:
+      paidChapters.length > 0 && (minPriceXof !== maxPriceXof || paidChapters.length < mappedChapters.length),
+    pricingModel: paidChapters.length > 0 ? 'purchase' : 'free',
     chapters: chaptersCount,
     pages: Math.max(row.page_count, 1),
-    description: row.summary || 'Récit illustré publié sur Afrocomics.',
-    longDescription: row.summary || 'Récit illustré publié sur Afrocomics.',
+    description: row.summary || 'Série illustrée publiée sur Afrocomics.',
+    longDescription: row.summary || 'Série illustrée publiée sur Afrocomics.',
     art: 'coral',
     mark: '✦',
     coverImage: row.cover_url || '/artworks/cover-niani.jpg',
@@ -123,13 +160,7 @@ function mapDbWorkToPublicWork(row: DbWorkRow): Work {
     featured: row.is_featured,
     reader_effect: 'fade',
     verifiedByWebLabel: Boolean(row.first_approved_at),
-    customChapters: publishedChapters.map((ch) => ({
-      id: ch.id,
-      chapterNumber: ch.chapter_number,
-      title: ch.title,
-      isFree: ch.is_free,
-      plates: [],
-    })),
+    customChapters: mappedChapters,
   }
 }
 
@@ -195,10 +226,9 @@ export async function fetchPublicCatalog(): Promise<{ works: Work[]; creators: C
       .select(
         `
         id, slug, creator_id, title, creator_name, genre, summary, cover_url, accent_hex,
-        pricing_model, price_cents, subscription_cadence, subscriber_price_policy,
-        status, first_approved_at, review_note, chapter_count, page_count,
-        popularity_rank, is_featured, is_demo, updated_at,
-        work_chapters (id, chapter_number, title, status, is_free, author_note, plate_count, updated_at)
+        pricing_model, price_cents, status, first_approved_at, review_note,
+        chapter_count, page_count, popularity_rank, is_featured, is_demo, updated_at,
+        work_chapters (id, chapter_number, title, summary, status, is_free, price_amount, price_currency, free_preview_pages, author_note, plate_count, updated_at)
       `,
       )
       .eq('status', 'published')
@@ -249,7 +279,7 @@ export async function fetchUserProfile(userId: string, email: string): Promise<U
     email,
     role: (profile.role as UserRole) ?? 'reader',
     displayName: profile.display_name || email.split('@')[0] || 'Lecteur',
-    preferredCurrency: (profile.preferred_currency as Currency) || 'EUR',
+    preferredCurrency: (profile.preferred_currency as Currency) || 'XOF',
     creatorId: creator?.id ?? null,
     creatorDisplayName: creator?.display_name ?? null,
   }
@@ -302,45 +332,39 @@ export async function ensureCreatorRecord(
 }
 
 // ============================================================================
-// 3. READER LIBRARY SYNC (FAVORITES, FOLLOWS, PURCHASES, SUBSCRIPTIONS, PROGRESS)
+// 3. READER LIBRARY SYNC (CHAPTER PURCHASES, FAVORITES, FOLLOWS, PROGRESS)
 // ============================================================================
 export async function fetchUserLibraryData(userId: string) {
   if (!supabase) return null
 
-  const [{ data: favs }, { data: follows }, { data: purchases }, { data: subs }, { data: progress }] =
-    await Promise.all([
-      supabase.from('favorites').select('work_id').eq('user_id', userId),
-      supabase.from('creator_follows').select('creator_id, creators(display_name)').eq('user_id', userId),
-      supabase.from('purchases').select('work_id').eq('user_id', userId).eq('status', 'paid'),
-      supabase
-        .from('subscriptions')
-        .select(
-          'id, work_id, status, cadence, price_cents, locked_price_cents, pending_price_cents, pending_price_effective_at, current_period_end',
-        )
-        .eq('user_id', userId)
-        .eq('status', 'active'),
-      supabase
-        .from('reading_progress')
-        .select('work_id, chapter_number, page_number, total_pages, updated_at')
-        .eq('user_id', userId),
-    ])
+  const [{ data: favs }, { data: follows }, { data: purchases }, { data: progress }] = await Promise.all([
+    supabase.from('favorites').select('work_id').eq('user_id', userId),
+    supabase.from('creator_follows').select('creator_id, creators(display_name)').eq('user_id', userId),
+    supabase
+      .from('purchases')
+      .select('id, work_id, chapter_id, amount_cents, currency, paid_at')
+      .eq('user_id', userId)
+      .eq('status', 'paid')
+      .order('paid_at', { ascending: false }),
+    supabase
+      .from('reading_progress')
+      .select('work_id, chapter_number, page_number, total_pages, updated_at')
+      .eq('user_id', userId),
+  ])
 
-  const activeSubscriptions: ActiveSubscription[] = (subs ?? []).map((s) => ({
-    id: s.id,
-    workId: s.work_id,
-    status: s.status as 'active',
-    cadence: s.cadence as SubscriptionCadence,
-    priceEur: s.price_cents / 100,
-    lockedPriceEur: s.locked_price_cents / 100,
-    pendingPriceEur: s.pending_price_cents != null ? s.pending_price_cents / 100 : null,
-    pendingPriceEffectiveAt: s.pending_price_effective_at,
-    currentPeriodEnd: s.current_period_end,
+  const purchasedChapters: PurchasedChapterRecord[] = (purchases ?? []).map((p) => ({
+    id: p.id,
+    workId: p.work_id,
+    chapterId: p.chapter_id ?? null,
+    amountMinor: p.amount_cents ?? 0,
+    currency: (p.currency as Currency) ?? 'XOF',
+    paidAt: p.paid_at ?? new Date().toISOString(),
   }))
 
-  const unlockedSet = new Set<string>([
-    ...(purchases ?? []).map((p) => p.work_id),
-    ...activeSubscriptions.map((s) => s.workId),
-  ])
+  const unlockedChapterIds = [
+    ...new Set(purchasedChapters.map((p) => p.chapterId).filter((id): id is string => Boolean(id))),
+  ]
+  const unlockedWorkIds = [...new Set(purchasedChapters.map((p) => p.workId))]
 
   const followedNames: string[] = []
   for (const row of follows ?? []) {
@@ -365,8 +389,9 @@ export async function fetchUserLibraryData(userId: string) {
   return {
     favoriteIds: (favs ?? []).map((f) => f.work_id),
     followedCreators: followedNames,
-    unlockedIds: [...unlockedSet],
-    activeSubscriptions,
+    unlockedIds: unlockedWorkIds,
+    unlockedChapterIds,
+    purchasedChapters,
     progressByWork: progressMap,
   }
 }
@@ -415,34 +440,70 @@ export async function saveProgressRemote(
 }
 
 // ============================================================================
-// 4. PRIVATE READER CHAPTER PAGES (EDGE FUNCTION + 90s SIGNED URLS)
+// 4. PRIVATE READER CHAPTER PAGES (EDGE FUNCTION + 90s SIGNED URLS + TEASER)
 // ============================================================================
 export async function fetchSecureChapterPages(
   workId: string,
   chapterNumber: number,
+  chapterId?: string,
 ): Promise<{
   allowed: boolean
-  chapter: { id: string; chapter_number: number; title: string; is_free: boolean } | null
+  previewOnly: boolean
+  totalPages: number
+  chapter: {
+    id: string
+    chapter_number: number
+    title: string
+    is_free: boolean
+    price_amount: number
+    price_currency: Currency
+    free_preview_pages: number
+  } | null
   pages: Array<{ pageNumber: number; imageSrc: string }>
   error: string | null
 }> {
   const res = await invokeEdgeFunction<{
     allowed: boolean
-    chapter: { id: string; chapter_number: number; title: string; is_free: boolean } | null
+    preview_only?: boolean
+    total_pages?: number
+    chapter: {
+      id: string
+      chapter_number: number
+      title: string
+      is_free: boolean
+      price_amount: number
+      price_currency: Currency
+      free_preview_pages: number
+    } | null
     pages: Array<{ pageNumber: number; imageSrc: string }>
-  }>('get-chapter-pages', { work_id: workId, chapter_number: chapterNumber }, false)
+  }>('get-chapter-pages', { work_id: workId, chapter_number: chapterNumber, chapter_id: chapterId }, false)
 
   if (res.error || !res.data) {
-    return { allowed: false, chapter: null, pages: [], error: res.error ?? 'Chargement impossible.' }
+    return {
+      allowed: false,
+      previewOnly: false,
+      totalPages: 0,
+      chapter: null,
+      pages: [],
+      error: res.error ?? 'Chargement impossible.',
+    }
   }
-  return { ...res.data, error: null }
+  return {
+    allowed: res.data.allowed,
+    previewOnly: Boolean(res.data.preview_only),
+    totalPages: res.data.total_pages ?? res.data.pages.length,
+    chapter: res.data.chapter,
+    pages: res.data.pages,
+    error: null,
+  }
 }
 
 // ============================================================================
-// 5. SERVER-SIDE SANDBOX CHECKOUT & SUBSCRIPTION CANCELLATION
+// 5. SERVER-SIDE SANDBOX CHAPTER CHECKOUT
 // ============================================================================
-export async function runSandboxCheckout(input: {
+export async function runSandboxChapterCheckout(input: {
   workId: string
+  chapterId: string
   currency: Currency
   paymentMethod: 'card' | 'paypal' | 'apple' | 'google'
 }): Promise<{ ok: boolean; error: string | null }> {
@@ -451,6 +512,7 @@ export async function runSandboxCheckout(input: {
     {
       action: 'checkout',
       work_id: input.workId,
+      chapter_id: input.chapterId,
       currency: input.currency,
       payment_method: input.paymentMethod,
     },
@@ -459,17 +521,8 @@ export async function runSandboxCheckout(input: {
   return { ok: Boolean(res.data?.ok), error: res.error }
 }
 
-export async function cancelSandboxSubscription(workId: string): Promise<{ ok: boolean; error: string | null }> {
-  const res = await invokeEdgeFunction<{ ok: boolean }>(
-    'checkout-sandbox',
-    { action: 'cancel_subscription', work_id: workId },
-    true,
-  )
-  return { ok: Boolean(res.data?.ok), error: res.error }
-}
-
 // ============================================================================
-// 6. CREATOR STUDIO CRUD + PRIVATE STORAGE UPLOADS + PRICE REVISIONS
+// 6. CREATOR STUDIO CRUD + PRIVATE STORAGE UPLOADS + CHAPTER PRICE REVISIONS
 // ============================================================================
 function dataUrlToBlob(dataUrl: string): Blob {
   const [header, base64] = dataUrl.split(',')
@@ -514,10 +567,9 @@ export async function fetchMyStudioProjects(userId: string): Promise<StudioProje
     .select(
       `
       id, slug, creator_id, title, creator_name, genre, summary, cover_url, accent_hex,
-      pricing_model, price_cents, subscription_cadence, subscriber_price_policy,
       status, first_approved_at, review_note, chapter_count, page_count, updated_at,
-      work_chapters (id, chapter_number, title, status, is_free, author_note, plate_count, updated_at),
-      price_revisions (id, previous_model, previous_price_cents, previous_cadence, next_model, next_price_cents, next_cadence, reason, subscriber_policy, created_at)
+      work_chapters (id, chapter_number, title, summary, status, is_free, price_amount, price_currency, free_preview_pages, author_note, plate_count, updated_at),
+      price_revisions (id, chapter_id, previous_price_cents, previous_currency, next_price_cents, next_currency, reason, created_at)
     `,
     )
     .eq('creator_id', creator.id)
@@ -535,7 +587,6 @@ export async function fetchMyStudioProjects(userId: string): Promise<StudioProje
           .order('page_number', { ascending: true })
       : { data: [] }
 
-  // Sign private Storage plates in batch for creator preview inside Studio
   const privatePaths = (allPageRows ?? [])
     .map((p) => p.storage_path)
     .filter((p) => !p.startsWith('/artworks/') && !p.startsWith('https://'))
@@ -548,15 +599,7 @@ export async function fetchMyStudioProjects(userId: string): Promise<StudioProje
   }
 
   return works.map((w) => {
-    const chapters: StudioChapter[] = ((w.work_chapters ?? []) as Array<{
-      id: string
-      chapter_number: number
-      title: string
-      status: 'draft' | 'published'
-      is_free: boolean
-      author_note: string
-      updated_at: string
-    }>)
+    const chapters: StudioChapter[] = ((w.work_chapters ?? []) as DbChapterRow[])
       .sort((a, b) => a.chapter_number - b.chapter_number)
       .map((ch) => {
         const chPages = (allPageRows ?? [])
@@ -576,42 +619,46 @@ export async function fetchMyStudioProjects(userId: string): Promise<StudioProje
               maybeBlank: p.maybe_blank,
             }),
           )
+        const amount = Math.max(0, Math.round(ch.price_amount ?? 0))
+        const isFree = Boolean(ch.is_free) || amount <= 0
         return {
           id: ch.id,
           chapterNumber: ch.chapter_number,
           title: ch.title,
+          summary: ch.summary ?? '',
           status: ch.status,
-          isFree: ch.is_free,
+          isFree,
+          priceAmount: isFree ? 0 : amount,
+          priceCurrency: (ch.price_currency ?? 'XOF') as Currency,
+          freePreviewPages: isFree ? 0 : Math.max(0, Math.min(5, ch.free_preview_pages ?? 0)),
           authorNote: ch.author_note,
           plates: chPages,
           updatedAt: new Date(ch.updated_at).getTime(),
         }
       })
 
-    const revisions: PriceRevision[] = ((w.price_revisions ?? []) as Array<{
-      id: string
-      previous_model: PricingModel
-      previous_price_cents: number
-      previous_cadence: SubscriptionCadence | null
-      next_model: PricingModel
-      next_price_cents: number
-      next_cadence: SubscriptionCadence | null
-      reason: string
-      subscriber_policy: SubscriberPricePolicy | null
-      created_at: string
-    }>)
+    const revisions: PriceRevision[] = (
+      (w.price_revisions ?? []) as Array<{
+        id: string
+        chapter_id: string | null
+        previous_price_cents: number
+        previous_currency: Currency | null
+        next_price_cents: number
+        next_currency: Currency | null
+        reason: string
+        created_at: string
+      }>
+    )
       .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
       .map((r) => ({
         id: r.id,
+        chapterId: r.chapter_id,
         changedAt: new Date(r.created_at).getTime(),
-        previousModel: r.previous_model,
-        previousPrice: r.previous_price_cents / 100,
-        previousCadence: r.previous_cadence ?? undefined,
-        nextModel: r.next_model,
-        nextPrice: r.next_price_cents / 100,
-        nextCadence: r.next_cadence ?? undefined,
+        previousAmount: r.previous_price_cents,
+        previousCurrency: (r.previous_currency ?? 'XOF') as Currency,
+        nextAmount: r.next_price_cents,
+        nextCurrency: (r.next_currency ?? 'XOF') as Currency,
         reason: r.reason,
-        subscriberPolicy: r.subscriber_policy ?? undefined,
       }))
 
     return {
@@ -621,10 +668,6 @@ export async function fetchMyStudioProjects(userId: string): Promise<StudioProje
       title: w.title,
       creator: w.creator_name,
       genre: w.genre,
-      pricingModel: w.pricing_model as PricingModel,
-      price: w.price_cents / 100,
-      subscriptionCadence: w.subscription_cadence as SubscriptionCadence,
-      subscriberPricePolicy: w.subscriber_price_policy as SubscriberPricePolicy,
       priceHistory: revisions,
       summary: w.summary,
       coverImage: w.cover_url || '/artworks/cover-niani.jpg',
@@ -644,29 +687,28 @@ export async function createRemoteStudioProject(
 ): Promise<StudioProject> {
   if (!supabase) throw new Error('Backend indisponible.')
   const creator = await ensureCreatorRecord(userId, displayName)
-  const uniqueSlug = `${slugify('nouvelle-oeuvre')}-${Date.now().toString(36)}`
+  const uniqueSlug = `${slugify('nouvelle-serie')}-${Date.now().toString(36)}`
 
   const { data: work, error: wErr } = await supabase
     .from('works')
     .insert({
       slug: uniqueSlug,
       creator_id: creator.creatorId,
-      title: 'Nouvelle œuvre',
+      title: 'Nouvelle série',
       creator_name: creator.displayName,
       genre: 'Action',
       summary: '',
       cover_url: '/artworks/cover-sable.jpg',
       accent_hex: '#25C4A4',
-      pricing_model: 'subscription',
-      price_cents: 249,
-      subscription_cadence: 'daily-1',
+      pricing_model: 'purchase',
+      price_cents: 0,
       status: 'draft',
       is_demo: false,
     })
     .select('id, slug, updated_at')
     .single()
 
-  if (wErr || !work) throw new Error(wErr?.message ?? 'Échec de création de l’œuvre.')
+  if (wErr || !work) throw new Error(wErr?.message ?? 'Échec de création de la série.')
 
   const { data: ch, error: chErr } = await supabase
     .from('work_chapters')
@@ -674,8 +716,12 @@ export async function createRemoteStudioProject(
       work_id: work.id,
       chapter_number: 1,
       title: 'Chapitre 1 — Ouverture',
+      summary: '',
       status: 'draft',
-      is_free: true,
+      is_free: false,
+      price_amount: 1500,
+      price_currency: 'XOF',
+      free_preview_pages: 2,
       author_note: '',
       is_demo: false,
     })
@@ -688,13 +734,9 @@ export async function createRemoteStudioProject(
     id: work.id,
     slug: work.slug,
     creatorId: creator.creatorId,
-    title: 'Nouvelle œuvre',
+    title: 'Nouvelle série',
     creator: creator.displayName,
     genre: 'Action',
-    pricingModel: 'subscription',
-    price: 2.49,
-    subscriptionCadence: 'daily-1',
-    subscriberPricePolicy: 'notice-30d',
     priceHistory: [],
     summary: '',
     coverImage: '/artworks/cover-sable.jpg',
@@ -708,8 +750,12 @@ export async function createRemoteStudioProject(
         id: ch.id,
         chapterNumber: 1,
         title: 'Chapitre 1 — Ouverture',
+        summary: '',
         status: 'draft',
-        isFree: true,
+        isFree: false,
+        priceAmount: 1500,
+        priceCurrency: 'XOF',
+        freePreviewPages: 2,
         authorNote: '',
         plates: [],
         updatedAt: new Date(ch.updated_at).getTime(),
@@ -731,10 +777,6 @@ export async function updateRemoteStudioProject(
   if (patch.summary !== undefined) dbPatch.summary = patch.summary
   if (patch.coverImage !== undefined) dbPatch.cover_url = patch.coverImage
   if (patch.accentHex !== undefined) dbPatch.accent_hex = patch.accentHex
-  if (patch.pricingModel !== undefined) dbPatch.pricing_model = patch.pricingModel
-  if (patch.price !== undefined) dbPatch.price_cents = Math.max(0, Math.round(patch.price * 100))
-  if (patch.subscriptionCadence !== undefined) dbPatch.subscription_cadence = patch.subscriptionCadence
-  if (patch.subscriberPricePolicy !== undefined) dbPatch.subscriber_price_policy = patch.subscriberPricePolicy
   if (patch.status !== undefined) dbPatch.status = patch.status
 
   if (Object.keys(dbPatch).length === 0) return { error: null }
@@ -748,7 +790,6 @@ export async function updateRemoteStudioProject(
 
   if (error) return { error: error.message }
 
-  // Keep creator profile display_name in sync when the creator renames themselves on a work
   if (patch.creator !== undefined && data?.creator_id) {
     const cleanCreatorName = patch.creator.trim().slice(0, 80)
     if (cleanCreatorName) {
@@ -759,79 +800,6 @@ export async function updateRemoteStudioProject(
   return { status: data?.status as StudioWorkStatus | undefined, error: null }
 }
 
-export async function reviseRemoteProjectPricing(
-  project: StudioProject,
-  userId: string,
-  input: {
-    pricingModel: PricingModel
-    price: number
-    subscriptionCadence: SubscriptionCadence
-    reason: string
-    subscriberPolicy?: SubscriberPricePolicy
-  },
-): Promise<{ revision: PriceRevision | null; error: string | null }> {
-  if (!supabase) return { revision: null, error: 'Backend indisponible.' }
-
-  const nextPriceCents = input.pricingModel === 'free' ? 0 : Math.max(0, Math.round(input.price * 100))
-  const prevPriceCents = project.pricingModel === 'free' ? 0 : Math.max(0, Math.round(project.price * 100))
-
-  const { error: updErr } = await supabase
-    .from('works')
-    .update({
-      pricing_model: input.pricingModel,
-      price_cents: nextPriceCents,
-      subscription_cadence: input.subscriptionCadence,
-      subscriber_price_policy: input.subscriberPolicy ?? project.subscriberPricePolicy ?? 'notice-30d',
-    })
-    .eq('id', project.id)
-
-  if (updErr) return { revision: null, error: updErr.message }
-
-  const changed =
-    project.pricingModel !== input.pricingModel ||
-    prevPriceCents !== nextPriceCents ||
-    (input.pricingModel === 'subscription' && project.subscriptionCadence !== input.subscriptionCadence)
-
-  if (project.status === 'published' && changed) {
-    const { data: revRow, error: revErr } = await supabase
-      .from('price_revisions')
-      .insert({
-        work_id: project.id,
-        changed_by: userId,
-        previous_model: project.pricingModel,
-        previous_price_cents: prevPriceCents,
-        previous_cadence: project.pricingModel === 'subscription' ? project.subscriptionCadence : null,
-        next_model: input.pricingModel,
-        next_price_cents: nextPriceCents,
-        next_cadence: input.pricingModel === 'subscription' ? input.subscriptionCadence : null,
-        reason: input.reason.trim() || 'Ajustement tarifaire par le créateur',
-        subscriber_policy: input.subscriberPolicy ?? null,
-      })
-      .select('id, created_at')
-      .single()
-
-    if (revErr) return { revision: null, error: revErr.message }
-
-    return {
-      revision: {
-        id: revRow.id,
-        changedAt: new Date(revRow.created_at).getTime(),
-        previousModel: project.pricingModel,
-        previousPrice: prevPriceCents / 100,
-        previousCadence: project.pricingModel === 'subscription' ? project.subscriptionCadence : undefined,
-        nextModel: input.pricingModel,
-        nextPrice: nextPriceCents / 100,
-        nextCadence: input.pricingModel === 'subscription' ? input.subscriptionCadence : undefined,
-        reason: input.reason.trim() || 'Ajustement tarifaire par le créateur',
-        subscriberPolicy: input.subscriberPolicy,
-      },
-      error: null,
-    }
-  }
-
-  return { revision: null, error: null }
-}
-
 export async function deleteRemoteStudioProject(projectId: string): Promise<{ error: string | null }> {
   if (!supabase) return { error: 'Backend indisponible.' }
   const { error } = await supabase.from('works').delete().eq('id', projectId)
@@ -839,7 +807,7 @@ export async function deleteRemoteStudioProject(projectId: string): Promise<{ er
   if (error.code === '23503' || error.message.toLowerCase().includes('foreign key')) {
     return {
       error:
-        'Impossible de supprimer cette œuvre car des lecteurs l’ont déjà achetée ou suivie par abonnement. Vous pouvez la repasser en brouillon privé.',
+        'Impossible de supprimer cette série car des lecteurs ont déjà acheté un ou plusieurs chapitres. Vous pouvez la repasser en brouillon privé.',
     }
   }
   return { error: error.message }
@@ -853,12 +821,18 @@ export async function addRemoteChapter(projectId: string, nextNumber: number): P
       work_id: projectId,
       chapter_number: nextNumber,
       title: `Chapitre ${nextNumber}`,
+      summary: '',
       status: 'draft',
-      is_free: nextNumber === 1,
+      is_free: false,
+      price_amount: 1500,
+      price_currency: 'XOF',
+      free_preview_pages: 2,
       author_note: '',
       is_demo: false,
     })
-    .select('id, chapter_number, title, status, is_free, author_note, updated_at')
+    .select(
+      'id, chapter_number, title, summary, status, is_free, price_amount, price_currency, free_preview_pages, author_note, updated_at',
+    )
     .single()
 
   if (error || !data) throw new Error(error?.message ?? 'Échec d’ajout du chapitre.')
@@ -866,8 +840,12 @@ export async function addRemoteChapter(projectId: string, nextNumber: number): P
     id: data.id,
     chapterNumber: data.chapter_number,
     title: data.title,
+    summary: data.summary ?? '',
     status: data.status as 'draft' | 'published',
-    isFree: data.is_free,
+    isFree: Boolean(data.is_free),
+    priceAmount: data.price_amount ?? 0,
+    priceCurrency: (data.price_currency ?? 'XOF') as Currency,
+    freePreviewPages: data.free_preview_pages ?? 0,
     authorNote: data.author_note,
     plates: [],
     updatedAt: new Date(data.updated_at).getTime(),
@@ -875,20 +853,79 @@ export async function addRemoteChapter(projectId: string, nextNumber: number): P
 }
 
 export async function updateRemoteChapter(chapterId: string, patch: Partial<StudioChapter>) {
-  if (!supabase) return
+  if (!supabase) return { error: null as string | null }
   const dbPatch: Record<string, unknown> = {}
   if (patch.title !== undefined) dbPatch.title = patch.title.trim() || 'Chapitre sans titre'
+  if (patch.summary !== undefined) dbPatch.summary = patch.summary
   if (patch.status !== undefined) dbPatch.status = patch.status
   if (patch.isFree !== undefined) dbPatch.is_free = patch.isFree
+  if (patch.priceAmount !== undefined) dbPatch.price_amount = Math.max(0, Math.round(patch.priceAmount))
+  if (patch.priceCurrency !== undefined) dbPatch.price_currency = patch.priceCurrency
+  if (patch.freePreviewPages !== undefined) {
+    dbPatch.free_preview_pages = Math.max(0, Math.min(5, Math.round(patch.freePreviewPages)))
+  }
   if (patch.authorNote !== undefined) dbPatch.author_note = patch.authorNote
   if (patch.chapterNumber !== undefined) dbPatch.chapter_number = patch.chapterNumber
-  if (Object.keys(dbPatch).length === 0) return
-  await supabase.from('work_chapters').update(dbPatch).eq('id', chapterId)
+  if (Object.keys(dbPatch).length === 0) return { error: null as string | null }
+  const { error } = await supabase.from('work_chapters').update(dbPatch).eq('id', chapterId)
+  return { error: error ? error.message : null }
 }
 
-export async function deleteRemoteChapter(chapterId: string) {
-  if (!supabase) return
-  await supabase.from('work_chapters').delete().eq('id', chapterId)
+export async function recordChapterPriceRevisionRemote(input: {
+  workId: string
+  chapterId: string
+  userId: string
+  previousAmount: number
+  previousCurrency: Currency
+  nextAmount: number
+  nextCurrency: Currency
+  reason: string
+}): Promise<{ revision: PriceRevision | null; error: string | null }> {
+  if (!supabase) return { revision: null, error: 'Backend indisponible.' }
+  const { data, error } = await supabase
+    .from('price_revisions')
+    .insert({
+      work_id: input.workId,
+      chapter_id: input.chapterId,
+      changed_by: input.userId,
+      previous_model: input.previousAmount <= 0 ? 'free' : 'purchase',
+      previous_price_cents: Math.max(0, Math.round(input.previousAmount)),
+      previous_currency: input.previousCurrency,
+      next_model: input.nextAmount <= 0 ? 'free' : 'purchase',
+      next_price_cents: Math.max(0, Math.round(input.nextAmount)),
+      next_currency: input.nextCurrency,
+      reason: input.reason.trim() || 'Révision du prix du chapitre',
+    })
+    .select('id, created_at')
+    .single()
+
+  if (error || !data) return { revision: null, error: error?.message ?? 'Échec journal révision.' }
+  return {
+    revision: {
+      id: data.id,
+      chapterId: input.chapterId,
+      changedAt: new Date(data.created_at).getTime(),
+      previousAmount: input.previousAmount,
+      previousCurrency: input.previousCurrency,
+      nextAmount: input.nextAmount,
+      nextCurrency: input.nextCurrency,
+      reason: input.reason.trim() || 'Révision du prix du chapitre',
+    },
+    error: null,
+  }
+}
+
+export async function deleteRemoteChapter(chapterId: string): Promise<{ error: string | null }> {
+  if (!supabase) return { error: null }
+  const { error } = await supabase.from('work_chapters').delete().eq('id', chapterId)
+  if (!error) return { error: null }
+  if (error.code === '23503' || error.message.toLowerCase().includes('foreign key')) {
+    return {
+      error:
+        'Impossible de supprimer ce chapitre car des lecteurs l’ont déjà acheté. Vous pouvez le repasser en brouillon.',
+    }
+  }
+  return { error: error.message }
 }
 
 export async function persistChapterOrder(chapters: StudioChapter[]) {
@@ -978,7 +1015,7 @@ export async function fetchAdminReviewQueue(): Promise<AdminReviewItem[]> {
   const { data, error } = await supabase
     .from('works')
     .select(
-      'id, title, creator_name, genre, cover_url, summary, pricing_model, price_cents, subscription_cadence, status, first_approved_at, review_note, chapter_count, page_count, is_demo, updated_at, work_chapters (id, chapter_number, title, is_free, plate_count)',
+      'id, title, creator_name, genre, cover_url, summary, status, first_approved_at, review_note, chapter_count, page_count, is_demo, updated_at, work_chapters (id, chapter_number, title, summary, is_free, price_amount, price_currency, free_preview_pages, plate_count)',
     )
     .order('updated_at', { ascending: false })
 
@@ -990,7 +1027,11 @@ export async function fetchAdminReviewQueue(): Promise<AdminReviewItem[]> {
         id: string
         chapter_number: number
         title: string
+        summary?: string | null
         is_free: boolean
+        price_amount?: number | null
+        price_currency?: Currency | null
+        free_preview_pages?: number | null
         plate_count: number
       }>
     )
@@ -1004,9 +1045,6 @@ export async function fetchAdminReviewQueue(): Promise<AdminReviewItem[]> {
       genre: w.genre,
       coverUrl: w.cover_url || '/artworks/cover-niani.jpg',
       summary: w.summary,
-      pricingModel: w.pricing_model as PricingModel,
-      priceEur: w.price_cents / 100,
-      subscriptionCadence: w.subscription_cadence as SubscriptionCadence,
       status: w.status as StudioWorkStatus,
       firstApprovedAt: w.first_approved_at,
       reviewNote: w.review_note,
@@ -1018,7 +1056,11 @@ export async function fetchAdminReviewQueue(): Promise<AdminReviewItem[]> {
         id: c.id,
         chapterNumber: c.chapter_number,
         title: c.title,
-        isFree: c.is_free,
+        summary: c.summary ?? '',
+        isFree: Boolean(c.is_free) || (c.price_amount ?? 0) <= 0,
+        priceAmount: c.price_amount ?? 0,
+        priceCurrency: (c.price_currency ?? 'XOF') as Currency,
+        freePreviewPages: c.free_preview_pages ?? 0,
         plateCount: c.plate_count,
       })),
     }

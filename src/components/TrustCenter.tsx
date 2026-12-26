@@ -29,7 +29,7 @@ const trustCopy = {
       title: 'Règles de contenu & qualité',
       sections: [
         ['Validation unique Web Label à la 1re publication', 'Lorsqu’une nouvelle œuvre est publiée pour la première fois sur Afrocomics, Web Label contrôle la qualité des planches, la conformité technique (images / PDF) et la légitimité anti-arnaque. Une fois l’œuvre approuvée, les chapitres suivants et les ajustements de tarifs sont publiés directement.'],
-        ['Liberté tarifaire & révision après lancement', 'Chaque créateur fixe librement son modèle (gratuit, achat définitif ou abonnement mensuel avec rythme d’accès) et son prix, sans plafond imposé. Les prix peuvent être ajustés à tout moment après lancement (inflation, promotions) avec gestion transparente des abonnés existants.'],
+        ['Liberté tarifaire chapitre par chapitre', 'Chaque créateur fixe librement le prix de chacun de ses chapitres (gratuit d’appel ou payant en F CFA, € ou $, sans plafond) et dispose d’un lien de vente direct par chapitre pour ses réseaux et publicités. Les prix restent ajustables après lancement (inflation, promotions).'],
         ['Respect de la communauté', 'Les contenus publiés doivent respecter les personnes et les lois applicables : zéro harcèlement, arnaque, plagiat ou incitation à la violence.'],
       ],
     },
@@ -51,7 +51,7 @@ const trustCopy = {
       sections: [
         ['Vos droits', 'Vous restez propriétaire de vos œuvres. Les modalités d’hébergement, de rémunération et de retrait seront présentées dans un contrat créateur validé avant l’ouverture commerciale.'],
         ['Formats d’import & 1re validation Web Label', 'Importez vos planches (JPG, PNG, WebP) ou vos PDF (convertis automatiquement page par page avec option de découpe des doubles pages). Seule la première mise en ligne d’une nouvelle œuvre passe par la validation Web Label (qualité et lutte anti-arnaque).'],
-        ['Prix libre & ajustements après lancement', 'Aucun plafond de prix n’est imposé aux créateurs. Vous pouvez modifier votre prix ou votre modèle d’accès même après publication (par exemple en cas d’inflation ou de promotion), avec préavis ou maintien de l’ancien tarif pour vos abonnés existants.'],
+        ['Prix libre par chapitre & lien de vente direct', 'Aucun plafond de prix et zéro système de pièces : vous fixez librement le prix de chaque chapitre (F CFA, € ou $), activez ou non l’aperçu gratuit des 2 premières planches, partagez votre lien de vente sur vos pubs, puis poursuivez votre série chapitre après chapitre.'],
       ],
     },
     cookies: {

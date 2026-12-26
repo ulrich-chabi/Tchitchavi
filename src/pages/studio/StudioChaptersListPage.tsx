@@ -1,9 +1,23 @@
-import { ArrowDown, ArrowRight, ArrowUp, CheckCircle2, Lock, Plus, Trash2, Unlock, X } from 'lucide-react'
+import {
+  ArrowDown,
+  ArrowRight,
+  ArrowUp,
+  Check,
+  CheckCircle2,
+  Copy,
+  ExternalLink,
+  Lock,
+  Plus,
+  Trash2,
+  Unlock,
+  X,
+} from 'lucide-react'
 import { useState } from 'react'
 import { StudioWorkHeader } from '../../components/StudioWorkHeader'
 import type { Work } from '../../data/demoWorks'
-import { validateCreatorPricing, type StudioChapter, type StudioProject, type StudioWorkStatus } from '../../data/studioTypes'
-import { followInternalLink, studioChapterEditorPath } from '../../lib/routing'
+import { formatChapterPrice } from '../../data/i18n'
+import { studioProjectToWork, type StudioChapter, type StudioProject, type StudioWorkStatus } from '../../data/studioTypes'
+import { chapterSalesPath, chapterShareUrl, followInternalLink, studioChapterEditorPath } from '../../lib/routing'
 
 type StudioChaptersListPageProps = {
   project: StudioProject
@@ -13,14 +27,14 @@ type StudioChaptersListPageProps = {
   ) => Promise<{ status?: StudioWorkStatus; error: string | null }>
   onAddChapter: (projectId: string) => Promise<StudioChapter>
   onUpdateChapter: (projectId: string, chapterId: string, patch: Partial<StudioChapter>) => void
-  onDeleteChapter: (projectId: string, chapterId: string) => void
+  onDeleteChapter: (projectId: string, chapterId: string) => Promise<{ error: string | null }> | { error: string | null }
   onMoveChapter: (projectId: string, chapterId: string, dir: -1 | 1) => void
   onGoDashboard: () => void
   onGoDetails: (workId: string) => void
   onGoChapters: (workId: string) => void
-  onGoPricing: (workId: string) => void
   onOpenChapterEditor: (workId: string, chapterId: string) => void
   onOpenPublicWork: (work: Work) => void
+  onOpenChapterSales: (work: Work, chapterNumber: number) => void
   onOpenReader: (work: Work, startPage?: number) => void
 }
 
@@ -34,14 +48,28 @@ export function StudioChaptersListPage({
   onGoDashboard,
   onGoDetails,
   onGoChapters,
-  onGoPricing,
   onOpenChapterEditor,
   onOpenPublicWork,
+  onOpenChapterSales,
   onOpenReader,
 }: StudioChaptersListPageProps) {
   const [feedback, setFeedback] = useState<{ kind: 'ok' | 'warn'; text: string } | null>(null)
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
   const [addingChapter, setAddingChapter] = useState(false)
+  const [copiedChapterId, setCopiedChapterId] = useState<string | null>(null)
+
+  const previewWork = studioProjectToWork(project)
+
+  const handleCopyLink = async (ch: StudioChapter, chapterNumber: number) => {
+    const url = chapterShareUrl(previewWork, chapterNumber)
+    try {
+      await navigator.clipboard.writeText(url)
+      setCopiedChapterId(ch.id)
+      window.setTimeout(() => setCopiedChapterId((curr) => (curr === ch.id ? null : curr)), 2200)
+    } catch {
+      setFeedback({ kind: 'ok', text: `Lien de vente : ${url}` })
+    }
+  }
 
   const handleAddChapter = async () => {
     setAddingChapter(true)
@@ -57,12 +85,7 @@ export function StudioChaptersListPage({
 
   const handlePublish = async () => {
     if (!project.title.trim() || !project.creator.trim()) {
-      setFeedback({ kind: 'warn', text: 'Complétez le titre et le créateur dans la section Fiche avant de publier.' })
-      return
-    }
-    const priceCheck = validateCreatorPricing(project.pricingModel, project.price)
-    if (!priceCheck.valid) {
-      setFeedback({ kind: 'warn', text: priceCheck.reason ?? 'Vérifiez le tarif dans la section Tarifs.' })
+      setFeedback({ kind: 'warn', text: 'Complétez le titre et le créateur dans la section Fiche série avant de publier.' })
       return
     }
     if (!project.chapters.some((ch) => ch.plates.length > 0)) {
@@ -74,9 +97,9 @@ export function StudioChaptersListPage({
     if (res.error) {
       setFeedback({ kind: 'warn', text: res.error })
     } else if (res.status === 'pending_review' || desired === 'pending_review') {
-      setFeedback({ kind: 'ok', text: 'Œuvre transmise à Web Label pour sa 1re validation unique !' })
+      setFeedback({ kind: 'ok', text: 'Série transmise à Web Label pour sa 1re validation unique !' })
     } else {
-      setFeedback({ kind: 'ok', text: 'Œuvre publiée ! Les chapitres marqués Brouillon restent privés.' })
+      setFeedback({ kind: 'ok', text: 'Série publiée ! Copiez le lien de vente de chaque chapitre publié pour vos publicités.' })
     }
   }
 
@@ -88,7 +111,6 @@ export function StudioChaptersListPage({
         onGoDashboard={onGoDashboard}
         onGoDetails={onGoDetails}
         onGoChapters={onGoChapters}
-        onGoPricing={onGoPricing}
         onPublishProject={() => void handlePublish()}
         onOpenWork={onOpenPublicWork}
         onOpenReader={onOpenReader}
@@ -127,8 +149,11 @@ export function StudioChaptersListPage({
           <div className="studio-page-card">
             <div className="studio-chapters-page-head">
               <div>
-                <h2>Chapitres ({project.chapters.length})</h2>
-                <p>Organisez l’ordre de lecture, décidez ce qui reste en brouillon et ouvrez un chapitre pour importer ses images ou PDF.</p>
+                <h2>Chapitres &amp; Ventes ({project.chapters.length})</h2>
+                <p>
+                  Chaque chapitre possède son propre prix (gratuit ou payant en F CFA, € ou $) et son propre lien de
+                  vente partageable pour vos campagnes publicitaires.
+                </p>
               </div>
               <button
                 type="button"
@@ -142,108 +167,148 @@ export function StudioChaptersListPage({
             </div>
 
             <div className="studio-chapter-list-full">
-              {project.chapters.map((ch, idx) => (
-                <article key={ch.id} className="studio-chapter-full-row">
-                  <div className="studio-chapter-full-main">
-                    <span className="chapter-num">CH.{String(idx + 1).padStart(2, '0')}</span>
-                    <div className="studio-chapter-full-info">
-                      <a
-                        href={studioChapterEditorPath(project.id, ch.id)}
-                        className="studio-chapter-full-title"
-                        onClick={(e) => followInternalLink(e, () => onOpenChapterEditor(project.id, ch.id))}
-                      >
-                        {ch.title.trim() || `Chapitre ${idx + 1}`}
-                      </a>
-                      <div className="studio-chapter-full-meta">
-                        <span>
-                          {ch.plates.length} planche{ch.plates.length > 1 ? 's' : ''}
-                        </span>
-                        <span>·</span>
-                        <span>{ch.isFree ? 'Aperçu gratuit' : 'Accès payant / abonnés'}</span>
-                        <span className={`studio-status-pill ${ch.status === 'published' ? 'is-published' : 'is-draft'}`}>
-                          {ch.status === 'published' ? 'Publié' : 'Brouillon'}
-                        </span>
+              {project.chapters.map((ch, idx) => {
+                const chapterNum = ch.chapterNumber ?? idx + 1
+                const priceLabel = ch.isFree || ch.priceAmount <= 0
+                  ? 'Gratuit'
+                  : formatChapterPrice(ch.priceAmount, ch.priceCurrency)
+                const isCopied = copiedChapterId === ch.id
+
+                return (
+                  <article key={ch.id} className="studio-chapter-full-row">
+                    <div className="studio-chapter-full-main">
+                      <span className="chapter-num">CH.{String(chapterNum).padStart(2, '0')}</span>
+                      <div className="studio-chapter-full-info">
+                        <a
+                          href={studioChapterEditorPath(project.id, ch.id)}
+                          className="studio-chapter-full-title"
+                          onClick={(e) => followInternalLink(e, () => onOpenChapterEditor(project.id, ch.id))}
+                        >
+                          {ch.title.trim() || `Chapitre ${chapterNum}`}
+                        </a>
+                        <div className="studio-chapter-full-meta">
+                          <span className="studio-pricing-mini">{priceLabel}</span>
+                          <span>·</span>
+                          <span>
+                            {ch.plates.length} planche{ch.plates.length > 1 ? 's' : ''}
+                          </span>
+                          {!ch.isFree && ch.priceAmount > 0 && (
+                            <>
+                              <span>·</span>
+                              <span>
+                                {ch.freePreviewPages > 0
+                                  ? `Aperçu ${ch.freePreviewPages} planches`
+                                  : 'Page de vente seule'}
+                              </span>
+                            </>
+                          )}
+                          <span className={`studio-status-pill ${ch.status === 'published' ? 'is-published' : 'is-draft'}`}>
+                            {ch.status === 'published' ? 'Publié' : 'Brouillon'}
+                          </span>
+                        </div>
                       </div>
                     </div>
-                  </div>
 
-                  <div className="studio-chapter-full-actions">
-                    <div className="studio-chapter-order-group">
-                      <button
-                        type="button"
-                        className="studio-icon-mini"
-                        aria-label="Monter ce chapitre"
-                        disabled={idx === 0}
-                        onClick={() => onMoveChapter(project.id, ch.id, -1)}
-                      >
-                        <ArrowUp size={14} />
-                      </button>
-                      <button
-                        type="button"
-                        className="studio-icon-mini"
-                        aria-label="Descendre ce chapitre"
-                        disabled={idx === project.chapters.length - 1}
-                        onClick={() => onMoveChapter(project.id, ch.id, 1)}
-                      >
-                        <ArrowDown size={14} />
-                      </button>
-                      <button
-                        type="button"
-                        className="studio-icon-mini"
-                        aria-label={ch.status === 'published' ? 'Passer en brouillon' : 'Marquer publié'}
-                        title={ch.status === 'published' ? 'Passer en brouillon' : 'Marquer publié'}
-                        onClick={() =>
-                          onUpdateChapter(project.id, ch.id, {
-                            status: ch.status === 'published' ? 'draft' : 'published',
-                          })
-                        }
-                      >
-                        {ch.status === 'published' ? <Unlock size={14} /> : <Lock size={14} />}
-                      </button>
-                      {project.chapters.length > 1 &&
-                        (confirmDeleteId === ch.id ? (
-                          <span className="studio-confirm-inline" role="group" aria-label="Confirmer la suppression">
+                    <div className="studio-chapter-full-actions">
+                      <div className="studio-chapter-order-group">
+                        <button
+                          type="button"
+                          className="studio-icon-mini"
+                          aria-label="Monter ce chapitre"
+                          disabled={idx === 0}
+                          onClick={() => onMoveChapter(project.id, ch.id, -1)}
+                        >
+                          <ArrowUp size={14} />
+                        </button>
+                        <button
+                          type="button"
+                          className="studio-icon-mini"
+                          aria-label="Descendre ce chapitre"
+                          disabled={idx === project.chapters.length - 1}
+                          onClick={() => onMoveChapter(project.id, ch.id, 1)}
+                        >
+                          <ArrowDown size={14} />
+                        </button>
+                        <button
+                          type="button"
+                          className="studio-icon-mini"
+                          aria-label={ch.status === 'published' ? 'Passer en brouillon' : 'Marquer publié'}
+                          title={ch.status === 'published' ? 'Passer en brouillon' : 'Marquer publié'}
+                          onClick={() =>
+                            onUpdateChapter(project.id, ch.id, {
+                              status: ch.status === 'published' ? 'draft' : 'published',
+                            })
+                          }
+                        >
+                          {ch.status === 'published' ? <Unlock size={14} /> : <Lock size={14} />}
+                        </button>
+                        {project.chapters.length > 1 &&
+                          (confirmDeleteId === ch.id ? (
+                            <span className="studio-confirm-inline" role="group" aria-label="Confirmer la suppression">
+                              <button
+                                type="button"
+                                className="btn-primary studio-confirm-mini"
+                                onClick={() => {
+                                  void Promise.resolve(onDeleteChapter(project.id, ch.id)).then((res) => {
+                                    if (res?.error) setFeedback({ kind: 'warn', text: res.error })
+                                    setConfirmDeleteId(null)
+                                  })
+                                }}
+                              >
+                                Supprimer
+                              </button>
+                              <button
+                                type="button"
+                                className="btn-ghost studio-confirm-mini"
+                                onClick={() => setConfirmDeleteId(null)}
+                              >
+                                Annuler
+                              </button>
+                            </span>
+                          ) : (
                             <button
                               type="button"
-                              className="btn-primary studio-confirm-mini"
-                              onClick={() => {
-                                onDeleteChapter(project.id, ch.id)
-                                setConfirmDeleteId(null)
-                              }}
+                              className="studio-icon-mini studio-icon-mini--danger"
+                              aria-label="Supprimer ce chapitre"
+                              onClick={() => setConfirmDeleteId(ch.id)}
                             >
-                              Supprimer
+                              <Trash2 size={14} />
                             </button>
-                            <button
-                              type="button"
-                              className="btn-ghost studio-confirm-mini"
-                              onClick={() => setConfirmDeleteId(null)}
-                            >
-                              Annuler
-                            </button>
-                          </span>
-                        ) : (
-                          <button
-                            type="button"
-                            className="studio-icon-mini studio-icon-mini--danger"
-                            aria-label="Supprimer ce chapitre"
-                            onClick={() => setConfirmDeleteId(ch.id)}
-                          >
-                            <Trash2 size={14} />
-                          </button>
-                        ))}
+                          ))}
+                      </div>
+
+                      <button
+                        type="button"
+                        className="btn-ghost studio-card-btn"
+                        onClick={() => void handleCopyLink(ch, chapterNum)}
+                      >
+                        {isCopied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
+                        {isCopied ? 'Lien copié' : 'Copier le lien'}
+                      </button>
+
+                      {project.status === 'published' && ch.status === 'published' && (
+                        <a
+                          href={chapterSalesPath(previewWork, chapterNum)}
+                          className="btn-ghost studio-card-btn"
+                          onClick={(e) => followInternalLink(e, () => onOpenChapterSales(previewWork, chapterNum))}
+                        >
+                          <ExternalLink size={14} aria-hidden="true" />
+                          Page vente
+                        </a>
+                      )}
+
+                      <a
+                        href={studioChapterEditorPath(project.id, ch.id)}
+                        className="btn-secondary studio-card-btn"
+                        onClick={(e) => followInternalLink(e, () => onOpenChapterEditor(project.id, ch.id))}
+                      >
+                        Éditer &amp; prix
+                        <ArrowRight size={14} aria-hidden="true" />
+                      </a>
                     </div>
-
-                    <a
-                      href={studioChapterEditorPath(project.id, ch.id)}
-                      className="btn-secondary studio-card-btn"
-                      onClick={(e) => followInternalLink(e, () => onOpenChapterEditor(project.id, ch.id))}
-                    >
-                      Éditer les planches
-                      <ArrowRight size={14} aria-hidden="true" />
-                    </a>
-                  </div>
-                </article>
-              ))}
+                  </article>
+                )
+              })}
             </div>
           </div>
         </div>

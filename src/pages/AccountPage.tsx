@@ -11,11 +11,11 @@ import {
 } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import type { Work } from '../data/demoWorks'
-import { formatWorkPrice, type Currency } from '../data/i18n'
-import { getCadenceLabel } from '../data/studioTypes'
-import type { ActiveSubscription, UserProfile } from '../lib/n2Api'
+import { formatChapterPrice, type Currency } from '../data/i18n'
+import type { PurchasedChapterRecord, UserProfile } from '../lib/n2Api'
 import {
   ADMIN_PATH,
+  chapterSalesPath,
   followInternalLink,
   STUDIO_HOME_PATH,
   workPath,
@@ -27,7 +27,7 @@ type AccountPageProps = {
   authReady: boolean
   profile: UserProfile | null
   works: Work[]
-  activeSubscriptions: ActiveSubscription[]
+  purchasedChapters: PurchasedChapterRecord[]
   back: BackTarget
   onSignIn: (email: string, password: string) => Promise<{ error: string | null }>
   onSignUp: (
@@ -37,11 +37,11 @@ type AccountPageProps = {
   ) => Promise<{ error: string | null; needsConfirmation?: boolean }>
   onSignOut: () => Promise<void>
   onSaveProfile: (patch: { displayName?: string; preferredCurrency?: Currency }) => Promise<{ error: string | null }>
-  onCancelSubscription: (workId: string) => Promise<{ ok: boolean; error: string | null }>
   onGoLibrary: () => void
   onGoStudio: () => void
   onGoAdmin: () => void
   onOpenWork: (work: Work) => void
+  onOpenChapterSales: (work: Work, chapterNumber: number) => void
 }
 
 export function AccountPage({
@@ -49,17 +49,17 @@ export function AccountPage({
   authReady,
   profile,
   works,
-  activeSubscriptions,
+  purchasedChapters,
   back,
   onSignIn,
   onSignUp,
   onSignOut,
   onSaveProfile,
-  onCancelSubscription,
   onGoLibrary,
   onGoStudio,
   onGoAdmin,
   onOpenWork,
+  onOpenChapterSales,
 }: AccountPageProps) {
   const [mode, setMode] = useState<'login' | 'signup'>('login')
   const [email, setEmail] = useState('')
@@ -70,8 +70,7 @@ export function AccountPage({
   const [notice, setNotice] = useState<string | null>(null)
 
   const [editName, setEditName] = useState(profile?.displayName ?? '')
-  const [editCurrency, setEditCurrency] = useState<Currency>(profile?.preferredCurrency ?? 'EUR')
-  const [cancellingId, setCancellingId] = useState<string | null>(null)
+  const [editCurrency, setEditCurrency] = useState<Currency>(profile?.preferredCurrency ?? 'XOF')
 
   const handleAuthSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -131,8 +130,8 @@ export function AccountPage({
           <h1>{profile ? `Bonjour, ${profile.displayName}` : 'Connexion & Compte'}</h1>
           <p>
             {profile
-              ? 'Votre bibliothèque, vos abonnements et vos brouillons créateur sont synchronisés en temps réel sur Supabase.'
-              : 'Connectez-vous ou créez un compte test pour synchroniser votre bibliothèque, tester les paiements sandbox et publier dans l’Espace Créateur.'}
+              ? 'Votre bibliothèque, vos chapitres achetés et vos séries créateur sont synchronisés en temps réel sur Supabase.'
+              : 'Connectez-vous ou créez un compte pour retrouver vos chapitres achetés, synchroniser votre bibliothèque et vendre vos BD chapitre par chapitre.'}
           </p>
         </div>
       </section>
@@ -274,7 +273,6 @@ export function AccountPage({
                   </div>
                 </div>
 
-                {/* QUICK SHORTCUTS */}
                 <div className="studio-work-card-actions">
                   <a
                     href="/bibliotheque"
@@ -304,7 +302,6 @@ export function AccountPage({
                   )}
                 </div>
 
-                {/* PROFILE SETTINGS */}
                 <form className="studio-page-card tc-form" onSubmit={(e) => void handleProfileSave(e)}>
                   <div className="studio-page-head">
                     <h2>Paramètres du profil</h2>
@@ -329,9 +326,9 @@ export function AccountPage({
                         value={editCurrency}
                         onChange={(e) => setEditCurrency(e.target.value as Currency)}
                       >
-                        <option value="EUR">EUR (€)</option>
-                        <option value="USD">USD ($)</option>
-                        <option value="XOF">XOF (F CFA)</option>
+                        <option value="XOF">F CFA (XOF)</option>
+                        <option value="EUR">Euro (€)</option>
+                        <option value="USD">Dollar ($)</option>
                       </select>
                     </div>
                   </div>
@@ -343,24 +340,35 @@ export function AccountPage({
                   </div>
                 </form>
 
-                {/* ACTIVE SUBSCRIPTIONS MANAGEMENT */}
-                <section className="studio-page-card" aria-label="Mes abonnements actifs">
+                {/* PURCHASED CHAPTERS HISTORY */}
+                <section className="studio-page-card" aria-label="Mes chapitres achetés">
                   <div className="studio-page-head">
-                    <h2>Mes abonnements lecteurs ({activeSubscriptions.length})</h2>
-                    <p>Retrouvez vos abonnements en cours, votre tarif bloqué et les éventuels préavis de révision tarifaire.</p>
+                    <h2>Mes chapitres achetés ({purchasedChapters.length})</h2>
+                    <p>Chaque chapitre acheté reste accessible à vie dans votre compte lecteur.</p>
                   </div>
 
-                  {activeSubscriptions.length === 0 ? (
-                    <p className="studio-empty-inline">Aucun abonnement actif pour le moment.</p>
+                  {purchasedChapters.length === 0 ? (
+                    <p className="studio-empty-inline">Aucun chapitre acheté pour le moment.</p>
                   ) : (
                     <div className="studio-revision-list">
-                      {activeSubscriptions.map((sub) => {
-                        const work = works.find((w) => w.id === sub.workId)
+                      {purchasedChapters.map((item) => {
+                        const work = works.find((w) => w.id === item.workId)
+                        const ch = work?.customChapters?.find((c) => c.id === item.chapterId)
                         return (
-                          <div key={sub.id} className="studio-revision-item">
+                          <div key={item.id} className="studio-revision-item">
                             <div className="studio-revision-top">
                               <strong>
-                                {work ? (
+                                {work && ch ? (
+                                  <a
+                                    href={chapterSalesPath(work, ch.chapterNumber)}
+                                    style={{ textDecoration: 'none' }}
+                                    onClick={(e) =>
+                                      followInternalLink(e, () => onOpenChapterSales(work, ch.chapterNumber))
+                                    }
+                                  >
+                                    {work.title} — CH.{String(ch.chapterNumber).padStart(2, '0')} ({ch.title})
+                                  </a>
+                                ) : work ? (
                                   <a
                                     href={workPath(work)}
                                     style={{ textDecoration: 'none' }}
@@ -369,35 +377,16 @@ export function AccountPage({
                                     {work.title}
                                   </a>
                                 ) : (
-                                  'Série Afrocomics'
+                                  'Chapitre Afrocomics'
                                 )}
                               </strong>
                               <span className="studio-pricing-mini">
-                                {formatWorkPrice(sub.lockedPriceEur)} / mois · {getCadenceLabel(sub.cadence)}
+                                {formatChapterPrice(item.amountMinor, item.currency)}
                               </span>
                             </div>
-                            {sub.pendingPriceEur != null && sub.pendingPriceEffectiveAt && (
-                              <p className="studio-revision-reason">
-                                Préavis 30 jours : nouveau tarif de {formatWorkPrice(sub.pendingPriceEur)} / mois prévu le{' '}
-                                {new Intl.DateTimeFormat('fr-FR').format(new Date(sub.pendingPriceEffectiveAt))}.
-                              </p>
-                            )}
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                              <span className="studio-revision-policy">
-                                Période jusqu’au {new Intl.DateTimeFormat('fr-FR').format(new Date(sub.currentPeriodEnd))}
-                              </span>
-                              <button
-                                type="button"
-                                className="btn-ghost studio-danger-btn studio-confirm-mini"
-                                disabled={cancellingId === sub.workId}
-                                onClick={() => {
-                                  setCancellingId(sub.workId)
-                                  void onCancelSubscription(sub.workId).finally(() => setCancellingId(null))
-                                }}
-                              >
-                                {cancellingId === sub.workId ? 'Résiliation…' : 'Résilier'}
-                              </button>
-                            </div>
+                            <span className="studio-revision-policy">
+                              Acheté le {new Intl.DateTimeFormat('fr-FR').format(new Date(item.paidAt))} · Accès permanent
+                            </span>
                           </div>
                         )
                       })}

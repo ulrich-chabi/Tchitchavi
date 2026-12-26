@@ -1,6 +1,6 @@
 import { BookOpen, CheckCircle2 } from 'lucide-react'
 import type { Work } from '../data/demoWorks'
-import { formatWorkPrice, uiCopy } from '../data/i18n'
+import { formatChapterPrice, uiCopy } from '../data/i18n'
 import { followInternalLink, genreClass, workPath } from '../lib/routing'
 
 type WorkCardProps = {
@@ -45,6 +45,13 @@ export function WorkCard({
 }: WorkCardProps) {
   const t = uiCopy
   const isFree = work.price <= 0
+  const baseAmount = work.startingPriceAmount ?? work.price
+  const baseCurrency = work.startingPriceCurrency ?? 'XOF'
+  const priceLabel = isFree
+    ? 'Gratuit'
+    : work.hasMultiplePrices
+      ? `Dès ${formatChapterPrice(baseAmount, baseCurrency)}`
+      : `${formatChapterPrice(baseAmount, baseCurrency)} / ch.`
 
   return (
     <a
@@ -89,11 +96,7 @@ export function WorkCard({
             {work.chapters} {work.chapters === 1 ? t.chapterSingular : t.chaptersWord}
           </span>
           <span className={`work-card-price ${isFree ? 'is-free' : ''}`}>
-            {isFree
-              ? formatWorkPrice(0)
-              : work.pricingModel === 'subscription'
-                ? `${formatWorkPrice(work.price)}/mois`
-                : formatWorkPrice(work.price)}
+            {priceLabel}
           </span>
         </div>
       </div>

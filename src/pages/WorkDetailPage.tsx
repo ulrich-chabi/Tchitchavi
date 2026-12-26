@@ -1,10 +1,27 @@
-import { ArrowLeft, BookOpen, CalendarClock, CheckCircle2, Heart, Layers, Lock, ShieldCheck, ShoppingBag } from 'lucide-react'
-import type { CSSProperties } from 'react'
+import {
+  ArrowLeft,
+  BookOpen,
+  Check,
+  Copy,
+  Eye,
+  Heart,
+  Layers,
+  Lock,
+  ShieldCheck,
+  ShoppingBag,
+} from 'lucide-react'
+import { useState, type CSSProperties } from 'react'
 import { WorkCard, WorkCoverVisual } from '../components/WorkCard'
-import type { Creator, Work } from '../data/demoWorks'
-import { formatWorkPrice, uiCopy } from '../data/i18n'
-import { getCadenceLabel } from '../data/studioTypes'
-import { creatorPath, followInternalLink, genreClass, type BackTarget } from '../lib/routing'
+import type { Creator, CustomChapterData, Work } from '../data/demoWorks'
+import { formatChapterPrice, uiCopy, type Currency } from '../data/i18n'
+import {
+  chapterSalesPath,
+  chapterShareUrl,
+  creatorPath,
+  followInternalLink,
+  genreClass,
+  type BackTarget,
+} from '../lib/routing'
 import type { ReadingProgressEntry } from '../state/useLibraryState'
 
 type WorkDetailPageProps = {
@@ -12,12 +29,14 @@ type WorkDetailPageProps = {
   allWorks: Work[]
   creators: Creator[]
   isFavorite: boolean
-  isUnlocked: boolean
   unlockedIds: string[]
+  unlockedChapterIds: string[]
+  displayCurrency?: Currency
   progress?: ReadingProgressEntry
   back: BackTarget
   onOpenReader: (work: Work, startPage?: number, chapterIndex?: number) => void
-  onOpenCheckout: (work: Work) => void
+  onOpenChapterCheckout: (work: Work, chapter: CustomChapterData) => void
+  onOpenChapterSales: (work: Work, chapterNumber: number) => void
   onToggleFavorite: (workId: string) => void
   onOpenCreator: (name: string) => void
   onOpenWork: (work: Work) => void
@@ -28,52 +47,59 @@ export function WorkDetailPage({
   allWorks,
   creators,
   isFavorite,
-  isUnlocked,
   unlockedIds,
+  unlockedChapterIds,
+  displayCurrency,
   progress,
   back,
   onOpenReader,
-  onOpenCheckout,
+  onOpenChapterCheckout,
+  onOpenChapterSales,
   onToggleFavorite,
   onOpenCreator,
   onOpenWork,
 }: WorkDetailPageProps) {
   const t = uiCopy
+  const [copiedChapterId, setCopiedChapterId] = useState<string | null>(null)
   const creatorObj = creators.find((c) => c.name === work.creator)
-  const isFree = work.price <= 0
-  const hasFullAccess = isFree || isUnlocked
 
   const sameGenre = allWorks.filter((item) => item.id !== work.id && item.genre === work.genre)
   const fallbackOthers = allWorks.filter((item) => item.id !== work.id && item.genre !== work.genre)
   const similarWorks = [...sameGenre, ...fallbackOthers].slice(0, 4)
 
-  const chapterRows = work.customChapters && work.customChapters.length > 0
-    ? work.customChapters.map((ch, index) => {
-        const isChapterFree = isFree || ch.isFree
-        return {
-          num: index + 1,
-          chapterIndex: index,
-          isChapterFree,
-          canRead: isChapterFree || hasFullAccess,
-          title: ch.title,
-        }
-      })
-    : Array.from({ length: Math.min(Math.max(work.chapters, 1), 8) }, (_, index) => {
-        const num = index + 1
-        const isChapterFree = isFree || num === 1
-        return {
-          num,
-          chapterIndex: index,
-          isChapterFree,
-          canRead: isChapterFree || hasFullAccess,
-          title:
-            work.chapters === 1
-              ? 'Récit complet'
-              : num === 1
-                ? 'Chapitre 1 — Ouverture'
-                : `Chapitre ${num}`,
-        }
-      })
+  const chapters: CustomChapterData[] =
+    work.customChapters && work.customChapters.length > 0
+      ? work.customChapters
+      : Array.from({ length: Math.min(Math.max(work.chapters, 1), 8) }, (_, index) => {
+          const num = index + 1
+          const isFree = work.price <= 0 || num === 1
+          return {
+            id: `${work.id}-ch-${num}`,
+            chapterNumber: num,
+            title: num === 1 ? 'Chapitre 1 — Ouverture' : `Chapitre ${num}`,
+            isFree,
+            priceAmount: isFree ? 0 : work.startingPriceAmount ?? work.price,
+            priceCurrency: work.startingPriceCurrency ?? 'XOF',
+            freePreviewPages: isFree ? 0 : 2,
+            plates: [],
+          }
+        })
+
+  const firstChapter = chapters[0]
+  const firstIsOwned = Boolean(
+    firstChapter && (firstChapter.isFree || firstChapter.priceAmount <= 0 || unlockedChapterIds.includes(firstChapter.id)),
+  )
+  const isWholeWorkFree = chapters.every((c) => c.isFree || c.priceAmount <= 0)
+
+  const handleCopyChapterUrl = async (ch: CustomChapterData) => {
+    try {
+      await navigator.clipboard.writeText(chapterShareUrl(work, ch.chapterNumber))
+      setCopiedChapterId(ch.id)
+      window.setTimeout(() => setCopiedChapterId((curr) => (curr === ch.id ? null : curr)), 2200)
+    } catch {
+      // Ignore clipboard restriction
+    }
+  }
 
   return (
     <div style={{ paddingBottom: 72 }}>
@@ -110,7 +136,7 @@ export function WorkDetailPage({
             <div className="detail-info">
               <div className="hero-badges">
                 <span className={genreClass(work.genre)}>{work.genre}</span>
-                {isFree && <span className="work-card-unlocked-badge">{t.freeBadge}</span>}
+                {isWholeWorkFree && <span className="work-card-unlocked-badge">{t.freeBadge}</span>}
                 {work.is_demo && <span className="demo-stamp">{t.demoTag}</span>}
               </div>
 
@@ -121,9 +147,9 @@ export function WorkDetailPage({
                 className="detail-creator-chip"
                 onClick={(e) => followInternalLink(e, () => onOpenCreator(work.creator))}
               >
-                <span className="creator-avatar" aria-hidden="true">
+                <span className="detail-creator-dot" aria-hidden="true">
                   {creatorObj?.avatarArt ? (
-                    <img src={creatorObj.avatarArt} alt="" width={64} height={64} />
+                    <img src={creatorObj.avatarArt} alt="" width={26} height={26} />
                   ) : (
                     work.creator.slice(0, 1)
                   )}
@@ -138,7 +164,7 @@ export function WorkDetailPage({
               <div className="detail-stats">
                 <span className="detail-stat-item">
                   <Layers size={14} aria-hidden="true" />
-                  <strong>{work.chapters}</strong> {work.chapters === 1 ? t.chapterSingular : t.chaptersWord}
+                  <strong>{chapters.length}</strong> {chapters.length === 1 ? t.chapterSingular : t.chaptersWord}
                 </span>
                 <span className="detail-stat-item">
                   <BookOpen size={14} aria-hidden="true" />
@@ -150,54 +176,58 @@ export function WorkDetailPage({
                     <strong>{t.workVerifiedLabel}</strong>
                   </span>
                 )}
-                {work.pricingModel === 'subscription' && work.price > 0 && (
-                  <span className="detail-stat-item detail-stat-item--sub">
-                    <CalendarClock size={14} aria-hidden="true" />
-                    <strong>Abonnement · {getCadenceLabel(work.subscriptionCadence)}</strong>
-                  </span>
-                )}
               </div>
 
-              {/* Clean Action Panel — ZERO payment methods listed prematurely! */}
+              {/* Action Panel — 100 % Chapter-by-Chapter */}
               <div className="detail-action-panel">
                 <div className="detail-action-row">
-                  <button
-                    type="button"
-                    className="btn-primary"
-                    onClick={() =>
-                      onOpenReader(
-                        work,
-                        progress?.page ?? 1,
-                        progress ? Math.max(0, progress.chapter - 1) : 0,
-                      )
-                    }
-                  >
-                    <BookOpen size={17} aria-hidden="true" />
-                    {progress && progress.page > 1
-                      ? `${t.resumeAtPage} ${progress.page}`
-                      : hasFullAccess
-                        ? t.heroReadNow
-                        : t.heroReadPreview}
-                  </button>
-
-                  {!isFree &&
-                    (isUnlocked ? (
-                      <span className="btn-secondary" style={{ cursor: 'default', borderColor: 'rgba(30, 210, 160, 0.5)' }}>
-                        <CheckCircle2 size={17} style={{ color: '#1ED2A0' }} aria-hidden="true" />
-                        {t.alreadyUnlocked}
-                      </span>
-                    ) : (
+                  {progress && progress.page > 1 ? (
+                    <button
+                      type="button"
+                      className="btn-primary"
+                      onClick={() => {
+                        const resumeIdx = Math.max(
+                          0,
+                          chapters.findIndex((c) => c.chapterNumber === progress.chapter),
+                        )
+                        onOpenReader(work, progress.page, resumeIdx)
+                      }}
+                    >
+                      <BookOpen size={17} aria-hidden="true" />
+                      {t.resumeAtPage} {progress.page} (Ch. {progress.chapter})
+                    </button>
+                  ) : firstIsOwned ? (
+                    <button
+                      type="button"
+                      className="btn-primary"
+                      onClick={() => onOpenReader(work, 1, 0)}
+                    >
+                      <BookOpen size={17} aria-hidden="true" />
+                      Lire le Chapitre 1
+                    </button>
+                  ) : firstChapter ? (
+                    <>
                       <button
                         type="button"
-                        className="btn-gold"
-                        onClick={() => onOpenCheckout(work)}
+                        className="btn-primary"
+                        onClick={() => onOpenChapterCheckout(work, firstChapter)}
                       >
                         <ShoppingBag size={17} aria-hidden="true" />
-                        {work.pricingModel === 'subscription'
-                          ? `${t.subscribeWork} · ${formatWorkPrice(work.price)} / mois`
-                          : `${t.buyWork} · ${formatWorkPrice(work.price)}`}
+                        Acheter Ch. 1 ·{' '}
+                        {formatChapterPrice(firstChapter.priceAmount, firstChapter.priceCurrency, displayCurrency)}
                       </button>
-                    ))}
+                      {firstChapter.freePreviewPages > 0 && (
+                        <button
+                          type="button"
+                          className="btn-secondary"
+                          onClick={() => onOpenReader(work, 1, 0)}
+                        >
+                          <Eye size={17} aria-hidden="true" />
+                          Aperçu gratuit ({firstChapter.freePreviewPages} planches)
+                        </button>
+                      )}
+                    </>
+                  ) : null}
 
                   <button
                     type="button"
@@ -220,7 +250,7 @@ export function WorkDetailPage({
         </div>
       </section>
 
-      {/* CHAPTERS LIST */}
+      {/* CHAPTERS LIST (EACH WITH ITS OWN PRICE & DIRECT SALES PAGE) */}
       <section className="tc-section tc-section--compact">
         <div className="tc-container">
           <div className="section-header" style={{ marginBottom: 20 }}>
@@ -231,52 +261,92 @@ export function WorkDetailPage({
           </div>
 
           <div className="chapters-list">
-            {chapterRows.map((ch) => (
-              <div key={ch.num} className="chapter-row">
-                <div className="chapter-row-left">
-                  <span className="chapter-num">CH.{String(ch.num).padStart(2, '0')}</span>
-                  <div className="chapter-title-wrap">
-                    <strong>{ch.title}</strong>
+            {chapters.map((ch, idx) => {
+              const isChapterFree = ch.isFree || ch.priceAmount <= 0
+              const isChapterOwned = isChapterFree || unlockedChapterIds.includes(ch.id)
+              const priceLabel = formatChapterPrice(ch.priceAmount, ch.priceCurrency, displayCurrency)
+              const isCopied = copiedChapterId === ch.id
+
+              return (
+                <div key={ch.id} className="chapter-row">
+                  <div className="chapter-row-left">
+                    <span className="chapter-num">CH.{String(ch.chapterNumber).padStart(2, '0')}</span>
+                    <div className="chapter-title-wrap">
+                      <strong>
+                        <a
+                          href={chapterSalesPath(work, ch.chapterNumber)}
+                          style={{ textDecoration: 'none', color: 'inherit' }}
+                          onClick={(e) => followInternalLink(e, () => onOpenChapterSales(work, ch.chapterNumber))}
+                        >
+                          {ch.title}
+                        </a>
+                      </strong>
+                      {!isChapterOwned && ch.freePreviewPages > 0 && (
+                        <span style={{ display: 'block', fontSize: 12, color: 'var(--ink-muted)' }}>
+                          Aperçu gratuit de {ch.freePreviewPages} planches inclus
+                        </span>
+                      )}
+                    </div>
                   </div>
-                </div>
 
-                <div className="chapter-row-right">
-                  {ch.isChapterFree ? (
-                    <span className="chapter-badge-free">{t.freeChapterBadge}</span>
-                  ) : hasFullAccess ? (
-                    <span className="chapter-badge-free">{t.unlockedChapterBadge}</span>
-                  ) : (
-                    <span className="chapter-badge-locked">
-                      <Lock size={12} aria-hidden="true" />
-                      {t.lockedChapterBadge}
-                    </span>
-                  )}
+                  <div className="chapter-row-right">
+                    {isChapterFree ? (
+                      <span className="chapter-badge-free">{t.freeChapterBadge}</span>
+                    ) : isChapterOwned ? (
+                      <span className="chapter-badge-free">{t.unlockedChapterBadge}</span>
+                    ) : (
+                      <span className="chapter-badge-locked">
+                        <Lock size={12} aria-hidden="true" />
+                        {priceLabel}
+                      </span>
+                    )}
 
-                  {ch.canRead ? (
-                    <button
-                      type="button"
-                      className="btn-secondary"
-                      aria-label={`Lire le chapitre ${ch.num} — ${ch.title}`}
-                      style={{ minHeight: 38, padding: '0 16px', fontSize: 13 }}
-                      onClick={() => onOpenReader(work, 1, ch.chapterIndex)}
-                    >
-                      {t.readNow}
-                    </button>
-                  ) : (
                     <button
                       type="button"
                       className="btn-ghost"
-                      style={{ minHeight: 38, padding: '0 16px', fontSize: 13 }}
-                      onClick={() => onOpenCheckout(work)}
+                      aria-label={`Copier le lien du chapitre ${ch.chapterNumber}`}
+                      style={{ minHeight: 38, padding: '0 10px', fontSize: 12 }}
+                      onClick={() => void handleCopyChapterUrl(ch)}
                     >
-                      {work.pricingModel === 'subscription'
-                        ? `${formatWorkPrice(work.price)}/mois`
-                        : formatWorkPrice(work.price)}
+                      {isCopied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
                     </button>
-                  )}
+
+                    {isChapterOwned ? (
+                      <button
+                        type="button"
+                        className="btn-secondary"
+                        aria-label={`Lire le chapitre ${ch.chapterNumber} — ${ch.title}`}
+                        style={{ minHeight: 38, padding: '0 16px', fontSize: 13 }}
+                        onClick={() => onOpenReader(work, 1, idx)}
+                      >
+                        {t.readNow}
+                      </button>
+                    ) : (
+                      <>
+                        {ch.freePreviewPages > 0 && (
+                          <button
+                            type="button"
+                            className="btn-ghost"
+                            style={{ minHeight: 38, padding: '0 12px', fontSize: 13 }}
+                            onClick={() => onOpenReader(work, 1, idx)}
+                          >
+                            Aperçu
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className="btn-primary"
+                          style={{ minHeight: 38, padding: '0 16px', fontSize: 13 }}
+                          onClick={() => onOpenChapterCheckout(work, ch)}
+                        >
+                          Acheter
+                        </button>
+                      </>
+                    )}
+                  </div>
                 </div>
-              </div>
-            ))}
+              )
+            })}
           </div>
         </div>
       </section>

@@ -1,3 +1,5 @@
+import type { Currency } from './i18n'
+
 export type Creator = {
   id: string
   name: string
@@ -10,14 +12,18 @@ export type Creator = {
   is_demo: boolean
 }
 
-export type PricingModel = 'free' | 'purchase' | 'subscription'
-export type SubscriptionCadence = 'unlimited' | 'daily-1' | 'weekly-3' | 'weekly-1'
+export type PricingModel = 'free' | 'purchase'
 
 export type CustomChapterData = {
   id: string
-  chapterNumber?: number
+  chapterNumber: number
   title: string
+  summary?: string
   isFree: boolean
+  priceAmount: number // whole XOF or minor cents for EUR/USD
+  priceCurrency: Currency
+  freePreviewPages: number
+  plateCount?: number
   plates: string[]
 }
 
@@ -31,9 +37,11 @@ export type Work = {
   genre: string
   format: string
   language: string
-  price: number // EUR float (0 for free, one-time EUR or monthly EUR for subscription)
+  price: number // Normalized XOF integer of lowest paid chapter (0 if all chapters free) — used for sorting/filtering
+  startingPriceAmount?: number // Stored minor amount in startingPriceCurrency
+  startingPriceCurrency?: Currency
+  hasMultiplePrices?: boolean
   pricingModel?: PricingModel
-  subscriptionCadence?: SubscriptionCadence
   chapters: number
   pages: number
   description: string
@@ -165,23 +173,25 @@ export const demoCreators: Creator[] = [
 ]
 
 // 100% illustrated catalogue — every single work has bespoke high-res artwork.
-// Includes Free titles (0) and Paid titles with shared price tiers to test alphabetical tie-breaking.
+// Chapter-by-chapter XOF fallback pricing matching the live N2 Supabase seed.
 export const demoWorks: Work[] = [
   {
     id: 'demo-work-01',
+    slug: 'les-jardins-de-niani',
     title: 'Les Jardins de Niani',
     creator: 'Nafi Sarr',
     country: 'Sénégal',
     genre: 'Science-fiction',
     format: 'Série',
     language: 'Français',
-    price: 2.99,
-    chapters: 12,
-    pages: 64,
+    price: 1500,
+    startingPriceAmount: 1500,
+    startingPriceCurrency: 'XOF',
+    hasMultiplePrices: true,
+    chapters: 3,
+    pages: 9,
     description: 'Dans une métropole balayée par les vents rouges, Aya découvre que les jardins suspendus gardent une mémoire vivante.',
     longDescription: 'Aya découvre que les jardins suspendus bioluminescents de sa ville conservent la mémoire de ceux qui y ont vécu. Quand des drones menacent le grand baobab céleste, elle doit réveiller la voix des racines.',
-    descriptionEn: 'In a red-wind metropolis, Aya discovers that the hanging sky-gardens hold a living memory.',
-    longDescriptionEn: 'Aya discovers that her city’s bioluminescent hanging gardens hold the living memories of everyone who ever lived there. When corporate drones threaten the grand sky-baobab, she must awaken the voice of the roots.',
     art: 'coral',
     mark: '✳',
     coverImage: '/artworks/cover-niani.jpg',
@@ -191,25 +201,26 @@ export const demoWorks: Work[] = [
     popularityRank: 1,
     featured: true,
     reader_effect: 'fade',
-    pricingModel: 'subscription',
-    subscriptionCadence: 'daily-1',
+    pricingModel: 'purchase',
     verifiedByWebLabel: true,
   },
   {
     id: 'demo-work-02',
+    slug: 'le-tambour-des-etoiles',
     title: 'Le Tambour des étoiles',
     creator: 'Kofi Armah',
     country: 'Ghana',
     genre: 'Fantasy',
     format: 'Série',
     language: 'Français · English',
-    price: 3.99,
-    chapters: 14,
-    pages: 96,
+    price: 1700,
+    startingPriceAmount: 1700,
+    startingPriceCurrency: 'XOF',
+    hasMultiplePrices: true,
+    chapters: 3,
+    pages: 9,
     description: 'Un jeune artisan frappe un tambour ancien qui embrase la nuit de constellations vivantes.',
     longDescription: 'Quand un tambour ancien resurgit dans l’atelier de Kweku, la nuit s’embrase de constellations dorées. Chaque rythme ouvre un passage vers un royaume céleste oublié.',
-    descriptionEn: 'A young artisan strikes an ancient talking drum that ignites the night with living constellations.',
-    longDescriptionEn: 'When an ancient drum resurfaces in Kweku’s workshop, the night ignites with luminous golden constellations. Every rhythm opens a gateway toward a forgotten celestial kingdom.',
     art: 'indigo',
     mark: '◉',
     coverImage: '/artworks/cover-tambour.jpg',
@@ -224,6 +235,7 @@ export const demoWorks: Work[] = [
   },
   {
     id: 'demo-work-03',
+    slug: 'sable-et-lumiere',
     title: 'Sable et lumière',
     creator: 'Amara Diop',
     country: 'Bénin',
@@ -231,12 +243,12 @@ export const demoWorks: Work[] = [
     format: 'Récit complet',
     language: 'Français',
     price: 0,
+    startingPriceAmount: 0,
+    startingPriceCurrency: 'XOF',
     chapters: 1,
-    pages: 54,
+    pages: 3,
     description: 'Sur les eaux dorées de la lagune, deux sœurs suivent une carte lumineuse cachée dans un vieux portrait.',
     longDescription: 'Awa et Fanta pensent connaître chaque chenal et chaque maison sur pilotis de leur lagune. Une carte mystérieuse les entraîne pourtant dans une chasse au trésor qui révèle le secret de leur grand-mère.',
-    descriptionEn: 'Across golden lagoon waters, two sisters follow a glowing map hidden inside an old portrait.',
-    longDescriptionEn: 'Awa and Fanta thought they knew every waterway and stilt house on their lagoon. An unexpected glowing map leads them on a sunlit adventure uncovering their grandmother’s long-kept secret.',
     art: 'sand',
     mark: '◇',
     coverImage: '/artworks/cover-sable.jpg',
@@ -251,19 +263,21 @@ export const demoWorks: Work[] = [
   },
   {
     id: 'demo-work-04',
+    slug: 'la-gardienne-du-marche',
     title: 'La Gardienne du marché',
     creator: 'Zuri Nwosu',
     country: 'Nigeria',
     genre: 'Action',
     format: 'Série',
     language: 'English · Français',
-    price: 4.99,
-    chapters: 10,
-    pages: 82,
+    price: 1000,
+    startingPriceAmount: 1000,
+    startingPriceCurrency: 'XOF',
+    hasMultiplePrices: true,
+    chapters: 3,
+    pages: 9,
     description: 'À la tombée de la nuit, une étudiante protège les allées du marché grâce à ses gantelets d’énergie.',
     longDescription: 'Chaque soir, Ada bondit au-dessus des allées illuminées pour repousser des créatures d’ombre invisibles aux passants. Le jour où son pouvoir attire des chasseurs rivaux, elle doit choisir son camp.',
-    descriptionEn: 'After nightfall, a student protects the glowing street market with kinetic energy gauntlets.',
-    longDescriptionEn: 'Every night, Ada leaps across neon-lit market aisles to fend off shadow beasts invisible to passersby. When her power attracts rival hunters, she must decide who deserves to learn her secret.',
     art: 'green',
     mark: '✹',
     coverImage: '/artworks/cover-gardienne.jpg',
@@ -278,19 +292,21 @@ export const demoWorks: Work[] = [
   },
   {
     id: 'demo-work-05',
+    slug: 'kora-contre-l-orage',
     title: 'Kora contre l’orage',
     creator: 'Nafi Sarr',
     country: 'Sénégal',
     genre: 'Action',
     format: 'Série',
     language: 'Français',
-    price: 2.99,
-    chapters: 16,
-    pages: 72,
+    price: 1500,
+    startingPriceAmount: 1500,
+    startingPriceCurrency: 'XOF',
+    hasMultiplePrices: true,
+    chapters: 3,
+    pages: 9,
     description: 'Kora façonne les sons et la foudre en boucliers géométriques au-dessus des falaises.',
     longDescription: 'Chaque fréquence dessine une arme de lumière autour de Kora. Lorsqu’une tempête colossale menace d’engloutir la côte, elle devient le seul rempart de sa ville.',
-    descriptionEn: 'Kora shapes soundwaves and lightning into geometric shields above the coastal cliffs.',
-    longDescriptionEn: 'Every frequency weaves a luminous weapon around Kora. When a colossal violet storm threatens to swallow the coastal city, she becomes its only line of defense.',
     art: 'storm',
     mark: 'ϟ',
     coverImage: '/artworks/cover-kora.jpg',
@@ -300,25 +316,25 @@ export const demoWorks: Work[] = [
     popularityRank: 5,
     featured: true,
     reader_effect: 'slide',
-    pricingModel: 'subscription',
-    subscriptionCadence: 'unlimited',
+    pricingModel: 'purchase',
     verifiedByWebLabel: true,
   },
   {
     id: 'demo-work-06',
+    slug: 'le-palais-des-reflets',
     title: 'Le Palais des reflets',
     creator: 'Sira Diallo',
     country: 'Bénin',
     genre: 'Fantasy',
     format: 'Récit complet',
     language: 'Français',
-    price: 3.99,
+    price: 0,
+    startingPriceAmount: 0,
+    startingPriceCurrency: 'XOF',
     chapters: 1,
-    pages: 68,
+    pages: 3,
     description: 'Dans une galerie de miroirs anciens, chaque reflet ouvre sur un autre destin.',
     longDescription: 'En franchissant les portes scellées du vieux palais, Nènè découvre des miroirs de bronze ouvrant sur des mondes parallèles. Un seul chemin ramène chez elle — mais lequel mérite d’exister ?',
-    descriptionEn: 'Inside an ancient hall of mirrors, every reflection opens onto another destiny.',
-    longDescriptionEn: 'Stepping behind the sealed doors of the old palace, Nènè discovers bronze mirrors opening onto parallel realms. Only one path leads home—yet which world deserves to become real?',
     art: 'silver',
     mark: '◇',
     coverImage: '/artworks/cover-palais.jpg',
@@ -328,24 +344,26 @@ export const demoWorks: Work[] = [
     popularityRank: 6,
     featured: false,
     reader_effect: 'none',
-    pricingModel: 'purchase',
+    pricingModel: 'free',
     verifiedByWebLabel: true,
   },
   {
     id: 'demo-work-07',
+    slug: 'apres-le-dernier-train',
     title: 'Après le dernier train',
     creator: 'Tunde Okafor',
     country: 'Nigeria',
     genre: 'Science-fiction',
     format: 'Série',
     language: 'English',
-    price: 4.99,
-    chapters: 7,
-    pages: 58,
+    price: 1500,
+    startingPriceAmount: 1500,
+    startingPriceCurrency: 'XOF',
+    hasMultiplePrices: true,
+    chapters: 3,
+    pages: 9,
     description: 'Dans une mégapole suspendue sous la pluie néon, un train fantôme traverse les nuages sans conducteur.',
     longDescription: 'Sola monte à bord du dernier maglev de minuit pour retrouver son frère disparu. Chaque station dévoile un étage interdit de la métropole et un indice explosif.',
-    descriptionEn: 'In a rain-slicked suspended megacity, a driverless maglev train races through the midnight clouds.',
-    longDescriptionEn: 'Sola boards the last midnight train to track down his missing brother. Each station reveals a hidden tier of the neon metropolis and an explosive clue.',
     art: 'blue',
     mark: '↟',
     coverImage: '/artworks/cover-train.jpg',
@@ -360,19 +378,21 @@ export const demoWorks: Work[] = [
   },
   {
     id: 'demo-work-08',
+    slug: 'le-carnaval-des-ombres',
     title: 'Le Carnaval des ombres',
     creator: 'Aïcha Kaboré',
     country: 'Burkina Faso',
     genre: 'Fantasy',
     format: 'Série',
     language: 'Français',
-    price: 4.99,
-    chapters: 9,
-    pages: 76,
+    price: 1500,
+    startingPriceAmount: 1500,
+    startingPriceCurrency: 'XOF',
+    hasMultiplePrices: true,
+    chapters: 3,
+    pages: 9,
     description: 'Pendant la nuit des lanternes, les masques du carnaval libèrent des esprits d’encre et d’or.',
     longDescription: 'Kadi remarque que son ombre ne lui obéit plus. Lanterne au poing, elle plonge au cœur d’une fête féerique où chaque masque dissimule une créature prête à négocier son nom.',
-    descriptionEn: 'During the night of lanterns, ceremonial carnival masks awaken spirits of ink and molten gold.',
-    longDescriptionEn: 'Kadi notices her shadow no longer obeys her steps. Lantern in hand, she plunges into a nocturnal festival where every mask conceals a living creature ready to bargain for her name.',
     art: 'plum',
     mark: '◈',
     coverImage: '/artworks/cover-carnaval.jpg',
@@ -387,6 +407,7 @@ export const demoWorks: Work[] = [
   },
   {
     id: 'demo-work-09',
+    slug: 'gombo-galaxy',
     title: 'Gombo Galaxy',
     creator: 'Zuri Nwosu',
     country: 'Nigeria',
@@ -394,12 +415,12 @@ export const demoWorks: Work[] = [
     format: 'Série',
     language: 'English',
     price: 0,
-    chapters: 18,
-    pages: 52,
+    startingPriceAmount: 0,
+    startingPriceCurrency: 'XOF',
+    chapters: 3,
+    pages: 9,
     description: 'Une cheffe intrépide sert une cuisine cosmique explosive aux voyageurs de toute la galaxie.',
     longDescription: 'À bord de sa cantine orbitale, Bisi enflamme son wok pour impressionner les gourmets de toute la galaxie. L’arrivée d’un critique intergalactique redouté transforme son service en chaos hilarant.',
-    descriptionEn: 'A fearless orbital diner chef serves explosive cosmic cuisine to travelers across the galaxy.',
-    longDescriptionEn: 'Aboard her neon space kitchen, Bisi fires up her wok to wow intergalactic diners. The sudden arrival of a feared cosmic food critic turns dinner service into hilarious chaos.',
     art: 'lime',
     mark: '✳',
     coverImage: '/artworks/cover-gombo.jpg',
@@ -414,19 +435,21 @@ export const demoWorks: Work[] = [
   },
   {
     id: 'demo-work-10',
+    slug: 'l-atelier-des-nuages',
     title: 'L’Atelier des nuages',
     creator: 'Idrissa Traoré',
     country: 'Niger',
     genre: 'Fantasy',
     format: 'Série',
     language: 'Français',
-    price: 2.49,
-    chapters: 11,
-    pages: 66,
+    price: 1500,
+    startingPriceAmount: 1500,
+    startingPriceCurrency: 'XOF',
+    hasMultiplePrices: true,
+    chapters: 3,
+    pages: 9,
     description: 'Au sommet des falaises dorées, un apprenti tisserand apprend à filer de vrais nuages de pluie.',
     longDescription: 'Dans une vallée assoiffée, Issa intègre l’atelier céleste de la dernière tisseuse de nuages. Il découvre bientôt que chaque fil doré exige un souvenir en échange.',
-    descriptionEn: 'Atop sunlit cliffs, a young weaver apprentice learns to spin living rainclouds.',
-    longDescriptionEn: 'In a thirsty valley, Issa apprentices under the last cloud weaver. He soon discovers that every glowing thread spun into the sky asks for a precious memory in return.',
     art: 'sky',
     mark: '☁',
     coverImage: '/artworks/cover-nuages.jpg',
@@ -436,25 +459,26 @@ export const demoWorks: Work[] = [
     popularityRank: 10,
     featured: false,
     reader_effect: 'fade',
-    pricingModel: 'subscription',
-    subscriptionCadence: 'weekly-3',
+    pricingModel: 'purchase',
     verifiedByWebLabel: true,
   },
   {
     id: 'demo-work-11',
+    slug: 'l-ete-des-lucioles',
     title: 'L’été des lucioles',
     creator: 'Lina Mensah',
     country: 'Côte d’Ivoire',
     genre: 'Romance',
     format: 'Série',
     language: 'Français · English',
-    price: 3.49,
-    chapters: 8,
-    pages: 56,
+    price: 1500,
+    startingPriceAmount: 1500,
+    startingPriceCurrency: 'XOF',
+    hasMultiplePrices: true,
+    chapters: 3,
+    pages: 9,
     description: 'Deux anciens amis d’enfance se retrouvent au crépuscule près d’un terrain de basket illuminé.',
     longDescription: 'De retour au quartier après des années d’absence, Aya retrouve Yao sous une pluie de lucioles dorées. Il a oublié leur promesse d’enfance, mais jamais son éclat de rire.',
-    descriptionEn: 'Two childhood friends reunite at twilight beside a glowing neighborhood basketball court.',
-    longDescriptionEn: 'Returning home after years away, Aya meets Yao beneath a drift of golden fireflies. He forgot their childhood promise—yet he still recognizes her laugh instantly.',
     art: 'pink',
     mark: '♡',
     coverImage: '/artworks/cover-lucioles.jpg',

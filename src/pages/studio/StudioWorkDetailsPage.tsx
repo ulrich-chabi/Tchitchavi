@@ -3,9 +3,9 @@ import { useState, type ChangeEvent } from 'react'
 import { StudioWorkHeader } from '../../components/StudioWorkHeader'
 import { COVER_PRESETS, type Work } from '../../data/demoWorks'
 import { GENRES } from '../../data/i18n'
-import { formatPricingSummary, validateCreatorPricing, type StudioProject, type StudioWorkStatus } from '../../data/studioTypes'
+import { formatWorkChaptersPriceSummary, type StudioProject, type StudioWorkStatus } from '../../data/studioTypes'
 import { isImageFile, readImageAsDataUrl } from '../../lib/imageResize'
-import { followInternalLink, studioWorkChaptersPath, studioWorkPricingPath } from '../../lib/routing'
+import { followInternalLink, studioWorkChaptersPath } from '../../lib/routing'
 
 type StudioWorkDetailsPageProps = {
   project: StudioProject
@@ -19,7 +19,6 @@ type StudioWorkDetailsPageProps = {
   onGoDashboard: () => void
   onGoDetails: (workId: string) => void
   onGoChapters: (workId: string) => void
-  onGoPricing: (workId: string) => void
   onOpenPublicWork: (work: Work) => void
   onOpenReader: (work: Work, startPage?: number) => void
 }
@@ -33,7 +32,6 @@ export function StudioWorkDetailsPage({
   onGoDashboard,
   onGoDetails,
   onGoChapters,
-  onGoPricing,
   onOpenPublicWork,
   onOpenReader,
 }: StudioWorkDetailsPageProps) {
@@ -63,11 +61,6 @@ export function StudioWorkDetailsPage({
       setFeedback({ kind: 'warn', text: 'Renseignez un titre et un nom de créateur avant de publier.' })
       return
     }
-    const priceCheck = validateCreatorPricing(project.pricingModel, project.price)
-    if (!priceCheck.valid) {
-      setFeedback({ kind: 'warn', text: priceCheck.reason ?? 'Vérifiez votre tarif dans la section Tarifs.' })
-      return
-    }
     const hasPlates = project.chapters.some((ch) => ch.plates.length > 0)
     if (!hasPlates) {
       setFeedback({
@@ -86,12 +79,12 @@ export function StudioWorkDetailsPage({
     if (res.status === 'pending_review' || desiredStatus === 'pending_review') {
       setFeedback({
         kind: 'ok',
-        text: 'Œuvre transmise à Web Label pour sa 1re validation unique ! Une fois approuvée, vos prochains chapitres et ajustements de prix paraîtront directement.',
+        text: 'Série transmise à Web Label pour sa 1re validation unique ! Une fois approuvée, vos prochains chapitres et liens de vente seront en ligne instantanément.',
       })
     } else {
       setFeedback({
         kind: 'ok',
-        text: 'Œuvre publiée en ligne ! Vous pouvez modifier ses tarifs ou ajouter des chapitres à tout moment.',
+        text: 'Série publiée en ligne ! Partagez dès maintenant le lien de vente de vos chapitres.',
       })
     }
   }
@@ -106,7 +99,6 @@ export function StudioWorkDetailsPage({
         onGoDashboard={onGoDashboard}
         onGoDetails={onGoDetails}
         onGoChapters={onGoChapters}
-        onGoPricing={onGoPricing}
         onPublishProject={() => void handlePublish()}
         onOpenWork={onOpenPublicWork}
         onOpenReader={onOpenReader}
@@ -160,15 +152,15 @@ export function StudioWorkDetailsPage({
 
           <div className="studio-page-card">
             <div className="studio-page-head">
-              <h2>Identité de l’œuvre</h2>
-              <p>Complétez les informations présentées aux lecteurs sur la fiche catalogue.</p>
+              <h2>Identité de la série</h2>
+              <p>Présentez votre univers aux lecteurs. Le prix et le lien de vente se règlent ensuite chapitre par chapitre.</p>
             </div>
 
             <div className="studio-details-grid">
               <div className="tc-form">
                 <div className="tc-form-row">
                   <div className="tc-field">
-                    <label htmlFor="studio-title">Titre de l’œuvre</label>
+                    <label htmlFor="studio-title">Titre de la série</label>
                     <input
                       id="studio-title"
                       name="title"
@@ -208,7 +200,7 @@ export function StudioWorkDetailsPage({
                 </div>
 
                 <div className="tc-field">
-                  <label htmlFor="studio-summary">Synopsis</label>
+                  <label htmlFor="studio-summary">Synopsis de la série</label>
                   <textarea
                     id="studio-summary"
                     name="summary"
@@ -227,15 +219,8 @@ export function StudioWorkDetailsPage({
                       className="btn-primary"
                       onClick={(e) => followInternalLink(e, () => onGoChapters(project.id))}
                     >
-                      Gérer les chapitres
+                      Gérer les chapitres, prix & liens de vente
                       <ArrowRight size={15} aria-hidden="true" />
-                    </a>
-                    <a
-                      href={studioWorkPricingPath(project.id)}
-                      className="btn-secondary"
-                      onClick={(e) => followInternalLink(e, () => onGoPricing(project.id))}
-                    >
-                      Configurer les tarifs
                     </a>
                   </div>
 
@@ -245,10 +230,10 @@ export function StudioWorkDetailsPage({
                         type="button"
                         className="btn-ghost"
                         onClick={() => {
-                          onUpdateProject(project.id, { status: 'draft' })
+                          void onUpdateProject(project.id, { status: 'draft' })
                           setFeedback({
                             kind: 'ok',
-                            text: 'Œuvre repassée en brouillon privé (retirée du catalogue public).',
+                            text: 'Série repassée en brouillon privé (retirée du catalogue public).',
                           })
                         }}
                       >
@@ -291,7 +276,7 @@ export function StudioWorkDetailsPage({
                           onClick={() => setConfirmDelete(true)}
                         >
                           <Trash2 size={15} aria-hidden="true" />
-                          Supprimer l’œuvre
+                          Supprimer la série
                         </button>
                       ))}
                   </div>
@@ -306,7 +291,7 @@ export function StudioWorkDetailsPage({
                     <span className="genre-pill genre-pill--default studio-live-badge">{project.genre}</span>
                   </div>
                   <div className="studio-live-card-body">
-                    <strong>{project.title.trim() || 'Titre de votre œuvre'}</strong>
+                    <strong>{project.title.trim() || 'Titre de votre série'}</strong>
                     <span>{project.creator.trim() || 'Votre nom d’auteur'}</span>
                     <div className="studio-live-card-meta">
                       <span>
@@ -314,7 +299,7 @@ export function StudioWorkDetailsPage({
                         {(publishedChaptersCount || project.chapters.length) === 1 ? 'chapitre' : 'chapitres'}
                       </span>
                       <strong className="work-card-price">
-                        {formatPricingSummary(project.pricingModel, project.price, project.subscriptionCadence).split(' · ')[0]}
+                        {formatWorkChaptersPriceSummary(project.chapters)}
                       </strong>
                     </div>
                   </div>
@@ -338,7 +323,7 @@ export function StudioWorkDetailsPage({
                     value={COVER_PRESETS.find((c) => c.src === project.coverImage)?.id ?? ''}
                     onChange={(e) => {
                       const found = COVER_PRESETS.find((c) => c.id === e.target.value)
-                      if (found) onUpdateProject(project.id, { coverImage: found.src, accentHex: found.accent })
+                      if (found) void onUpdateProject(project.id, { coverImage: found.src, accentHex: found.accent })
                     }}
                   >
                     <option value="" disabled>

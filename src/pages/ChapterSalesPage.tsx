@@ -1,0 +1,304 @@
+import {
+  ArrowLeft,
+  BookOpen,
+  Check,
+  CheckCircle2,
+  Copy,
+  Eye,
+  Layers,
+  Lock,
+  ShieldCheck,
+  ShoppingBag,
+} from 'lucide-react'
+import { useState, type CSSProperties } from 'react'
+import { WorkCoverVisual } from '../components/WorkCard'
+import type { CustomChapterData, Work } from '../data/demoWorks'
+import { formatChapterPrice, uiCopy, type Currency } from '../data/i18n'
+import {
+  chapterSalesPath,
+  chapterShareUrl,
+  creatorPath,
+  followInternalLink,
+  genreClass,
+  workPath,
+  type BackTarget,
+} from '../lib/routing'
+
+type ChapterSalesPageProps = {
+  work: Work
+  chapterNumber: number
+  unlockedChapterIds: string[]
+  displayCurrency?: Currency
+  back: BackTarget
+  onOpenReader: (work: Work, startPage?: number, chapterIndex?: number) => void
+  onOpenChapterCheckout: (work: Work, chapter: CustomChapterData) => void
+  onOpenWork: (work: Work) => void
+  onOpenChapterSales: (work: Work, chapterNumber: number) => void
+  onOpenCreator: (name: string) => void
+}
+
+export function ChapterSalesPage({
+  work,
+  chapterNumber,
+  unlockedChapterIds,
+  displayCurrency,
+  back,
+  onOpenReader,
+  onOpenChapterCheckout,
+  onOpenWork,
+  onOpenChapterSales,
+  onOpenCreator,
+}: ChapterSalesPageProps) {
+  const t = uiCopy
+  const [copied, setCopied] = useState(false)
+
+  const chapters = work.customChapters ?? []
+  const chapterIndex = Math.max(
+    0,
+    chapters.findIndex((c) => c.chapterNumber === chapterNumber),
+  )
+  const chapter: CustomChapterData = chapters[chapterIndex] ?? {
+    id: `${work.id}-ch-${chapterNumber}`,
+    chapterNumber,
+    title: `Chapitre ${chapterNumber}`,
+    summary: work.longDescription,
+    isFree: work.price <= 0,
+    priceAmount: work.startingPriceAmount ?? work.price,
+    priceCurrency: work.startingPriceCurrency ?? 'XOF',
+    freePreviewPages: 0,
+    plateCount: Math.max(1, Math.round(work.pages / Math.max(work.chapters, 1))),
+    plates: [],
+  }
+
+  const isFree = chapter.isFree || chapter.priceAmount <= 0
+  const isOwned = isFree || unlockedChapterIds.includes(chapter.id)
+  const priceLabel = isFree
+    ? 'Gratuit'
+    : formatChapterPrice(chapter.priceAmount, chapter.priceCurrency, displayCurrency)
+  const hasFreePreview = !isOwned && chapter.freePreviewPages > 0
+
+  const handleCopyShare = async () => {
+    const url = chapterShareUrl(work, chapter.chapterNumber)
+    try {
+      await navigator.clipboard.writeText(url)
+      setCopied(true)
+      window.setTimeout(() => setCopied(false), 2200)
+    } catch {
+      // Ignore clipboard restriction
+    }
+  }
+
+  return (
+    <div style={{ paddingBottom: 72 }}>
+      <section
+        className="detail-hero"
+        style={{ '--hero-accent': work.accentHex ?? '#FF5336' } as CSSProperties}
+      >
+        <div className="hero-backdrop" aria-hidden="true">
+          <img
+            className="hero-backdrop-img"
+            src={work.coverImage}
+            alt=""
+            width={720}
+            height={1080}
+          />
+          <div className="hero-backdrop-overlay" />
+        </div>
+
+        <div className="tc-container" style={{ position: 'relative', zIndex: 2 }}>
+          <a href={back.href} className="back-link" onClick={(e) => followInternalLink(e, back.onBack)}>
+            <ArrowLeft size={16} aria-hidden="true" />
+            {back.label}
+          </a>
+
+          <div className="detail-layout">
+            <div className="detail-cover-box">
+              <WorkCoverVisual work={work} priority />
+            </div>
+
+            <div className="detail-info">
+              <div className="hero-badges">
+                <span className="chapter-num" style={{ padding: '4px 10px', borderRadius: 999, background: 'var(--bg-card)', border: '1px solid var(--border-strong)' }}>
+                  CHAPITRE {String(chapter.chapterNumber).padStart(2, '0')}
+                </span>
+                <span className={genreClass(work.genre)}>{work.genre}</span>
+                {isFree && <span className="work-card-unlocked-badge">{t.freeBadge}</span>}
+                {!isFree && isOwned && (
+                  <span className="work-card-unlocked-badge">
+                    <CheckCircle2 size={11} aria-hidden="true" />
+                    {t.unlockedChapterBadge}
+                  </span>
+                )}
+              </div>
+
+              <h1>{chapter.title}</h1>
+
+              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
+                <a
+                  href={workPath(work)}
+                  className="detail-creator-chip"
+                  onClick={(e) => followInternalLink(e, () => onOpenWork(work))}
+                >
+                  Série : <strong>{work.title}</strong>
+                </a>
+                <a
+                  href={creatorPath(work.creator)}
+                  className="detail-creator-chip"
+                  onClick={(e) => followInternalLink(e, () => onOpenCreator(work.creator))}
+                >
+                  {t.byWord} <strong>{work.creator}</strong>
+                </a>
+              </div>
+
+              <p className="detail-synopsis">{chapter.summary?.trim() || work.longDescription}</p>
+
+              <div className="detail-stats">
+                <span className="detail-stat-item">
+                  <BookOpen size={14} aria-hidden="true" />
+                  <strong>{chapter.plateCount || Math.max(1, Math.round(work.pages / Math.max(work.chapters, 1)))}</strong>{' '}
+                  {t.pagesWord}
+                </span>
+                <span className="detail-stat-item">
+                  <Layers size={14} aria-hidden="true" />
+                  <strong>{priceLabel}</strong>
+                </span>
+                {work.verifiedByWebLabel && (
+                  <span className="detail-stat-item detail-stat-item--verified">
+                    <ShieldCheck size={14} aria-hidden="true" />
+                    <strong>{t.workVerifiedLabel}</strong>
+                  </span>
+                )}
+              </div>
+
+              <div className="detail-action-panel">
+                <div className="detail-action-row">
+                  {isOwned ? (
+                    <button
+                      type="button"
+                      className="btn-primary"
+                      onClick={() => onOpenReader(work, 1, chapterIndex)}
+                    >
+                      <BookOpen size={17} aria-hidden="true" />
+                      Lire ce chapitre maintenant
+                    </button>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        className="btn-primary"
+                        onClick={() => onOpenChapterCheckout(work, chapter)}
+                      >
+                        <ShoppingBag size={17} aria-hidden="true" />
+                        {t.buyChapter} · {priceLabel}
+                      </button>
+                      {hasFreePreview && (
+                        <button
+                          type="button"
+                          className="btn-secondary"
+                          onClick={() => onOpenReader(work, 1, chapterIndex)}
+                        >
+                          <Eye size={17} aria-hidden="true" />
+                          Aperçu gratuit ({chapter.freePreviewPages} planches)
+                        </button>
+                      )}
+                    </>
+                  )}
+
+                  <button type="button" className="btn-ghost" onClick={() => void handleCopyShare()}>
+                    {copied ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
+                    {copied ? 'Lien copié ✓' : 'Partager'}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* CONTINUITÉ DE LA SÉRIE */}
+      {chapters.length > 1 && (
+        <section className="tc-section tc-section--compact">
+          <div className="tc-container">
+            <div className="section-header" style={{ marginBottom: 20 }}>
+              <div>
+                <span className="section-kicker">CONTINUITÉ DE LA SÉRIE</span>
+                <h2>Tous les chapitres de {work.title}</h2>
+              </div>
+              <a
+                href={workPath(work)}
+                className="section-link"
+                onClick={(e) => followInternalLink(e, () => onOpenWork(work))}
+              >
+                Voir la fiche série
+              </a>
+            </div>
+
+            <div className="chapters-list">
+              {chapters.map((item, idx) => {
+                const itemFree = item.isFree || item.priceAmount <= 0
+                const itemOwned = itemFree || unlockedChapterIds.includes(item.id)
+                const isCurrent = item.id === chapter.id
+                const itemPrice = formatChapterPrice(item.priceAmount, item.priceCurrency, displayCurrency)
+                return (
+                  <div
+                    key={item.id}
+                    className="chapter-row"
+                    style={isCurrent ? { borderColor: 'var(--accent)', background: 'var(--bg-card)' } : undefined}
+                  >
+                    <div className="chapter-row-left">
+                      <span className="chapter-num">CH.{String(item.chapterNumber).padStart(2, '0')}</span>
+                      <div className="chapter-title-wrap">
+                        <strong>
+                          <a
+                            href={chapterSalesPath(work, item.chapterNumber)}
+                            style={{ textDecoration: 'none', color: 'inherit' }}
+                            onClick={(e) => followInternalLink(e, () => onOpenChapterSales(work, item.chapterNumber))}
+                          >
+                            {item.title}
+                          </a>
+                        </strong>
+                      </div>
+                    </div>
+
+                    <div className="chapter-row-right">
+                      {itemFree ? (
+                        <span className="chapter-badge-free">{t.freeChapterBadge}</span>
+                      ) : itemOwned ? (
+                        <span className="chapter-badge-free">{t.unlockedChapterBadge}</span>
+                      ) : (
+                        <span className="chapter-badge-locked">
+                          <Lock size={12} aria-hidden="true" />
+                          {itemPrice}
+                        </span>
+                      )}
+
+                      {itemOwned ? (
+                        <button
+                          type="button"
+                          className="btn-secondary"
+                          style={{ minHeight: 38, padding: '0 16px', fontSize: 13 }}
+                          onClick={() => onOpenReader(work, 1, idx)}
+                        >
+                          {t.readNow}
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          className="btn-primary"
+                          style={{ minHeight: 38, padding: '0 16px', fontSize: 13 }}
+                          onClick={() => onOpenChapterCheckout(work, item)}
+                        >
+                          Acheter
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+        </section>
+      )}
+    </div>
+  )
+}

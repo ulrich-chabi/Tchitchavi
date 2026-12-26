@@ -1,4 +1,4 @@
-export type Currency = 'EUR' | 'USD' | 'XOF'
+export type Currency = 'XOF' | 'EUR' | 'USD'
 
 export const GENRES = [
   'Action',
@@ -9,17 +9,67 @@ export const GENRES = [
   'Romance',
 ] as const
 
-export const formatWorkPrice = (eurPrice: number, currency: Currency = 'EUR'): string => {
-  if (eurPrice <= 0) return 'Gratuit'
-  if (currency === 'USD') {
-    const usd = Math.round(eurPrice * 1.1 * 100) / 100
-    return `$${usd.toFixed(2)}`
+const XOF_PER_EUR = 655.957
+const XOF_PER_USD = 605
+
+/**
+ * Convert an integer amount stored in ISO-4217 minor units
+ * (whole francs for XOF, cents for EUR/USD) from one currency to another.
+ */
+export function convertMinorAmount(amount: number, from: Currency, to: Currency): number {
+  if (!Number.isFinite(amount) || amount <= 0) return 0
+  if (from === to) return Math.round(amount)
+  let xof = amount
+  if (from === 'EUR') xof = (amount / 100) * XOF_PER_EUR
+  else if (from === 'USD') xof = (amount / 100) * XOF_PER_USD
+
+  if (to === 'XOF') return Math.max(1, Math.round(xof / 50) * 50 || Math.round(xof))
+  if (to === 'EUR') return Math.max(1, Math.round((xof / XOF_PER_EUR) * 100))
+  return Math.max(1, Math.round((xof / XOF_PER_USD) * 100))
+}
+
+export function amountToXof(amount: number, currency: Currency): number {
+  return convertMinorAmount(amount, currency, 'XOF')
+}
+
+export function toMinorUnit(displayValue: number, currency: Currency): number {
+  if (!Number.isFinite(displayValue) || displayValue <= 0) return 0
+  return currency === 'XOF' ? Math.round(displayValue) : Math.round(displayValue * 100)
+}
+
+export function fromMinorUnit(minorAmount: number, currency: Currency): number {
+  if (!Number.isFinite(minorAmount) || minorAmount <= 0) return 0
+  return currency === 'XOF' ? Math.round(minorAmount) : Math.round(minorAmount) / 100
+}
+
+/**
+ * Format a chapter/item price from its stored minor amount & source currency
+ * (optionally converting into a target display currency).
+ */
+export function formatChapterPrice(
+  minorAmount: number,
+  sourceCurrency: Currency = 'XOF',
+  displayCurrency?: Currency,
+): string {
+  if (!Number.isFinite(minorAmount) || minorAmount <= 0) return 'Gratuit'
+  const target = displayCurrency ?? sourceCurrency
+  const converted = convertMinorAmount(minorAmount, sourceCurrency, target)
+  if (target === 'XOF') {
+    return `${converted.toLocaleString('fr-FR')} F CFA`
   }
-  if (currency === 'XOF') {
-    const xof = Math.round((eurPrice * 655) / 50) * 50
-    return `${xof.toLocaleString('fr-FR')} F CFA`
+  if (target === 'USD') {
+    return `$${(converted / 100).toFixed(2)}`
   }
-  return `${eurPrice.toFixed(2).replace('.', ',')} €`
+  return `${(converted / 100).toFixed(2).replace('.', ',')} €`
+}
+
+export const formatWorkPrice = (
+  amountOrEur: number,
+  currency: Currency = 'XOF',
+  sourceCurrency: Currency = 'XOF',
+): string => {
+  if (!Number.isFinite(amountOrEur) || amountOrEur <= 0) return 'Gratuit'
+  return formatChapterPrice(amountOrEur, sourceCurrency, currency)
 }
 
 export const uiCopy = {
@@ -33,22 +83,22 @@ export const uiCopy = {
   themeToDark: 'Passer au mode sombre',
   openMenu: 'Menu',
   closeMenu: 'Fermer',
-  demoRibbon: 'PRODUIT TEST N2 · Backend Supabase temps réel · Paiements sandbox',
+  demoRibbon: 'PRODUIT TEST N2 · Vente chapitre par chapitre · Backend Supabase temps réel',
   demoTag: 'DÉMO',
   heroKicker: 'ÉDITION NUMÉRIQUE · RÉCITS ILLUSTRÉS',
-  heroReadPreview: 'Lire l’aperçu gratuit',
+  heroReadPreview: 'Lire l’aperçu',
   heroReadNow: 'Lire maintenant',
-  heroViewWork: 'Voir la fiche',
+  heroViewWork: 'Voir la série',
   heroSpotlightLabel: 'À la une',
   heroSelectSeries: 'Choisir une œuvre à la une',
   genresHeading: 'Explorer par genre',
   genresSub: 'Choisissez un univers narratif pour parcourir directement le catalogue.',
   trendingKicker: 'TENDANCES',
   trendingTitle: 'Les titres du moment',
-  trendingSub: 'Les univers qui captivent nos lecteurs cette semaine.',
+  trendingSub: 'Les séries qui captivent nos lecteurs cette semaine.',
   latestKicker: 'NOUVEAUTÉS',
   latestTitle: 'Dernières sorties',
-  latestSub: 'Les nouvelles œuvres ajoutées au catalogue.',
+  latestSub: 'Les nouveaux chapitres et séries ajoutés au catalogue.',
   seeFullCatalog: 'Tout parcourir',
   creatorsKicker: 'CRÉATEURS',
   creatorsTitle: 'Les voix derrière les planches',
@@ -58,16 +108,16 @@ export const uiCopy = {
   creatorsPageSub: 'Explorez les auteurs et studios, filtrez par genre et suivez vos univers favoris.',
   creatorsSearchPlaceholder: 'Nom d’auteur, studio, genre…',
   backCreators: 'Retour aux créateurs',
-  creatorWorkSingular: 'œuvre',
-  creatorWorksPlural: 'œuvres',
+  creatorWorkSingular: 'série',
+  creatorWorksPlural: 'séries',
   publishBannerKicker: 'ESPACE CRÉATEUR',
-  publishBannerTitle: 'Publiez vos récits illustrés à votre rythme.',
+  publishBannerTitle: 'Vendez vos BD chapitre par chapitre, à votre prix.',
   publishBannerSub:
-    'Créez vos brouillons chapitre par chapitre, importez vos images ou vos PDF et fixez librement vos tarifs ou abonnements lecteurs.',
+    'Publiez dès votre Chapitre 1, fixez librement le prix de chaque épisode (F CFA, €, $) et partagez votre lien de vente direct sur vos réseaux et publicités.',
   publishCta: 'Devenir créateur',
   discoverKicker: 'RECHERCHER',
   discoverTitle: 'Explorer le catalogue',
-  discoverSub: 'Trouvez une œuvre par titre, créateur, genre ou tarif.',
+  discoverSub: 'Trouvez une série par titre, créateur, genre ou tarif.',
   searchPlaceholder: 'Titre, auteur, genre…',
   allGenres: 'Tous les genres',
   allPrices: 'Tous les prix',
@@ -77,40 +127,38 @@ export const uiCopy = {
   sortPopular: 'Populaires',
   sortNewest: 'Nouveautés',
   sortAlpha: 'Alphabétique (A–Z)',
-  resultsCountSingular: 'œuvre',
-  resultsCountPlural: 'œuvres',
+  resultsCountSingular: 'série',
+  resultsCountPlural: 'séries',
   clearFilters: 'Réinitialiser',
   emptyTitle: 'Aucun résultat trouvé',
   emptyBody: 'Modifiez votre recherche ou réinitialisez vos filtres pour parcourir tout le catalogue.',
   backCatalog: 'Retour à la recherche',
-  quickPreview: 'Aperçu gratuit',
+  quickPreview: 'Voir les chapitres',
   freeBadge: 'GRATUIT',
   unlockedBadge: 'Débloqué',
   chaptersWord: 'chapitres',
   chapterSingular: 'chapitre',
-  pagesWord: 'pages',
+  pagesWord: 'planches',
   byWord: 'Par',
-  chaptersListTitle: 'Chapitres',
+  chaptersListTitle: 'Chapitres de la série',
   freeChapterBadge: 'GRATUIT',
-  lockedChapterBadge: 'VERROUILLÉ',
-  unlockedChapterBadge: 'DÉBLOQUÉ',
+  lockedChapterBadge: 'PAYANT',
+  unlockedChapterBadge: 'ACHETÉ',
   readNow: 'Lire',
   resumeAtPage: 'Reprendre · Page',
+  buyChapter: 'Acheter ce chapitre',
   buyWork: 'Acheter',
-  subscribeWork: 'S’abonner',
-  alreadyUnlocked: 'Dans votre bibliothèque',
+  alreadyUnlocked: 'Chapitre acheté',
   addToFavorites: 'Favoris',
   inFavorites: 'En favori',
   similarKicker: 'À DÉCOUVRIR AUSSI',
   similarWorksTitle: 'Dans le même esprit',
-  checkoutTitle: 'Acheter cette œuvre',
-  checkoutSubscribeTitle: 'S’abonner à cette œuvre',
+  checkoutTitle: 'Acheter ce chapitre',
   checkoutDemoAlert:
-    'Mode Produit Test N2 (Sandbox) : transaction enregistrée sur Supabase sans débit bancaire réel.',
-  checkoutCurrency: 'Devise',
+    'Mode Produit Test N2 (Sandbox) : achat de chapitre enregistré sur Supabase sans débit bancaire réel.',
+  checkoutCurrency: 'Devise de règlement',
   checkoutChannel: 'Moyen de paiement',
   checkoutConfirm: 'Confirmer l’achat (test N2)',
-  checkoutSubscribeConfirm: 'Activer l’abonnement (test N2)',
   checkoutCancel: 'Annuler',
   readerBack: 'Retour',
   readerModeScroll: 'Défilement',
@@ -118,29 +166,29 @@ export const uiCopy = {
   readerPrevPage: 'Précédente',
   readerNextPage: 'Suivante',
   readerEndKicker: 'FIN DE L’APERÇU',
-  readerEndTitle: 'Continuer la lecture ?',
-  readerEndBody: 'Débloquez la suite des chapitres pour poursuivre cette histoire et soutenir son auteur.',
+  readerEndTitle: 'Débloquer la suite de ce chapitre',
+  readerEndBody: 'Achetez ce chapitre pour lire toutes ses planches immédiatement et soutenir son créateur.',
   readerEndUnlockedTitle: 'Fin du chapitre',
-  readerEndUnlockedBody: 'Vous avez atteint la dernière planche disponible pour cette œuvre.',
+  readerEndUnlockedBody: 'Vous avez atteint la dernière planche disponible pour cette série.',
   libraryTitle: 'Ma Bibliothèque',
-  librarySub: 'Retrouvez vos lectures en cours, vos titres débloqués, vos favoris et vos créateurs suivis.',
+  librarySub: 'Retrouvez vos lectures en cours, vos chapitres achetés, vos favoris et vos créateurs suivis.',
   libraryDemoNotice:
-    'Connectez-vous sur votre compte Afrocomics pour synchroniser vos lectures, favoris, achats et abonnements sur tous vos appareils.',
+    'Connectez-vous sur votre compte Afrocomics pour synchroniser vos chapitres achetés, lectures et favoris sur tous vos appareils.',
   libraryTabContinue: 'En cours',
-  libraryTabUnlocked: 'Débloqués',
+  libraryTabUnlocked: 'Achetés',
   libraryTabFavorites: 'Favoris',
   libraryTabFollowing: 'Créateurs suivis',
-  libraryEmptyContinue: 'Aucune lecture en cours. Ouvrez une œuvre pour commencer.',
-  libraryEmptyUnlocked: 'Aucun titre acheté pour le moment.',
+  libraryEmptyContinue: 'Aucune lecture en cours. Ouvrez une série pour commencer.',
+  libraryEmptyUnlocked: 'Aucun chapitre acheté pour le moment.',
   libraryEmptyFavorites: 'Aucun favori enregistré.',
   libraryEmptyFollowing: 'Vous ne suivez encore aucun créateur.',
-  libraryExploreBtn: 'Rechercher une œuvre',
+  libraryExploreBtn: 'Rechercher une série',
   creatorProfileKicker: 'PROFIL CRÉATEUR',
   creatorFollow: 'Suivre',
   creatorFollowing: 'Suivi ✓',
-  creatorWorksHeading: 'Œuvres publiées',
+  creatorWorksHeading: 'Séries publiées',
   workVerifiedLabel: 'Vérifié par Web Label',
-  footerTagline: 'La plateforme de lecture dédiée aux récits illustrés et créations vérifiées.',
+  footerTagline: 'La plateforme de lecture dédiée aux récits illustrés et créations vérifiées, vendus chapitre par chapitre.',
   footerExplore: 'NAVIGATION',
   footerInfo: 'INFORMATIONS',
   footerTerms: 'Conditions d’utilisation',
@@ -150,7 +198,8 @@ export const uiCopy = {
   footerContent: 'Règles de contenu',
   footerCopyright: 'Droits d’auteur',
   footerCreatorGuide: 'Guide créateurs',
-  footerOperatorNote: 'Afrocomics est une plateforme éditée par Web Label · Produit Test N2 (mentions légales définitives validées avant ouverture commerciale).',
+  footerOperatorNote:
+    'Afrocomics est une plateforme éditée par Web Label · Produit Test N2 (mentions légales définitives validées avant ouverture commerciale).',
   notFoundKicker: '404',
   notFoundTitle: 'Page introuvable.',
   notFoundBody: 'Cette page n’existe pas ou a été déplacée.',

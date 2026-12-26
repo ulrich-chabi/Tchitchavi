@@ -52,6 +52,15 @@ export function workPath(work: Pick<Work, 'id' | 'title'>): string {
   return `/oeuvre/${slugify(work.title)}/${encodeURIComponent(work.id)}`
 }
 
+export function chapterSalesPath(work: Pick<Work, 'id' | 'title'>, chapterNumber: number): string {
+  return `${workPath(work)}/chapitre/${Math.max(1, Math.round(chapterNumber))}`
+}
+
+export function chapterShareUrl(work: Pick<Work, 'id' | 'title'>, chapterNumber: number): string {
+  const origin = typeof window !== 'undefined' ? window.location.origin : ''
+  return `${origin}${chapterSalesPath(work, chapterNumber)}`
+}
+
 export function creatorPath(name: string): string {
   return `/?createur=${encodeURIComponent(name)}`
 }
@@ -66,10 +75,6 @@ export function studioWorkChaptersPath(workId: string): string {
 
 export function studioChapterEditorPath(workId: string, chapterId: string): string {
   return `${STUDIO_HOME_PATH}/oeuvre/${encodeURIComponent(workId)}/chapitres/${encodeURIComponent(chapterId)}`
-}
-
-export function studioWorkPricingPath(workId: string): string {
-  return `${STUDIO_HOME_PATH}/oeuvre/${encodeURIComponent(workId)}/tarifs`
 }
 
 export function followInternalLink(event: MouseEvent<HTMLAnchorElement>, navigate: () => void) {

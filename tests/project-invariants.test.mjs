@@ -8,6 +8,7 @@ async function migrations() {
   const names = [
     '20261218000100_afrocomics_n2_core.sql',
     '20261218000150_add_price_revisions_changed_by_idx.sql',
+    '20261226000100_chapter_sales_chariow_model.sql',
   ]
   return (await Promise.all(names.map((name) => read(`supabase/migrations/${name}`)))).join('\n')
 }
@@ -46,7 +47,9 @@ test('private work-pages bucket denies anonymous reads and Edge Function signs s
   assert.match(sql, /work_pages_no_anon_read[\s\S]*?using\s*\(bucket_id\s*=\s*'work-pages'\s+and\s+false\)/)
   assert.match(edge, /createSignedUrl\(p,\s*90\)/)
   assert.match(edge, /consume_edge_rate_limit/)
-  assert.match(edge, /allowed:\s*false,\s*reason:\s*'locked'/)
+  assert.match(edge, /allowed:\s*false,\s*preview_only:\s*false,\s*reason:\s*'locked'/)
+  assert.match(edge, /preview_only:\s*!hasAccess/)
+  assert.match(edge, /free_preview_pages/)
 })
 
 test('server-side Web Label moderation guard prevents bypassing 1st-publication review and prevents profile role self-escalation', async () => {
@@ -60,7 +63,8 @@ test('server-side Web Label moderation guard prevents bypassing 1st-publication 
   assert.match(sql, /propagate_subscription_price_revision/)
   assert.match(adminFn, /profile\?\.role !== 'admin'/)
   assert.match(checkoutFn, /admin\.auth\.getUser\(token\)/)
-  assert.match(checkoutFn, /work\.price_cents/, 'checkout must use authoritative server price, never client amount')
+  assert.match(checkoutFn, /chapter\.price_amount/, 'checkout must use authoritative server chapter price, never client amount')
+  assert.match(checkoutFn, /chapter_id:\s*chapter\.id/, 'checkout must unlock the exact purchased chapter')
 })
 
 test('synthetic N2 seed data is isolated with is_demo = true and tracked in purge register', async () => {
@@ -155,20 +159,24 @@ test('Afrocomics UI, frameless logo, dynamic back, free pricing, PDF engine, and
   assert.match(creatorProfile, /href=\{back\.href\}/)
   assert.match(workDetail, /href=\{back\.href\}/)
   assert.doesNotMatch(header, /onToggleLanguage/)
-  const [chapterEditor, pricingPage, studioTypes, studioDashboard] = await Promise.all([
+  const [chapterEditor, chapterSalesPage, studioTypes, studioDashboard, routing] = await Promise.all([
     read('src/pages/studio/StudioChapterEditorPage.tsx'),
-    read('src/pages/studio/StudioWorkPricingPage.tsx'),
+    read('src/pages/ChapterSalesPage.tsx'),
     read('src/data/studioTypes.ts'),
     read('src/pages/studio/StudioDashboardPage.tsx'),
+    read('src/lib/routing.ts'),
   ])
   assert.match(chapterEditor, /extractPdfToPlates/)
   assert.match(chapterEditor, /exportPlatesToPdf/)
-  assert.match(pricingPage, /validateCreatorPricing/)
-  assert.match(pricingPage, /step=\{0\.01\}/)
-  assert.match(pricingPage, /onRevisePricing/)
-  assert.doesNotMatch(studioTypes, /PURCHASE_PRICE_BOUNDS|maxEur/)
+  assert.match(chapterEditor, /validateChapterPricing/)
+  assert.match(chapterEditor, /onReviseChapterPricing/)
+  assert.match(chapterEditor, /chapterShareUrl/)
+  assert.match(chapterSalesPage, /t\.buyChapter/)
+  assert.match(chapterSalesPage, /Aperçu gratuit/)
+  assert.match(routing, /chapterSalesPath/)
+  assert.doesNotMatch(studioTypes, /PURCHASE_PRICE_BOUNDS|maxEur|subscriptionCadence/)
   assert.match(studioDashboard, /STUDIO_RULES_PATH/)
-  assert.doesNotMatch(chapterEditor + pricingPage + studioDashboard, /Atelier IA|ai-assisted|Gemini/i)
+  assert.doesNotMatch(chapterEditor + chapterSalesPage + studioDashboard, /Atelier IA|ai-assisted|Gemini/i)
   assert.match(css, /--font-display:\s*Georgia/)
   assert.match(css, /transform:\s*translateX\(100%\)/)
   assert.match(css, /dialog\.tc-dialog\s*\{[^}]*overflow-x:\s*hidden/)

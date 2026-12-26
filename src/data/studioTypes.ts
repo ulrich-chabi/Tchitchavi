@@ -1,5 +1,5 @@
-import { COVER_PRESETS, type PricingModel, type SubscriptionCadence, type Work } from './demoWorks'
-import { formatWorkPrice } from './i18n'
+import { COVER_PRESETS, type Work } from './demoWorks'
+import { amountToXof, formatChapterPrice, type Currency } from './i18n'
 
 export type StudioPlate = {
   id: string
@@ -15,8 +15,12 @@ export type StudioChapter = {
   id: string
   chapterNumber?: number
   title: string
+  summary: string
   status: 'draft' | 'published'
   isFree: boolean
+  priceAmount: number // whole XOF or minor cents for EUR/USD
+  priceCurrency: Currency
+  freePreviewPages: number // 0 (page de vente pure) ou 2 (aperçu gratuit 2 planches)
   authorNote: string
   plates: StudioPlate[]
   updatedAt: number
@@ -24,19 +28,15 @@ export type StudioChapter = {
 
 export type StudioWorkStatus = 'draft' | 'pending_review' | 'published' | 'rejected'
 
-export type SubscriberPricePolicy = 'notice-30d' | 'grandfather-existing' | 'immediate-drop'
-
 export type PriceRevision = {
   id: string
+  chapterId?: string | null
   changedAt: number
-  previousModel: PricingModel
-  previousPrice: number
-  previousCadence?: SubscriptionCadence
-  nextModel: PricingModel
-  nextPrice: number
-  nextCadence?: SubscriptionCadence
+  previousAmount: number
+  previousCurrency: Currency
+  nextAmount: number
+  nextCurrency: Currency
   reason: string
-  subscriberPolicy?: SubscriberPricePolicy
 }
 
 export type StudioProject = {
@@ -46,10 +46,6 @@ export type StudioProject = {
   title: string
   creator: string
   genre: string
-  pricingModel: PricingModel
-  price: number
-  subscriptionCadence: SubscriptionCadence
-  subscriberPricePolicy?: SubscriberPricePolicy
   priceHistory?: PriceRevision[]
   summary: string
   coverImage: string
@@ -61,87 +57,44 @@ export type StudioProject = {
   updatedAt: number
 }
 
-export type CadenceOption = {
-  id: SubscriptionCadence
-  label: string
-  shortLabel: string
-  suggestedEur: number
-}
-
-export const SUBSCRIPTION_CADENCE_OPTIONS: CadenceOption[] = [
-  {
-    id: 'unlimited',
-    label: 'Accès illimité (tous les chapitres publiés)',
-    shortLabel: 'Accès illimité',
-    suggestedEur: 2.99,
-  },
-  {
-    id: 'daily-1',
-    label: '1 chapitre débloqué par jour',
-    shortLabel: '1 chapitre / jour',
-    suggestedEur: 2.49,
-  },
-  {
-    id: 'weekly-3',
-    label: '3 chapitres par semaine',
-    shortLabel: '3 chapitres / semaine',
-    suggestedEur: 1.99,
-  },
-  {
-    id: 'weekly-1',
-    label: '1 chapitre par semaine',
-    shortLabel: '1 chapitre / semaine',
-    suggestedEur: 1.49,
-  },
-]
-
 export type PriceValidationResult = {
   valid: boolean
   reason?: string
 }
 
-export function getCadenceLabel(cadence?: SubscriptionCadence): string {
-  return SUBSCRIPTION_CADENCE_OPTIONS.find((r) => r.id === cadence)?.shortLabel ?? 'Accès illimité'
-}
-
-export function getSubscriberPolicyLabel(policy?: SubscriberPricePolicy): string {
-  if (policy === 'grandfather-existing') {
-    return 'Ancien tarif maintenu pour les abonnés déjà inscrits (nouveau tarif pour les nouveaux lecteurs)'
-  }
-  if (policy === 'immediate-drop') {
-    return 'Baisse appliquée immédiatement aux nouveaux lecteurs et au prochain renouvellement'
-  }
-  return 'Préavis de 30 jours envoyé aux abonnés actuels avant application au renouvellement'
-}
-
-export function formatPricingSummary(
-  pricingModel: PricingModel,
-  price: number,
-  cadence?: SubscriptionCadence,
-): string {
-  if (pricingModel === 'free' || price <= 0) return 'Gratuit'
-  if (pricingModel === 'subscription') {
-    return `${formatWorkPrice(price)} / mois · ${getCadenceLabel(cadence)}`
-  }
-  return `${formatWorkPrice(price)} · Achat définitif`
-}
-
 /**
- * Tarification 100 % libre : aucun plafond imposé au créateur.
- * Seule vérification technique : un tarif payant doit être strictement positif (>= 0,01 €).
+ * Tarification 100 % libre par chapitre : aucun plafond imposé au créateur.
  */
-export function validateCreatorPricing(pricingModel: PricingModel, price: number): PriceValidationResult {
-  if (pricingModel === 'free') {
-    return { valid: true }
-  }
-  const rounded = Math.round(price * 100) / 100
-  if (!Number.isFinite(rounded) || rounded < 0.01) {
+export function validateChapterPricing(
+  isFree: boolean,
+  priceAmount: number,
+  currency: Currency,
+): PriceValidationResult {
+  if (isFree) return { valid: true }
+  if (!Number.isFinite(priceAmount) || priceAmount <= 0) {
     return {
       valid: false,
-      reason: 'Indiquez un tarif supérieur à 0 € (ou sélectionnez le mode Gratuit).',
+      reason:
+        currency === 'XOF'
+          ? 'Indiquez un prix supérieur à 0 F CFA (ou choisissez le mode Gratuit).'
+          : 'Indiquez un prix supérieur à 0 (ou choisissez le mode Gratuit).',
     }
   }
   return { valid: true }
+}
+
+export function formatWorkChaptersPriceSummary(chapters: Array<{ isFree: boolean; priceAmount: number; priceCurrency: Currency }>): string {
+  const paid = chapters.filter((c) => !c.isFree && c.priceAmount > 0)
+  if (paid.length === 0) return 'Gratuit'
+  const sorted = [...paid].sort(
+    (a, b) => amountToXof(a.priceAmount, a.priceCurrency) - amountToXof(b.priceAmount, b.priceCurrency),
+  )
+  const lowest = sorted[0]
+  const highest = sorted[sorted.length - 1]
+  const samePrice =
+    amountToXof(lowest.priceAmount, lowest.priceCurrency) === amountToXof(highest.priceAmount, highest.priceCurrency)
+  const label = formatChapterPrice(lowest.priceAmount, lowest.priceCurrency)
+  return samePrice && paid.length === chapters.length ? `${label} / ch.` : `Dès ${label}`
 }
 
 export const DEFAULT_STUDIO_PROJECTS: StudioProject[] = [
@@ -150,10 +103,6 @@ export const DEFAULT_STUDIO_PROJECTS: StudioProject[] = [
     title: 'Les Chroniques du Phare',
     creator: 'Votre Studio',
     genre: 'Aventure',
-    pricingModel: 'subscription',
-    price: 2.49,
-    subscriptionCadence: 'daily-1',
-    subscriberPricePolicy: 'notice-30d',
     priceHistory: [],
     summary:
       'Une jeune cartographe découvre un phare oublié qui projette la carte d’îles invisibles à chaque marée haute.',
@@ -164,10 +113,15 @@ export const DEFAULT_STUDIO_PROJECTS: StudioProject[] = [
     chapters: [
       {
         id: 'ch-sample-1',
+        chapterNumber: 1,
         title: 'Ouverture — La marée d’or',
+        summary: 'Premier chapitre d’appel gratuit pour découvrir l’univers du Phare.',
         status: 'published',
         isFree: true,
-        authorNote: 'Premier chapitre d’aperçu gratuit pour poser l’atmosphère et les personnages.',
+        priceAmount: 0,
+        priceCurrency: 'XOF',
+        freePreviewPages: 0,
+        authorNote: 'Chapitre 1 gratuit pour attirer la communauté.',
         plates: [
           { id: 'pl-1', src: '/artworks/page-niani-01.jpg', name: '01-ouverture.jpg', origin: 'preset' },
           { id: 'pl-2', src: '/artworks/cover-sable.jpg', name: '02-lagune.jpg', origin: 'preset' },
@@ -177,10 +131,15 @@ export const DEFAULT_STUDIO_PROJECTS: StudioProject[] = [
       },
       {
         id: 'ch-sample-2',
+        chapterNumber: 2,
         title: 'La tour des courants',
+        summary: 'Suite directe : la carte s’allume et révèle un passage gardé secret.',
         status: 'draft',
         isFree: false,
-        authorNote: 'Brouillon en cours — prêt à recevoir vos images ou un PDF découpé automatiquement.',
+        priceAmount: 1700,
+        priceCurrency: 'XOF',
+        freePreviewPages: 2,
+        authorNote: 'Chapitre 2 payant à 1 700 F CFA avec aperçu gratuit de 2 planches.',
         plates: [
           { id: 'pl-4', src: '/artworks/cover-palais.jpg', name: '01-entree.jpg', origin: 'preset' },
         ],
@@ -194,24 +153,39 @@ export function studioProjectToWork(project: StudioProject): Work {
   const publishedChapters = project.chapters.filter((ch) => ch.status === 'published')
   const effectiveChapters = publishedChapters.length > 0 ? publishedChapters : project.chapters
   const totalPlates = effectiveChapters.reduce((sum, ch) => sum + Math.max(ch.plates.length, 1), 0)
-  const finalPrice = project.pricingModel === 'free' ? 0 : Math.max(0, Math.round(project.price * 100) / 100)
+
+  const paidChapters = effectiveChapters.filter((ch) => !ch.isFree && ch.priceAmount > 0)
+  const lowestPaid = [...paidChapters].sort(
+    (a, b) => amountToXof(a.priceAmount, a.priceCurrency) - amountToXof(b.priceAmount, b.priceCurrency),
+  )[0]
+  const highestPaid = [...paidChapters].sort(
+    (a, b) => amountToXof(b.priceAmount, b.priceCurrency) - amountToXof(a.priceAmount, a.priceCurrency),
+  )[0]
+
+  const minPriceXof = lowestPaid ? amountToXof(lowestPaid.priceAmount, lowestPaid.priceCurrency) : 0
+  const maxPriceXof = highestPaid ? amountToXof(highestPaid.priceAmount, highestPaid.priceCurrency) : 0
 
   return {
     id: project.id,
+    slug: project.slug,
+    creatorId: project.creatorId,
     title: project.title.trim() || 'Sans titre',
     creator: project.creator.trim() || 'Créateur Afrocomics',
     country: '',
     genre: project.genre,
     format: 'Série',
     language: 'Français',
-    price: finalPrice,
-    pricingModel: project.pricingModel,
-    subscriptionCadence: project.pricingModel === 'subscription' ? project.subscriptionCadence : undefined,
+    price: minPriceXof,
+    startingPriceAmount: lowestPaid?.priceAmount ?? 0,
+    startingPriceCurrency: lowestPaid?.priceCurrency ?? 'XOF',
+    hasMultiplePrices:
+      paidChapters.length > 0 && (minPriceXof !== maxPriceXof || paidChapters.length < effectiveChapters.length),
+    pricingModel: paidChapters.length > 0 ? 'purchase' : 'free',
     chapters: Math.max(1, effectiveChapters.length),
     pages: Math.max(1, totalPlates),
-    description: project.summary.trim() || 'Une nouvelle œuvre publiée depuis l’Espace Créateur Afrocomics.',
+    description: project.summary.trim() || 'Une nouvelle série publiée depuis l’Espace Créateur Afrocomics.',
     longDescription:
-      project.summary.trim() || 'Œuvre créée et organisée depuis l’Espace Créateur Afrocomics.',
+      project.summary.trim() || 'Série créée et publiée chapitre par chapitre sur Afrocomics.',
     art: 'coral',
     mark: '✦',
     coverImage: project.coverImage || COVER_PRESETS[0].src,
@@ -225,8 +199,13 @@ export function studioProjectToWork(project: StudioProject): Work {
     customChapters: effectiveChapters.map((ch, idx) => ({
       id: ch.id,
       chapterNumber: ch.chapterNumber ?? idx + 1,
-      title: ch.title.trim() || 'Chapitre sans titre',
-      isFree: ch.isFree,
+      title: ch.title.trim() || `Chapitre ${idx + 1}`,
+      summary: ch.summary,
+      isFree: ch.isFree || ch.priceAmount <= 0,
+      priceAmount: ch.isFree ? 0 : ch.priceAmount,
+      priceCurrency: ch.priceCurrency ?? 'XOF',
+      freePreviewPages: ch.isFree ? 0 : ch.freePreviewPages ?? 0,
+      plateCount: ch.plates.length,
       plates: ch.plates.map((p) => p.src),
     })),
   }

@@ -1,4 +1,4 @@
-import { BookOpen, Clock, Eye, FileText, Layers, Send, Tag } from 'lucide-react'
+import { BookOpen, Clock, Eye, FileText, Layers, Send } from 'lucide-react'
 import type { Work } from '../data/demoWorks'
 import {
   studioProjectToWork,
@@ -11,10 +11,9 @@ import {
   STUDIO_HOME_PATH,
   studioWorkChaptersPath,
   studioWorkPath,
-  studioWorkPricingPath,
 } from '../lib/routing'
 
-export type StudioWorkSection = 'details' | 'chapters' | 'pricing'
+export type StudioWorkSection = 'details' | 'chapters'
 
 type StudioWorkHeaderProps = {
   project: StudioProject
@@ -23,7 +22,6 @@ type StudioWorkHeaderProps = {
   onGoDashboard: () => void
   onGoDetails: (workId: string) => void
   onGoChapters: (workId: string) => void
-  onGoPricing: (workId: string) => void
   onPublishProject?: () => void
   onOpenWork: (work: Work) => void
   onOpenReader: (work: Work, startPage?: number) => void
@@ -44,22 +42,21 @@ export function StudioWorkHeader({
   onGoDashboard,
   onGoDetails,
   onGoChapters,
-  onGoPricing,
   onPublishProject,
   onOpenWork,
   onOpenReader,
 }: StudioWorkHeaderProps) {
-  const workTitle = project.title.trim() || 'Nouvelle œuvre'
   const liveWork = project.status === 'published' ? studioProjectToWork(project) : null
+  const workTitle = project.title.trim() || 'Nouvelle série'
 
   return (
     <section className="studio-work-header">
       <div className="tc-container">
-        <nav aria-label="Fil d’Ariane" className="tc-breadcrumb">
+        <nav aria-label="Fil d’Ariane" className="studio-breadcrumb">
           <ol>
             <li>
               <a href={STUDIO_HOME_PATH} onClick={(e) => followInternalLink(e, onGoDashboard)}>
-                Mes œuvres
+                Mes séries
               </a>
             </li>
             <li>
@@ -78,7 +75,7 @@ export function StudioWorkHeader({
                   aria-current="page"
                   onClick={(e) => followInternalLink(e, () => onGoChapters(project.id))}
                 >
-                  Chapitres
+                  Chapitres & Ventes
                 </a>
               </li>
             )}
@@ -89,7 +86,7 @@ export function StudioWorkHeader({
                     href={studioWorkChaptersPath(project.id)}
                     onClick={(e) => followInternalLink(e, () => onGoChapters(project.id))}
                   >
-                    Chapitres
+                    Chapitres & Ventes
                   </a>
                 </li>
                 <li>
@@ -98,17 +95,6 @@ export function StudioWorkHeader({
                   </a>
                 </li>
               </>
-            )}
-            {activeSection === 'pricing' && (
-              <li>
-                <a
-                  href={studioWorkPricingPath(project.id)}
-                  aria-current="page"
-                  onClick={(e) => followInternalLink(e, () => onGoPricing(project.id))}
-                >
-                  Tarifs
-                </a>
-              </li>
             )}
           </ol>
         </nav>
@@ -134,7 +120,7 @@ export function StudioWorkHeader({
               <>
                 <button type="button" className="btn-secondary" onClick={() => onOpenWork(liveWork)}>
                   <Eye size={15} aria-hidden="true" />
-                  Voir la fiche
+                  Voir la série
                 </button>
                 <button type="button" className="btn-primary" onClick={() => onOpenReader(liveWork, 1)}>
                   <BookOpen size={15} aria-hidden="true" />
@@ -151,7 +137,7 @@ export function StudioWorkHeader({
                 <button type="button" className="btn-gold" onClick={onPublishProject}>
                   <Send size={15} aria-hidden="true" />
                   {project.firstApprovedAt
-                    ? 'Publier l’œuvre'
+                    ? 'Publier la série'
                     : project.status === 'rejected'
                       ? 'Soumettre à nouveau'
                       : 'Soumettre à Web Label'}
@@ -161,8 +147,7 @@ export function StudioWorkHeader({
           </div>
         </div>
 
-        {/* Dedicated sub-page navigation — each item opens its own focused page */}
-        <nav aria-label="Sections de l’œuvre" className="studio-subnav">
+        <nav aria-label="Sections de la série" className="studio-subnav">
           <a
             href={studioWorkPath(project.id)}
             className={`studio-subnav-link ${activeSection === 'details' ? 'is-active' : ''}`}
@@ -170,7 +155,7 @@ export function StudioWorkHeader({
             onClick={(e) => followInternalLink(e, () => onGoDetails(project.id))}
           >
             <FileText size={15} aria-hidden="true" />
-            Fiche
+            Fiche série
           </a>
           <a
             href={studioWorkChaptersPath(project.id)}
@@ -179,16 +164,7 @@ export function StudioWorkHeader({
             onClick={(e) => followInternalLink(e, () => onGoChapters(project.id))}
           >
             <Layers size={15} aria-hidden="true" />
-            Chapitres ({project.chapters.length})
-          </a>
-          <a
-            href={studioWorkPricingPath(project.id)}
-            className={`studio-subnav-link ${activeSection === 'pricing' ? 'is-active' : ''}`}
-            aria-current={activeSection === 'pricing' ? 'page' : undefined}
-            onClick={(e) => followInternalLink(e, () => onGoPricing(project.id))}
-          >
-            <Tag size={15} aria-hidden="true" />
-            Tarifs
+            Chapitres & Ventes ({project.chapters.length})
           </a>
         </nav>
       </div>

@@ -1,13 +1,17 @@
 import { AlertTriangle, Check, CreditCard, LogIn, ShieldCheck, Wallet, X } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
-import type { Work } from '../data/demoWorks'
-import { formatWorkPrice, uiCopy, type Currency } from '../data/i18n'
-import { getCadenceLabel } from '../data/studioTypes'
+import type { CustomChapterData, Work } from '../data/demoWorks'
+import { formatChapterPrice, uiCopy, type Currency } from '../data/i18n'
 
 type PaymentMethod = 'card' | 'paypal' | 'apple' | 'google'
 
+export type CheckoutTarget = {
+  work: Work
+  chapter: CustomChapterData
+}
+
 type CheckoutModalProps = {
-  work: Work | null
+  target: CheckoutTarget | null
   defaultCurrency?: Currency
   isSignedIn: boolean
   isSupabaseConfigured: boolean
@@ -15,6 +19,7 @@ type CheckoutModalProps = {
   onRequireAuth: () => void
   onConfirmCheckout: (
     workId: string,
+    chapterId: string,
     currency: Currency,
     paymentMethod: PaymentMethod,
   ) => Promise<{ ok: boolean; error: string | null }>
@@ -27,11 +32,11 @@ const CHANNELS: ReadonlyArray<{ id: PaymentMethod; label: string; badge: string;
   { id: 'google', label: 'Google Pay', badge: 'Rapide', icon: 'wallet' },
 ]
 
-const CURRENCIES: Currency[] = ['EUR', 'USD', 'XOF']
+const CURRENCIES: Currency[] = ['XOF', 'EUR', 'USD']
 
 export function CheckoutModal({
-  work,
-  defaultCurrency = 'EUR',
+  target,
+  defaultCurrency,
   isSignedIn,
   isSupabaseConfigured,
   onClose,
@@ -40,7 +45,9 @@ export function CheckoutModal({
 }: CheckoutModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const titleId = useId()
-  const [currency, setCurrency] = useState<Currency>(defaultCurrency)
+  const [currency, setCurrency] = useState<Currency>(
+    defaultCurrency ?? target?.chapter.priceCurrency ?? 'XOF',
+  )
   const [channel, setChannel] = useState<PaymentMethod>('card')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -50,12 +57,12 @@ export function CheckoutModal({
     const dialog = dialogRef.current
     if (!dialog) return
 
-    if (work) {
+    if (target) {
       if (!dialog.open) dialog.showModal()
     } else if (dialog.open) {
       dialog.close()
     }
-  }, [work])
+  }, [target])
 
   useEffect(() => {
     const dialog = dialogRef.current
@@ -89,7 +96,7 @@ export function CheckoutModal({
   }
 
   const handleSubmit = async () => {
-    if (!work) return
+    if (!target) return
     if (isSupabaseConfigured && !isSignedIn) {
       dialogRef.current?.close()
       onRequireAuth()
@@ -98,7 +105,7 @@ export function CheckoutModal({
     setBusy(true)
     setError(null)
     try {
-      const res = await onConfirmCheckout(work.id, currency, channel)
+      const res = await onConfirmCheckout(target.work.id, target.chapter.id, currency, channel)
       if (!res.ok) {
         setError(res.error ?? 'Paiement test impossible pour le moment.')
       } else {
@@ -117,16 +124,14 @@ export function CheckoutModal({
       onClose={handleClose}
       {...({ closedby: 'any' } as Record<string, string>)}
     >
-      {work && (
+      {target && (
         <div className="tc-dialog-inner">
           <div className="tc-dialog-header">
             <div>
               <span className="demo-stamp" style={{ marginBottom: 8 }}>
                 PAIEMENT TEST N2
               </span>
-              <h1 id={titleId}>
-                {work.pricingModel === 'subscription' ? t.checkoutSubscribeTitle : t.checkoutTitle}
-              </h1>
+              <h1 id={titleId}>{t.checkoutTitle}</h1>
             </div>
             <form method="dialog">
               <button type="submit" className="tc-dialog-close" aria-label={t.checkoutCancel}>
@@ -137,7 +142,7 @@ export function CheckoutModal({
 
           <div className="tc-dialog-notice" role="note">
             <ShieldCheck size={15} style={{ display: 'inline', verticalAlign: 'text-bottom', marginRight: 6 }} />
-            Mode Test N2 (serveur Supabase) : l’achat ou l’abonnement est enregistré en base de test sans aucun débit
+            Mode Test N2 (serveur Supabase) : l’achat de ce chapitre est enregistré en base de test sans aucun débit
             bancaire réel.
           </div>
 
@@ -149,17 +154,16 @@ export function CheckoutModal({
           )}
 
           <div className="tc-dialog-summary">
-            <div>
-              <strong style={{ display: 'block', fontSize: 16 }}>{work.title}</strong>
+            <div style={{ minWidth: 0 }}>
+              <strong style={{ display: 'block', fontSize: 16 }}>
+                CH.{String(target.chapter.chapterNumber).padStart(2, '0')} — {target.chapter.title}
+              </strong>
               <span style={{ fontSize: 13, color: 'var(--ink-soft)' }}>
-                {work.pricingModel === 'subscription'
-                  ? `Abonnement · ${getCadenceLabel(work.subscriptionCadence)} · résiliable librement`
-                  : `${work.creator} · Achat définitif (${work.chapters} ${work.chapters === 1 ? t.chapterSingular : t.chaptersWord})`}
+                {target.work.title} · {target.work.creator} · Accès définitif à ce chapitre
               </span>
             </div>
             <span className="tc-dialog-price">
-              {formatWorkPrice(work.price, currency)}
-              {work.pricingModel === 'subscription' ? '/mois' : ''}
+              {formatChapterPrice(target.chapter.priceAmount, target.chapter.priceCurrency, currency)}
             </span>
           </div>
 
@@ -172,7 +176,7 @@ export function CheckoutModal({
             >
               {CURRENCIES.map((code) => (
                 <option key={code} value={code}>
-                  {code}
+                  {code === 'XOF' ? 'F CFA (XOF)' : code === 'EUR' ? 'Euro (€)' : 'Dollar ($)'}
                 </option>
               ))}
             </select>
@@ -229,10 +233,8 @@ export function CheckoutModal({
                 </>
               ) : busy ? (
                 'Validation serveur…'
-              ) : work.pricingModel === 'subscription' ? (
-                'Activer l’abonnement (test N2)'
               ) : (
-                'Confirmer l’achat (test N2)'
+                `Acheter · ${formatChapterPrice(target.chapter.priceAmount, target.chapter.priceCurrency, currency)}`
               )}
             </button>
           </div>

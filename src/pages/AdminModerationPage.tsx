@@ -1,7 +1,7 @@
 import { ArrowLeft, BookOpen, CheckCircle2, RefreshCw, ShieldCheck, XCircle } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import type { Work } from '../data/demoWorks'
-import { formatPricingSummary } from '../data/studioTypes'
+import { formatWorkChaptersPriceSummary } from '../data/studioTypes'
 import {
   fetchAdminReviewQueue,
   submitAdminReviewDecision,
@@ -154,7 +154,7 @@ export function AdminModerationPage({
                           <div className="studio-topbar-badges">
                             <span className="studio-status-pill is-pending">1re validation requise</span>
                             <span className="studio-pricing-mini">
-                              {formatPricingSummary(item.pricingModel, item.priceEur, item.subscriptionCadence)}
+                              {formatWorkChaptersPriceSummary(item.chapters)}
                             </span>
                           </div>
                           <h3 className="studio-work-card-title">{item.title}</h3>
@@ -193,9 +193,8 @@ export function AdminModerationPage({
                                   genre: item.genre,
                                   format: 'Série',
                                   language: 'Français',
-                                  price: item.priceEur,
-                                  pricingModel: item.pricingModel,
-                                  subscriptionCadence: item.subscriptionCadence,
+                                  price: 0,
+                                  pricingModel: 'purchase',
                                   chapters: Math.max(item.chapterCount, 1),
                                   pages: Math.max(item.pageCount, 1),
                                   description: item.summary,
@@ -208,7 +207,12 @@ export function AdminModerationPage({
                                     id: c.id,
                                     chapterNumber: c.chapterNumber,
                                     title: c.title,
+                                    summary: c.summary,
                                     isFree: c.isFree,
+                                    priceAmount: c.priceAmount,
+                                    priceCurrency: c.priceCurrency,
+                                    freePreviewPages: c.freePreviewPages,
+                                    plateCount: c.plateCount,
                                     plates: [],
                                   })),
                                 })

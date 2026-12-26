@@ -1,7 +1,7 @@
 import { AlertTriangle, ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, Lock, RefreshCw, ShoppingBag } from 'lucide-react'
 import { useEffect, useMemo, useState, type CSSProperties } from 'react'
-import { getReaderPlatesForWork, type ReaderPlate, type Work } from '../data/demoWorks'
-import { formatWorkPrice, uiCopy } from '../data/i18n'
+import { getReaderPlatesForWork, type CustomChapterData, type ReaderPlate, type Work } from '../data/demoWorks'
+import { formatChapterPrice, uiCopy, type Currency } from '../data/i18n'
 import { fetchSecureChapterPages } from '../lib/n2Api'
 import type { BackTarget } from '../lib/routing'
 import { isSupabaseConfigured } from '../lib/supabaseClient'
@@ -11,13 +11,14 @@ type ReaderPageProps = {
   work: Work
   chapterIndex?: number
   initialPage?: number
-  isUnlocked: boolean
+  unlockedChapterIds: string[]
+  displayCurrency?: Currency
   prefs: ReaderPrefs
   back: BackTarget
   onUpdatePrefs: (patch: Partial<ReaderPrefs>) => void
   onSaveProgress: (workId: string, chapter: number, page: number, totalPages: number) => void
   onOpenNextChapter?: (nextChapterIndex: number) => void
-  onOpenCheckout: (work: Work) => void
+  onOpenChapterCheckout: (work: Work, chapter: CustomChapterData) => void
 }
 
 function isUuid(value: string): boolean {
@@ -28,17 +29,25 @@ export function ReaderPage({
   work,
   chapterIndex = 0,
   initialPage = 1,
-  isUnlocked,
+  unlockedChapterIds,
+  displayCurrency,
   prefs,
   back,
   onUpdatePrefs,
   onSaveProgress,
   onOpenNextChapter,
-  onOpenCheckout,
+  onOpenChapterCheckout,
 }: ReaderPageProps) {
   const t = uiCopy
   const useRemotePages = isSupabaseConfigured && isUuid(work.id)
-  const targetChapterNumber = work.customChapters?.[chapterIndex]?.chapterNumber ?? chapterIndex + 1
+  const currentCustomChapter = work.customChapters?.[chapterIndex]
+  const targetChapterNumber = currentCustomChapter?.chapterNumber ?? chapterIndex + 1
+  const currentChapterUnlocked = Boolean(
+    currentCustomChapter &&
+      (currentCustomChapter.isFree ||
+        currentCustomChapter.priceAmount <= 0 ||
+        unlockedChapterIds.includes(currentCustomChapter.id)),
+  )
 
   const localFallbackPlates = useMemo(
     () => (useRemotePages ? [] : getReaderPlatesForWork(work, chapterIndex)),
@@ -49,11 +58,23 @@ export function ReaderPage({
   const [remoteState, setRemoteState] = useState<{
     loading: boolean
     allowed: boolean
+    previewOnly: boolean
+    totalPages: number
+    chapterPriceAmount: number
+    chapterPriceCurrency: Currency
+    chapterId: string
+    chapterTitle: string
     plates: ReaderPlate[]
     error: string | null
   }>({
     loading: useRemotePages,
     allowed: true,
+    previewOnly: false,
+    totalPages: 0,
+    chapterPriceAmount: currentCustomChapter?.priceAmount ?? 0,
+    chapterPriceCurrency: currentCustomChapter?.priceCurrency ?? 'XOF',
+    chapterId: currentCustomChapter?.id ?? `${work.id}-ch-${targetChapterNumber}`,
+    chapterTitle: currentCustomChapter?.title ?? `Chapitre ${targetChapterNumber}`,
     plates: [],
     error: null,
   })
@@ -62,30 +83,48 @@ export function ReaderPage({
     if (!useRemotePages) return
     let cancelled = false
 
-    void fetchSecureChapterPages(work.id, targetChapterNumber)
+    void fetchSecureChapterPages(work.id, targetChapterNumber, currentCustomChapter?.id)
       .then((res) => {
         if (cancelled) return
         setRemoteState({
           loading: false,
           allowed: res.allowed,
+          previewOnly: res.previewOnly,
+          totalPages: res.totalPages,
+          chapterPriceAmount: res.chapter?.price_amount ?? currentCustomChapter?.priceAmount ?? 0,
+          chapterPriceCurrency: res.chapter?.price_currency ?? currentCustomChapter?.priceCurrency ?? 'XOF',
+          chapterId: res.chapter?.id ?? currentCustomChapter?.id ?? `${work.id}-ch-${targetChapterNumber}`,
+          chapterTitle: res.chapter?.title ?? currentCustomChapter?.title ?? `Chapitre ${targetChapterNumber}`,
           plates: res.pages.map((p) => ({ pageNumber: p.pageNumber, imageSrc: p.imageSrc })),
           error: res.error,
         })
       })
       .catch(() => {
         if (cancelled) return
-        setRemoteState({
+        setRemoteState((prev) => ({
+          ...prev,
           loading: false,
           allowed: false,
+          previewOnly: false,
           plates: [],
           error: 'Connexion interrompue pendant le chargement des planches.',
-        })
+        }))
       })
 
     return () => {
       cancelled = true
     }
-  }, [useRemotePages, work.id, targetChapterNumber, isUnlocked, retryNonce])
+  }, [
+    useRemotePages,
+    work.id,
+    targetChapterNumber,
+    currentCustomChapter?.id,
+    currentCustomChapter?.priceAmount,
+    currentCustomChapter?.priceCurrency,
+    currentCustomChapter?.title,
+    currentChapterUnlocked,
+    retryNonce,
+  ])
 
   const plates = useRemotePages ? remoteState.plates : localFallbackPlates
   const [currentPage, setCurrentPage] = useState(() => Math.max(1, initialPage))
@@ -94,21 +133,47 @@ export function ReaderPage({
 
   const safeCurrentPage = plates.length > 0 ? Math.min(currentPage, plates.length) : 1
   const mode = prefs.mode
-  const hasFullAccess = work.price <= 0 || isUnlocked
+
+  const activeChapterForCheckout: CustomChapterData = currentCustomChapter ?? {
+    id: remoteState.chapterId,
+    chapterNumber: targetChapterNumber,
+    title: remoteState.chapterTitle,
+    isFree: remoteState.chapterPriceAmount <= 0,
+    priceAmount: remoteState.chapterPriceAmount,
+    priceCurrency: remoteState.chapterPriceCurrency,
+    freePreviewPages: remoteState.previewOnly ? plates.length : 0,
+    plates: [],
+  }
+
   const totalChapters =
     work.customChapters && work.customChapters.length > 0
       ? work.customChapters.length
       : Math.min(Math.max(work.chapters, 1), 8)
   const nextChapterIndex = chapterIndex + 1
   const nextCustomChapter = work.customChapters?.[nextChapterIndex]
-  const canReadNextChapter =
-    nextChapterIndex < totalChapters && (hasFullAccess || Boolean(nextCustomChapter?.isFree))
+  const hasNextChapter = nextChapterIndex < totalChapters && Boolean(nextCustomChapter)
+  const canReadNextChapterDirectly = Boolean(
+    nextCustomChapter &&
+      (nextCustomChapter.isFree ||
+        nextCustomChapter.priceAmount <= 0 ||
+        unlockedChapterIds.includes(nextCustomChapter.id) ||
+        nextCustomChapter.freePreviewPages > 0),
+  )
 
   useEffect(() => {
-    if (plates.length > 0 && remoteState.allowed) {
-      onSaveProgress(work.id, targetChapterNumber, safeCurrentPage, plates.length)
+    if (plates.length > 0 && (remoteState.allowed || remoteState.previewOnly)) {
+      onSaveProgress(work.id, targetChapterNumber, safeCurrentPage, remoteState.totalPages || plates.length)
     }
-  }, [work.id, targetChapterNumber, safeCurrentPage, plates.length, remoteState.allowed, onSaveProgress])
+  }, [
+    work.id,
+    targetChapterNumber,
+    safeCurrentPage,
+    plates.length,
+    remoteState.totalPages,
+    remoteState.allowed,
+    remoteState.previewOnly,
+    onSaveProgress,
+  ])
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -168,9 +233,15 @@ export function ReaderPage({
     }
   }, [mode, plates.length])
 
+  const canRenderPlates = remoteState.allowed || remoteState.previewOnly
   const visiblePlates = mode === 'page' && plates.length > 0 ? [plates[safeCurrentPage - 1] ?? plates[0]] : plates
-  const showEndCard = !remoteState.loading && remoteState.allowed && (mode === 'scroll' || safeCurrentPage === plates.length)
+  const showEndCard = !remoteState.loading && !remoteState.error && canRenderPlates && (mode === 'scroll' || safeCurrentPage === plates.length)
   const progressValue = mode === 'page' ? safeCurrentPage / Math.max(plates.length, 1) : scrollRatio
+  const activePriceLabel = formatChapterPrice(
+    activeChapterForCheckout.priceAmount,
+    activeChapterForCheckout.priceCurrency,
+    displayCurrency,
+  )
 
   return (
     <div className="reader-shell">
@@ -190,7 +261,10 @@ export function ReaderPage({
           <div className="reader-top-title">
             <h1>{work.title}</h1>
             <span>
-              CH. {String(targetChapterNumber).padStart(2, '0')} · {plates.length > 0 ? `${safeCurrentPage} / ${plates.length}` : '…'}
+              CH. {String(targetChapterNumber).padStart(2, '0')} ·{' '}
+              {plates.length > 0
+                ? `${safeCurrentPage} / ${plates.length}${remoteState.previewOnly ? ' (Aperçu)' : ''}`
+                : '…'}
             </span>
           </div>
 
@@ -254,19 +328,23 @@ export function ReaderPage({
             </div>
           </section>
         </div>
-      ) : !remoteState.allowed ? (
+      ) : !canRenderPlates ? (
         <div className="reader-end-wrap" style={{ paddingTop: 120 }}>
           <section className="reader-end-card">
             <Lock size={28} style={{ color: '#F5B82E' }} aria-hidden="true" />
-            <span className="section-kicker">CHAPITRE RÉSERVÉ</span>
-            <h2>Débloquez la suite pour lire ce chapitre</h2>
-            <p>L’accès aux planches privées est vérifié côté serveur avant toute signature d’image.</p>
+            <span className="section-kicker">CHAPITRE PAYANT</span>
+            <h2>Achetez ce chapitre pour le lire immédiatement</h2>
+            <p>
+              {activeChapterForCheckout.title} ({remoteState.totalPages || '?'} planches) — accès définitif après achat.
+            </p>
             <div className="hero-ctas" style={{ justifyContent: 'center' }}>
-              <button type="button" className="btn-primary" onClick={() => onOpenCheckout(work)}>
+              <button
+                type="button"
+                className="btn-primary"
+                onClick={() => onOpenChapterCheckout(work, activeChapterForCheckout)}
+              >
                 <ShoppingBag size={17} aria-hidden="true" />
-                {work.pricingModel === 'subscription'
-                  ? `${t.subscribeWork} · ${formatWorkPrice(work.price)} / mois`
-                  : `${t.buyWork} · ${formatWorkPrice(work.price)}`}
+                {t.buyChapter} · {activePriceLabel}
               </button>
               <button type="button" className="btn-secondary" onClick={back.onBack}>
                 <ArrowLeft size={16} aria-hidden="true" />
@@ -302,56 +380,86 @@ export function ReaderPage({
       {showEndCard && (
         <div className="reader-end-wrap">
           <section className="reader-end-card">
-            <span className="section-kicker">
-              {canReadNextChapter ? `FIN DU CHAPITRE ${targetChapterNumber}` : t.readerEndKicker}
-            </span>
-            <h2>
-              {canReadNextChapter
-                ? 'Poursuivre avec le chapitre suivant'
-                : hasFullAccess
-                  ? t.readerEndUnlockedTitle
-                  : t.readerEndTitle}
-            </h2>
-            <p>
-              {canReadNextChapter
-                ? (nextCustomChapter?.title ?? `Chapitre ${nextChapterIndex + 1}`)
-                : hasFullAccess
-                  ? 'Vous avez atteint la fin des chapitres publiés pour cette œuvre.'
-                  : t.readerEndBody}
-            </p>
-            <div className="hero-ctas" style={{ justifyContent: 'center' }}>
-              {canReadNextChapter && onOpenNextChapter && (
-                <button
-                  type="button"
-                  className="btn-primary"
-                  onClick={() => onOpenNextChapter(nextChapterIndex)}
-                >
-                  Chapitre {nextChapterIndex + 1}
-                  <ArrowRight size={17} aria-hidden="true" />
-                </button>
-              )}
-              {!hasFullAccess && (
-                <button
-                  type="button"
-                  className="btn-primary"
-                  onClick={() => onOpenCheckout(work)}
-                >
-                  <ShoppingBag size={17} aria-hidden="true" />
-                  {work.pricingModel === 'subscription'
-                    ? `${t.subscribeWork} · ${formatWorkPrice(work.price)} / mois`
-                    : `${t.buyWork} · ${formatWorkPrice(work.price)}`}
-                </button>
-              )}
-              <button type="button" className="btn-secondary" onClick={back.onBack}>
-                <ArrowLeft size={16} aria-hidden="true" />
-                {back.label}
-              </button>
-            </div>
+            {remoteState.previewOnly ? (
+              <>
+                <span className="section-kicker">
+                  FIN DE L’APERÇU GRATUIT ({plates.length} / {remoteState.totalPages || plates.length} PLANCHES)
+                </span>
+                <h2>{t.readerEndTitle}</h2>
+                <p>{t.readerEndBody}</p>
+                <div className="hero-ctas" style={{ justifyContent: 'center' }}>
+                  <button
+                    type="button"
+                    className="btn-primary"
+                    onClick={() => onOpenChapterCheckout(work, activeChapterForCheckout)}
+                  >
+                    <ShoppingBag size={17} aria-hidden="true" />
+                    {t.buyChapter} · {activePriceLabel}
+                  </button>
+                  <button type="button" className="btn-secondary" onClick={back.onBack}>
+                    <ArrowLeft size={16} aria-hidden="true" />
+                    {back.label}
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <span className="section-kicker">
+                  {hasNextChapter ? `FIN DU CHAPITRE ${targetChapterNumber}` : `FIN DU CHAPITRE ${targetChapterNumber}`}
+                </span>
+                <h2>
+                  {hasNextChapter ? 'Poursuivre la série' : t.readerEndUnlockedTitle}
+                </h2>
+                <p>
+                  {hasNextChapter && nextCustomChapter
+                    ? `${nextCustomChapter.title} · ${
+                        nextCustomChapter.isFree || nextCustomChapter.priceAmount <= 0
+                          ? 'Gratuit'
+                          : unlockedChapterIds.includes(nextCustomChapter.id)
+                            ? 'Déjà acheté'
+                            : formatChapterPrice(nextCustomChapter.priceAmount, nextCustomChapter.priceCurrency, displayCurrency)
+                      }`
+                    : t.readerEndUnlockedBody}
+                </p>
+                <div className="hero-ctas" style={{ justifyContent: 'center' }}>
+                  {hasNextChapter && nextCustomChapter && onOpenNextChapter && (
+                    canReadNextChapterDirectly ? (
+                      <button
+                        type="button"
+                        className="btn-primary"
+                        onClick={() => onOpenNextChapter(nextChapterIndex)}
+                      >
+                        {unlockedChapterIds.includes(nextCustomChapter.id) ||
+                        nextCustomChapter.isFree ||
+                        nextCustomChapter.priceAmount <= 0
+                          ? `Chapitre ${nextCustomChapter.chapterNumber}`
+                          : `Aperçu Chapitre ${nextCustomChapter.chapterNumber}`}
+                        <ArrowRight size={17} aria-hidden="true" />
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        className="btn-primary"
+                        onClick={() => onOpenChapterCheckout(work, nextCustomChapter)}
+                      >
+                        <ShoppingBag size={17} aria-hidden="true" />
+                        Acheter Ch. {nextCustomChapter.chapterNumber} ·{' '}
+                        {formatChapterPrice(nextCustomChapter.priceAmount, nextCustomChapter.priceCurrency, displayCurrency)}
+                      </button>
+                    )
+                  )}
+                  <button type="button" className="btn-secondary" onClick={back.onBack}>
+                    <ArrowLeft size={16} aria-hidden="true" />
+                    {back.label}
+                  </button>
+                </div>
+              </>
+            )}
           </section>
         </div>
       )}
 
-      {mode === 'page' && plates.length > 0 && remoteState.allowed && (
+      {mode === 'page' && plates.length > 0 && canRenderPlates && (
         <nav
           className={`reader-floating-dock ${barsVisible ? '' : 'is-hidden'}`}
           aria-label="Navigation des pages"

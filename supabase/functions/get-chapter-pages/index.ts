@@ -49,8 +49,13 @@ Deno.serve(async (req: Request) => {
       auth: { persistSession: false, autoRefreshToken: false },
     })
 
-    const body = (await req.json().catch(() => null)) as { work_id?: string; chapter_number?: number } | null
+    const body = (await req.json().catch(() => null)) as {
+      work_id?: string
+      chapter_id?: string
+      chapter_number?: number
+    } | null
     const workId = typeof body?.work_id === 'string' ? body.work_id.trim() : ''
+    const requestedChapterId = typeof body?.chapter_id === 'string' ? body.chapter_id.trim() : ''
     const chapterNumber =
       typeof body?.chapter_number === 'number' && Number.isInteger(body.chapter_number) && body.chapter_number > 0
         ? body.chapter_number
@@ -77,7 +82,7 @@ Deno.serve(async (req: Request) => {
       }
     }
 
-    // Rate limit (60 req/min per user or IP)
+    // Rate limit (90 req/min per user or IP)
     const clientIp = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'anon'
     const rateKey = await sha256Hex(`chapter-pages:${userId ?? clientIp}`)
     const { data: withinLimit } = await admin.schema('private').rpc('consume_edge_rate_limit', {
@@ -92,7 +97,7 @@ Deno.serve(async (req: Request) => {
     // Load work + creator owner
     const { data: work, error: workError } = await admin
       .from('works')
-      .select('id, status, pricing_model, price_cents, creator_id, creators!inner(profile_id)')
+      .select('id, status, creator_id, creators!inner(profile_id)')
       .eq('id', workId)
       .maybeSingle()
 
@@ -112,57 +117,36 @@ Deno.serve(async (req: Request) => {
     // Load requested chapter
     const { data: chapters } = await admin
       .from('work_chapters')
-      .select('id, chapter_number, title, status, is_free')
+      .select('id, chapter_number, title, status, is_free, price_amount, price_currency, free_preview_pages')
       .eq('work_id', workId)
       .order('chapter_number', { ascending: true })
 
     const visibleChapters = (chapters ?? []).filter((ch) => ch.status === 'published' || isOwner || isAdmin)
     const chapter =
-      visibleChapters.find((ch) => ch.chapter_number === chapterNumber) ?? visibleChapters[0] ?? null
+      (requestedChapterId ? visibleChapters.find((ch) => ch.id === requestedChapterId) : null) ??
+      visibleChapters.find((ch) => ch.chapter_number === chapterNumber) ??
+      visibleChapters[0] ??
+      null
 
     if (!chapter) {
-      return jsonResponse({ allowed: true, chapter: null, pages: [] })
+      return jsonResponse({ allowed: true, preview_only: false, total_pages: 0, chapter: null, pages: [] })
     }
 
-    // Server-side entitlement check (P03)
-    const isFreeWork = work.pricing_model === 'free' || work.price_cents <= 0
-    let hasAccess = isOwner || isAdmin || isFreeWork || chapter.is_free
+    // Server-side chapter-level entitlement check (P03 — Chariow chapter-by-chapter model)
+    const isFreeChapter = Boolean(chapter.is_free) || (chapter.price_amount ?? 0) <= 0
+    let hasAccess = isOwner || isAdmin || isFreeChapter
 
     if (!hasAccess && userId) {
-      const [{ data: purchase }, { data: sub }] = await Promise.all([
-        admin
-          .from('purchases')
-          .select('id')
-          .eq('user_id', userId)
-          .eq('work_id', workId)
-          .eq('status', 'paid')
-          .limit(1)
-          .maybeSingle(),
-        admin
-          .from('subscriptions')
-          .select('id, current_period_end')
-          .eq('user_id', userId)
-          .eq('work_id', workId)
-          .eq('status', 'active')
-          .gt('current_period_end', new Date().toISOString())
-          .limit(1)
-          .maybeSingle(),
-      ])
-      if (purchase || sub) hasAccess = true
-    }
+      const { data: purchases } = await admin
+        .from('purchases')
+        .select('id, chapter_id')
+        .eq('user_id', userId)
+        .eq('work_id', workId)
+        .eq('status', 'paid')
 
-    if (!hasAccess) {
-      return jsonResponse({
-        allowed: false,
-        reason: 'locked',
-        chapter: {
-          id: chapter.id,
-          chapter_number: chapter.chapter_number,
-          title: chapter.title,
-          is_free: chapter.is_free,
-        },
-        pages: [],
-      })
+      if ((purchases ?? []).some((p) => p.chapter_id === chapter.id || p.chapter_id === null)) {
+        hasAccess = true
+      }
     }
 
     const { data: pageRows } = await admin
@@ -171,8 +155,34 @@ Deno.serve(async (req: Request) => {
       .eq('chapter_id', chapter.id)
       .order('page_number', { ascending: true })
 
+    const allRows = pageRows ?? []
+    const totalPages = allRows.length
+    const freePreviewCount = Math.max(0, Math.min(5, chapter.free_preview_pages ?? 0))
+
+    const chapterPayload = {
+      id: chapter.id,
+      chapter_number: chapter.chapter_number,
+      title: chapter.title,
+      is_free: isFreeChapter,
+      price_amount: chapter.price_amount ?? 0,
+      price_currency: chapter.price_currency ?? 'XOF',
+      free_preview_pages: freePreviewCount,
+    }
+
+    if (!hasAccess && freePreviewCount <= 0) {
+      return jsonResponse({
+        allowed: false,
+        preview_only: false,
+        reason: 'locked',
+        total_pages: totalPages,
+        chapter: chapterPayload,
+        pages: [],
+      })
+    }
+
+    const rowsToSign = hasAccess ? allRows : allRows.slice(0, freePreviewCount)
     const signedPages: Array<{ pageNumber: number; imageSrc: string }> = []
-    for (const row of pageRows ?? []) {
+    for (const row of rowsToSign) {
       const p = row.storage_path
       if (p.startsWith('/artworks/') || p.startsWith('https://')) {
         signedPages.push({ pageNumber: row.page_number, imageSrc: p })
@@ -185,13 +195,11 @@ Deno.serve(async (req: Request) => {
     }
 
     return jsonResponse({
-      allowed: true,
-      chapter: {
-        id: chapter.id,
-        chapter_number: chapter.chapter_number,
-        title: chapter.title,
-        is_free: chapter.is_free,
-      },
+      allowed: hasAccess,
+      preview_only: !hasAccess && signedPages.length > 0,
+      reason: hasAccess ? undefined : 'preview_limit',
+      total_pages: totalPages,
+      chapter: chapterPayload,
       pages: signedPages,
     })
   } catch (err) {

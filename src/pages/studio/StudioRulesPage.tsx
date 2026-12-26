@@ -1,4 +1,4 @@
-import { ArrowLeft, CheckCircle2, FileUp, Plus, ShieldCheck, Tag } from 'lucide-react'
+import { ArrowLeft, CheckCircle2, FileUp, Link2, Plus, ShieldCheck } from 'lucide-react'
 import { followInternalLink, STUDIO_RULES_PATH, type BackTarget } from '../../lib/routing'
 
 type StudioRulesPageProps = {
@@ -20,17 +20,17 @@ export function StudioRulesPage({ back, onCreateProjectAndOpen }: StudioRulesPag
               </li>
               <li>
                 <a href={STUDIO_RULES_PATH} aria-current="page" onClick={(e) => e.preventDefault()}>
-                  Règles créateurs
+                  Guide créateurs
                 </a>
               </li>
             </ol>
           </nav>
 
-          <span className="section-kicker">POLITIQUE &amp; FONCTIONNEMENT · WEB LABEL</span>
-          <h1>Règles créateurs Afrocomics</h1>
+          <span className="section-kicker">VENTE CHAPITRE PAR CHAPITRE · WEB LABEL</span>
+          <h1>Comment publier et vendre sur Afrocomics</h1>
           <p>
-            Tout ce qu’il faut savoir sur vos droits, l’import de planches, la tarification libre et la première
-            validation Web Label.
+            Lancez votre Chapitre 1 comme un vrai produit, fixez votre propre prix en F CFA, € ou $, partagez votre
+            lien de vente sur vos réseaux/pubs, puis fidélisez vos lecteurs avec la suite de votre série.
           </p>
         </div>
       </section>
@@ -40,12 +40,13 @@ export function StudioRulesPage({ back, onCreateProjectAndOpen }: StudioRulesPag
           <div className="studio-rules-grid">
             <article className="bento-perk-card">
               <span className="bento-perk-icon">
-                <CheckCircle2 size={20} aria-hidden="true" />
+                <Link2 size={20} aria-hidden="true" />
               </span>
-              <h2>1. Propriété intégrale de vos œuvres</h2>
+              <h2>1. Prix libre &amp; lien de vente par chapitre</h2>
               <p>
-                Vous conservez 100 % de vos droits d’auteur sur vos scénarios, personnages, planches et fichiers
-                sources. Afrocomics assure uniquement la diffusion et le confort de lecture sur la plateforme.
+                Zéro système de pièces compliqué : chaque chapitre a son propre prix (gratuit d’appel ou payant en F
+                CFA, € ou $, sans plafond) et génère immédiatement une page de vente dédiée partageable sur TikTok,
+                Facebook Ads, Instagram ou WhatsApp.
               </p>
             </article>
 
@@ -55,22 +56,21 @@ export function StudioRulesPage({ back, onCreateProjectAndOpen }: StudioRulesPag
               </span>
               <h2>2. Import Images &amp; PDF sans casse</h2>
               <p>
-                Ajoutez vos planches en JPG, PNG ou WebP, ou importez directement un PDF (jusqu’à 30 Mo / 40 pages par
-                chapitre). Chaque page PDF est convertie au format uniforme du lecteur avec découpe automatique des
-                doubles pages paysage et repérage des pages blanches.
+                Importez vos planches en JPG, PNG ou WebP, ou chargez directement un PDF (jusqu’à 30 Mo / 40 pages par
+                chapitre). Les doubles pages paysage sont découpées automatiquement pour une lecture fluide sur mobile,
+                avec option d’aperçu gratuit des 2 premières planches.
               </p>
             </article>
 
             <article className="bento-perk-card">
               <span className="bento-perk-icon">
-                <Tag size={20} aria-hidden="true" />
+                <CheckCircle2 size={20} aria-hidden="true" />
               </span>
-              <h2>3. Prix libre &amp; ajustements après lancement</h2>
+              <h2>3. Continuité de série &amp; liberté totale</h2>
               <p>
-                Aucun plafond de prix n’est imposé : choisissez librement entre Gratuit, Achat définitif ou Abonnement
-                lecteur (avec votre rythme de chapitres). Vous pouvez augmenter ou diminuer vos prix à tout moment
-                après le lancement (inflation, promotions) avec préavis 30 jours ou maintien de l’ancien tarif pour vos
-                abonnés existants.
+                Commencez par publier votre Chapitre 1, testez votre marché, puis ajoutez les Chapitres 2, 3, etc. à
+                votre rythme. Vos lecteurs enchaînent naturellement d’un épisode au suivant et vous pouvez réviser vos
+                prix à tout moment (inflation, promo) tout en gardant 100 % de vos droits d’auteur.
               </p>
             </article>
 
@@ -80,9 +80,9 @@ export function StudioRulesPage({ back, onCreateProjectAndOpen }: StudioRulesPag
               </span>
               <h2>4. Validation unique Web Label à la 1re mise en ligne</h2>
               <p>
-                Lorsqu’une toute nouvelle œuvre est publiée pour la première fois, l’équipe Web Label vérifie sa
-                qualité technique, l’authenticité de l’offre et l’absence d’arnaque. Une fois l’œuvre validée, vos
-                chapitres suivants et vos révisions tarifaires paraissent directement.
+                Lorsqu’une nouvelle série est publiée pour la première fois, Web Label vérifie la qualité technique des
+                planches et l’authenticité de l’offre. Une fois validée, tous vos prochains chapitres et ajustements de
+                tarifs paraissent directement.
               </p>
             </article>
           </div>
@@ -98,7 +98,7 @@ export function StudioRulesPage({ back, onCreateProjectAndOpen }: StudioRulesPag
             </a>
             <button type="button" className="btn-primary" onClick={onCreateProjectAndOpen}>
               <Plus size={16} aria-hidden="true" />
-              Créer une œuvre
+              Créer ma première série
             </button>
           </div>
         </div>
