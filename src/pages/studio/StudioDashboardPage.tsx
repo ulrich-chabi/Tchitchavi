@@ -255,12 +255,10 @@ export function StudioDashboardPage({
 
                           <p className="studio-work-card-meta">
                             <span>{item.genre}</span>
-                            <span>·</span>
                             <span>
                               {item.chapters.length} chapitre{item.chapters.length > 1 ? 's' : ''} ({publishedCh}{' '}
                               publié{publishedCh > 1 ? 's' : ''})
                             </span>
-                            <span>·</span>
                             <span>
                               {totalPlates} planche{totalPlates > 1 ? 's' : ''}
                             </span>

@@ -224,3 +224,30 @@ export function studioStatusClass(status: StudioWorkStatus): string {
   if (status === 'rejected') return 'is-rejected'
   return 'is-draft'
 }
+
+/**
+ * A chapter's public sales link is ONLY shareable when the series is live
+ * (passed Web Label validation), the chapter itself is published, and it has at least 1 plate.
+ */
+export function isChapterReadyToSell(project: StudioProject, chapter: StudioChapter): boolean {
+  return project.status === 'published' && chapter.status === 'published' && chapter.plates.length > 0
+}
+
+export function getChapterNotReadyReason(project: StudioProject, chapter: StudioChapter): string | null {
+  if (chapter.plates.length === 0) {
+    return 'Ajoutez au moins une planche (images ou PDF) dans ce chapitre pour activer sa page et son lien de vente.'
+  }
+  if (chapter.status !== 'published') {
+    return 'Ce chapitre est encore en brouillon : passez son statut sur « Publié » pour activer son lien de vente partageable.'
+  }
+  if (project.status === 'pending_review') {
+    return 'Votre série est en cours de 1re validation Web Label. Le lien de vente de ce chapitre s’activera automatiquement dès son approbation.'
+  }
+  if (project.status === 'rejected') {
+    return 'Corrigez votre série selon le retour Web Label puis soumettez-la à nouveau pour activer son lien de vente.'
+  }
+  if (project.status !== 'published') {
+    return 'Votre série est encore en brouillon : soumettez-la à Web Label (1re validation unique) pour activer les liens de vente partageables.'
+  }
+  return null
+}

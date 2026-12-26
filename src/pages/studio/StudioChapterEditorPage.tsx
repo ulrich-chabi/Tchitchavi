@@ -23,6 +23,8 @@ import { StudioWorkHeader } from '../../components/StudioWorkHeader'
 import type { Work } from '../../data/demoWorks'
 import { formatChapterPrice, fromMinorUnit, toMinorUnit, type Currency } from '../../data/i18n'
 import {
+  getChapterNotReadyReason,
+  isChapterReadyToSell,
   studioProjectToWork,
   validateChapterPricing,
   type StudioChapter,
@@ -157,6 +159,8 @@ export function StudioChapterEditorPage({
   const nextMinorAmount = isFreeMode ? 0 : toMinorUnit(parsedNum, currency)
   const priceValidation = validateChapterPricing(isFreeMode, nextMinorAmount, currency)
   const isChapterLive = project.status === 'published' && chapter.status === 'published'
+  const canShare = isChapterReadyToSell(project, chapter)
+  const notReadyReason = getChapterNotReadyReason(project, chapter)
   const priceChanged =
     isFreeMode !== (chapter.isFree || chapter.priceAmount <= 0) ||
     nextMinorAmount !== chapter.priceAmount ||
@@ -168,6 +172,7 @@ export function StudioChapterEditorPage({
   )
 
   const handleCopyShareUrl = async () => {
+    if (!canShare) return
     try {
       await navigator.clipboard.writeText(shareUrl)
       setCopiedLink(true)
@@ -624,37 +629,63 @@ export function StudioChapterEditorPage({
                 </button>
               </div>
 
-              {/* SHAREABLE ADS SALES LINK BOX */}
-              <div className="studio-live-price-banner studio-share-box">
-                <div className="studio-share-url-wrap">
-                  <span className="section-kicker" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                    <Link2 size={13} aria-hidden="true" />
-                    LIEN DE VENTE DIRECT (PUBS &amp; RÉSEAUX)
-                  </span>
-                  <input
-                    type="text"
-                    readOnly
-                    aria-label="Lien de vente direct du chapitre"
-                    className="studio-share-url-input"
-                    value={shareUrl}
-                    onFocus={(e) => e.currentTarget.select()}
-                  />
+              {/* SHAREABLE ADS SALES LINK BOX (ONLY WHEN READY TO SELL) */}
+              {canShare ? (
+                <div className="studio-live-price-banner studio-share-box">
+                  <div className="studio-share-url-wrap">
+                    <span className="section-kicker" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                      <Link2 size={13} aria-hidden="true" />
+                      LIEN DE VENTE DIRECT (PUBS &amp; RÉSEAUX)
+                    </span>
+                    <input
+                      type="text"
+                      readOnly
+                      aria-label="Lien de vente direct du chapitre"
+                      className="studio-share-url-input"
+                      value={shareUrl}
+                      onFocus={(e) => e.currentTarget.select()}
+                    />
+                  </div>
+                  <div className="studio-share-actions">
+                    <button
+                      type="button"
+                      className="btn-secondary studio-card-btn"
+                      onClick={() => void handleCopyShareUrl()}
+                    >
+                      {copiedLink ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
+                      {copiedLink ? 'Lien copié ✓' : 'Copier le lien'}
+                    </button>
+                    <a
+                      href={chapterSalesPath(previewWork, chapterNumber)}
+                      className="btn-ghost studio-card-btn"
+                      onClick={(e) => followInternalLink(e, () => onOpenChapterSales(previewWork, chapterNumber))}
+                    >
+                      <ExternalLink size={14} aria-hidden="true" />
+                      Page de vente
+                    </a>
+                  </div>
                 </div>
-                <div className="studio-share-actions">
-                  <button type="button" className="btn-secondary studio-card-btn" onClick={() => void handleCopyShareUrl()}>
-                    {copiedLink ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
-                    {copiedLink ? 'Lien copié ✓' : 'Copier le lien'}
-                  </button>
-                  <a
-                    href={chapterSalesPath(previewWork, chapterNumber)}
-                    className="btn-ghost studio-card-btn"
-                    onClick={(e) => followInternalLink(e, () => onOpenChapterSales(previewWork, chapterNumber))}
-                  >
-                    <ExternalLink size={14} aria-hidden="true" />
-                    Page de vente
-                  </a>
+              ) : (
+                <div className="weblabel-review-box" style={{ marginTop: 6 }}>
+                  <ShieldCheck size={17} aria-hidden="true" />
+                  <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 8, minWidth: 0, flex: '1 1 0' }}>
+                    <span>
+                      <strong>Lien de vente verrouillé (non prêt à la vente) :</strong> {notReadyReason}
+                    </span>
+                    {chapter.plates.length > 0 && chapter.status !== 'published' && (
+                      <div>
+                        <button
+                          type="button"
+                          className="btn-secondary studio-card-btn"
+                          onClick={() => onUpdateChapter(project.id, chapter.id, { status: 'published' })}
+                        >
+                          Passer ce chapitre en « Publié »
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 </div>
-              </div>
+              )}
             </form>
 
             {/* 2. PLANCHES DU CHAPITRE (IMAGES & PDF) */}

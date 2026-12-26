@@ -16,7 +16,13 @@ import { useState } from 'react'
 import { StudioWorkHeader } from '../../components/StudioWorkHeader'
 import type { Work } from '../../data/demoWorks'
 import { formatChapterPrice } from '../../data/i18n'
-import { studioProjectToWork, type StudioChapter, type StudioProject, type StudioWorkStatus } from '../../data/studioTypes'
+import {
+  isChapterReadyToSell,
+  studioProjectToWork,
+  type StudioChapter,
+  type StudioProject,
+  type StudioWorkStatus,
+} from '../../data/studioTypes'
 import { chapterSalesPath, chapterShareUrl, followInternalLink, studioChapterEditorPath } from '../../lib/routing'
 
 type StudioChaptersListPageProps = {
@@ -173,6 +179,7 @@ export function StudioChaptersListPage({
                   ? 'Gratuit'
                   : formatChapterPrice(ch.priceAmount, ch.priceCurrency)
                 const isCopied = copiedChapterId === ch.id
+                const canShare = isChapterReadyToSell(project, ch)
 
                 return (
                   <article key={ch.id} className="studio-chapter-full-row">
@@ -273,24 +280,26 @@ export function StudioChaptersListPage({
                           ))}
                       </div>
 
-                      <button
-                        type="button"
-                        className="btn-ghost studio-card-btn"
-                        onClick={() => void handleCopyLink(ch, chapterNum)}
-                      >
-                        {isCopied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
-                        {isCopied ? 'Lien copié' : 'Copier le lien'}
-                      </button>
+                      {canShare && (
+                        <>
+                          <button
+                            type="button"
+                            className="btn-ghost studio-card-btn"
+                            onClick={() => void handleCopyLink(ch, chapterNum)}
+                          >
+                            {isCopied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
+                            {isCopied ? 'Lien copié' : 'Copier le lien'}
+                          </button>
 
-                      {project.status === 'published' && ch.status === 'published' && (
-                        <a
-                          href={chapterSalesPath(previewWork, chapterNum)}
-                          className="btn-ghost studio-card-btn"
-                          onClick={(e) => followInternalLink(e, () => onOpenChapterSales(previewWork, chapterNum))}
-                        >
-                          <ExternalLink size={14} aria-hidden="true" />
-                          Page vente
-                        </a>
+                          <a
+                            href={chapterSalesPath(previewWork, chapterNum)}
+                            className="btn-ghost studio-card-btn"
+                            onClick={(e) => followInternalLink(e, () => onOpenChapterSales(previewWork, chapterNum))}
+                          >
+                            <ExternalLink size={14} aria-hidden="true" />
+                            Page vente
+                          </a>
+                        </>
                       )}
 
                       <a
