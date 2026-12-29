@@ -10,7 +10,7 @@
   --bg-surface: #fffdf9;
   --bg-card: #efece2;
   --bg-elevated: #e6e1d4;
-  --bg-glass: rgba(247, 244, 236, 0.94);
+  --bg-glass: #f7f4ec;
   --border: rgba(23, 22, 20, 0.1);
   --border-strong: rgba(23, 22, 20, 0.2);
 
@@ -84,7 +84,7 @@
   --bg-surface: #151821;
   --bg-card: #1c202b;
   --bg-elevated: #242937;
-  --bg-glass: rgba(14, 16, 21, 0.94);
+  --bg-glass: #0e1015;
   --border: rgba(242, 239, 233, 0.09);
   --border-strong: rgba(242, 239, 233, 0.18);
 
@@ -128,7 +128,7 @@
   --bg-surface: #151821;
   --bg-card: #1c202b;
   --bg-elevated: #242937;
-  --bg-glass: rgba(14, 16, 21, 0.94);
+  --bg-glass: #0e1015;
   --border: rgba(242, 239, 233, 0.09);
   --border-strong: rgba(242, 239, 233, 0.18);
 
@@ -186,7 +186,7 @@
   --bg-surface: #fffdf9;
   --bg-card: #efece2;
   --bg-elevated: #e6e1d4;
-  --bg-glass: rgba(247, 244, 236, 0.94);
+  --bg-glass: #f7f4ec;
   --border: rgba(23, 22, 20, 0.1);
   --border-strong: rgba(23, 22, 20, 0.2);
 
@@ -584,6 +584,12 @@
 .btn-ghost:hover:not(:disabled) {
   border-color: var(--border-strong);
   background: var(--bg-card);
+}
+
+.btn-favorite.is-favorited {
+  border-color: var(--accent);
+  background: rgba(204, 54, 27, 0.1);
+  color: var(--ink);
 }
 
 .demo-stamp {

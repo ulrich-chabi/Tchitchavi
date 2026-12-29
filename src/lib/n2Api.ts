@@ -863,7 +863,7 @@ export async function addRemoteChapter(projectId: string, nextNumber: number): P
       is_free: false,
       price_amount: 1500,
       price_currency: 'XOF',
-      free_preview_pages: 2,
+      free_preview_pages: nextNumber === 1 ? 2 : 0,
       author_note: '',
       is_demo: false,
     })

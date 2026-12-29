@@ -526,8 +526,12 @@ export function StudioChapterEditorPage({
                         setFeedback(null)
                       }}
                     />
-                    <strong>Gratuit (chapitre d’appel)</strong>
-                    <span>Idéal pour attirer vos premiers lecteurs et lancer le bouche-à-oreille.</span>
+                    <strong>{chapterNumber === 1 ? 'Gratuit (chapitre d’appel)' : 'Gratuit'}</strong>
+                    <span>
+                      {chapterNumber === 1
+                        ? 'Idéal pour faire découvrir votre univers et lancer le bouche-à-oreille.'
+                        : 'Accessible gratuitement à tous les lecteurs (chapitre offert ou bonus).'}
+                    </span>
                   </label>
                   <label className={`creation-mode-option ${!isFreeMode ? 'is-selected' : ''}`}>
                     <input
@@ -593,7 +597,11 @@ export function StudioChapterEditorPage({
                       onChange={(e) => setOfferPreview(e.target.checked)}
                     />
                     <Eye size={14} aria-hidden="true" />
-                    <span>Offrir un aperçu gratuit des 2 premières planches avant achat (recommandé pour vos pubs)</span>
+                    <span>
+                      {chapterNumber === 1
+                        ? 'Offrir un aperçu gratuit des 2 premières planches avant achat (recommandé pour vos pubs)'
+                        : 'Offrir un aperçu gratuit des 2 premières planches avant achat'}
+                    </span>
                   </label>
                 </>
               )}
@@ -627,13 +635,20 @@ export function StudioChapterEditorPage({
                   Prix affiché au lecteur :{' '}
                   <strong>{isFreeMode ? 'Gratuit' : formatChapterPrice(nextMinorAmount, currency)}</strong>
                 </span>
-                <button
-                  type="submit"
-                  className="btn-primary"
-                  disabled={savingPrice || !priceValidation.valid || !priceChanged}
-                >
-                  {savingPrice ? 'Enregistrement…' : 'Enregistrer le tarif'}
-                </button>
+                {priceChanged ? (
+                  <button
+                    type="submit"
+                    className="btn-primary"
+                    disabled={savingPrice || !priceValidation.valid}
+                  >
+                    {savingPrice ? 'Enregistrement…' : 'Enregistrer le tarif'}
+                  </button>
+                ) : (
+                  <span className="chapter-badge-free" role="status">
+                    <Check size={13} style={{ display: 'inline', verticalAlign: '-2px', marginRight: 5 }} aria-hidden="true" />
+                    Tarif enregistré
+                  </span>
+                )}
               </div>
 
               {/* SHAREABLE ADS SALES LINK BOX (ONLY WHEN READY TO SELL) */}

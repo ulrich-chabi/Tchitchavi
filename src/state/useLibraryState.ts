@@ -686,7 +686,7 @@ export function useLibraryState() {
             isFree: false,
             priceAmount: 1500,
             priceCurrency: 'XOF',
-            freePreviewPages: 2,
+            freePreviewPages: nextNum === 1 ? 2 : 0,
             authorNote: '',
             plates: [],
             updatedAt: now,

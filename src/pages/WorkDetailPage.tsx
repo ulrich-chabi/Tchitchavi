@@ -230,8 +230,9 @@ export function WorkDetailPage({
 
                   <button
                     type="button"
-                    className="btn-ghost"
+                    className={`btn-ghost btn-favorite ${isFavorite ? 'is-favorited' : ''}`}
                     aria-pressed={isFavorite}
+                    aria-label={isFavorite ? 'Retirer des favoris' : 'Ajouter aux favoris'}
                     onClick={() => onToggleFavorite(work.id)}
                   >
                     <Heart
@@ -240,7 +241,7 @@ export function WorkDetailPage({
                       style={{ color: isFavorite ? 'var(--accent)' : 'currentColor' }}
                       aria-hidden="true"
                     />
-                    {isFavorite ? t.inFavorites : t.addToFavorites}
+                    {t.addToFavorites}
                   </button>
                 </div>
               </div>
