@@ -189,7 +189,12 @@ export function LibraryPage({
                     <button
                       type="button"
                       className="btn-primary progress-card-cta"
-                      onClick={() => onResumeWork(work, entry.page, Math.max(0, entry.chapter - 1))}
+                      onClick={() => {
+                        const chList = work.customChapters ?? []
+                        const foundIdx = chList.findIndex((c) => c.chapterNumber === entry.chapter)
+                        const resumeIdx = foundIdx >= 0 ? foundIdx : Math.max(0, entry.chapter - 1)
+                        onResumeWork(work, entry.page, resumeIdx)
+                      }}
                     >
                       <BookOpen size={16} aria-hidden="true" />
                       {t.resumeAtPage} {entry.page}

@@ -42,6 +42,7 @@ type WorkDetailPageProps = {
   onToggleFavorite: (workId: string) => void
   onOpenCreator: (name: string) => void
   onOpenWork: (work: Work) => void
+  onNotify?: (text: string, kind?: 'info' | 'success' | 'warn') => void
 }
 
 export function WorkDetailPage({
@@ -62,6 +63,7 @@ export function WorkDetailPage({
   onToggleFavorite,
   onOpenCreator,
   onOpenWork,
+  onNotify,
 }: WorkDetailPageProps) {
   const t = uiCopy
   const [copiedChapterId, setCopiedChapterId] = useState<string | null>(null)
@@ -104,6 +106,7 @@ export function WorkDetailPage({
     try {
       await navigator.clipboard.writeText(chapterShareUrl(work, ch.chapterNumber))
       setCopiedChapterId(ch.id)
+      onNotify?.(`Lien du chapitre ${ch.chapterNumber} copié.`, 'success')
       window.setTimeout(() => setCopiedChapterId((curr) => (curr === ch.id ? null : curr)), 2200)
     } catch {
       // Ignore clipboard restriction

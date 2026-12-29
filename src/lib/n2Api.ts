@@ -39,6 +39,7 @@ export type PurchasedChapterRecord = {
 
 export type AdminReviewItem = {
   id: string
+  slug: string
   title: string
   creatorName: string
   genre: string
@@ -56,6 +57,7 @@ export type AdminReviewItem = {
     chapterNumber: number
     title: string
     summary: string
+    status: 'draft' | 'published'
     isFree: boolean
     priceAmount: number
     priceCurrency: Currency
@@ -1052,7 +1054,7 @@ export async function fetchAdminReviewQueue(): Promise<AdminReviewItem[]> {
   const { data, error } = await supabase
     .from('works')
     .select(
-      'id, title, creator_name, genre, cover_url, summary, status, first_approved_at, review_note, chapter_count, page_count, is_demo, updated_at, work_chapters (id, chapter_number, title, summary, is_free, price_amount, price_currency, free_preview_pages, plate_count)',
+      'id, slug, title, creator_name, genre, cover_url, summary, status, first_approved_at, review_note, chapter_count, page_count, is_demo, updated_at, work_chapters (id, chapter_number, title, summary, status, is_free, price_amount, price_currency, free_preview_pages, plate_count)',
     )
     .order('updated_at', { ascending: false })
 
@@ -1065,6 +1067,7 @@ export async function fetchAdminReviewQueue(): Promise<AdminReviewItem[]> {
         chapter_number: number
         title: string
         summary?: string | null
+        status?: 'draft' | 'published' | null
         is_free: boolean
         price_amount?: number | null
         price_currency?: Currency | null
@@ -1077,6 +1080,7 @@ export async function fetchAdminReviewQueue(): Promise<AdminReviewItem[]> {
 
     return {
       id: w.id,
+      slug: w.slug,
       title: w.title,
       creatorName: w.creator_name,
       genre: w.genre,
@@ -1094,6 +1098,7 @@ export async function fetchAdminReviewQueue(): Promise<AdminReviewItem[]> {
         chapterNumber: c.chapter_number,
         title: c.title,
         summary: c.summary ?? '',
+        status: (c.status === 'published' ? 'published' : 'draft') as 'draft' | 'published',
         isFree: Boolean(c.is_free) || (c.price_amount ?? 0) <= 0,
         priceAmount: c.price_amount ?? 0,
         priceCurrency: (c.price_currency ?? 'XOF') as Currency,

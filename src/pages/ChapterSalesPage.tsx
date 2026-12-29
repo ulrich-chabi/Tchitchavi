@@ -37,6 +37,7 @@ type ChapterSalesPageProps = {
   onOpenWork: (work: Work) => void
   onOpenChapterSales: (work: Work, chapterNumber: number) => void
   onOpenCreator: (name: string) => void
+  onNotify?: (text: string, kind?: 'info' | 'success' | 'warn') => void
 }
 
 export function ChapterSalesPage({
@@ -52,6 +53,7 @@ export function ChapterSalesPage({
   onOpenWork,
   onOpenChapterSales,
   onOpenCreator,
+  onNotify,
 }: ChapterSalesPageProps) {
   const t = uiCopy
   const [copied, setCopied] = useState(false)
@@ -87,6 +89,7 @@ export function ChapterSalesPage({
     try {
       await navigator.clipboard.writeText(url)
       setCopied(true)
+      onNotify?.(`Lien de vente du chapitre ${chapter.chapterNumber} copié.`, 'success')
       window.setTimeout(() => setCopied(false), 2200)
     } catch {
       // Ignore clipboard restriction

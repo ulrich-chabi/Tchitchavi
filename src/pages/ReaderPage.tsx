@@ -149,6 +149,9 @@ export function ReaderPage({
     work.customChapters && work.customChapters.length > 0
       ? work.customChapters.length
       : Math.min(Math.max(work.chapters, 1), 8)
+  const prevChapterIndex = chapterIndex - 1
+  const prevCustomChapter = prevChapterIndex >= 0 ? work.customChapters?.[prevChapterIndex] : undefined
+  const hasPrevChapter = prevChapterIndex >= 0 && Boolean(prevCustomChapter)
   const nextChapterIndex = chapterIndex + 1
   const nextCustomChapter = work.customChapters?.[nextChapterIndex]
   const hasNextChapter = nextChapterIndex < totalChapters && Boolean(nextCustomChapter)
@@ -398,6 +401,16 @@ export function ReaderPage({
                     <ShoppingBag size={17} aria-hidden="true" />
                     {t.buyChapter} · {activePriceLabel}
                   </button>
+                  {hasPrevChapter && prevCustomChapter && onOpenNextChapter && (
+                    <button
+                      type="button"
+                      className="btn-ghost"
+                      onClick={() => onOpenNextChapter(prevChapterIndex)}
+                    >
+                      <ArrowLeft size={16} aria-hidden="true" />
+                      Ch. {prevCustomChapter.chapterNumber}
+                    </button>
+                  )}
                   <button type="button" className="btn-secondary" onClick={back.onBack}>
                     <ArrowLeft size={16} aria-hidden="true" />
                     {back.label}
@@ -424,6 +437,16 @@ export function ReaderPage({
                     : t.readerEndUnlockedBody}
                 </p>
                 <div className="hero-ctas" style={{ justifyContent: 'center' }}>
+                  {hasPrevChapter && prevCustomChapter && onOpenNextChapter && (
+                    <button
+                      type="button"
+                      className="btn-ghost"
+                      onClick={() => onOpenNextChapter(prevChapterIndex)}
+                    >
+                      <ArrowLeft size={16} aria-hidden="true" />
+                      Ch. {prevCustomChapter.chapterNumber}
+                    </button>
+                  )}
                   {hasNextChapter && nextCustomChapter && onOpenNextChapter && (
                     canReadNextChapterDirectly ? (
                       <button

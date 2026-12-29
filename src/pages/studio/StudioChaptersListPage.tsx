@@ -13,6 +13,7 @@ import {
   X,
 } from 'lucide-react'
 import { useState } from 'react'
+import { StudioReadinessBar } from '../../components/StudioReadinessBar'
 import { StudioWorkHeader } from '../../components/StudioWorkHeader'
 import type { Work } from '../../data/demoWorks'
 import { formatChapterPrice } from '../../data/i18n'
@@ -42,6 +43,7 @@ type StudioChaptersListPageProps = {
   onOpenPublicWork: (work: Work) => void
   onOpenChapterSales: (work: Work, chapterNumber: number) => void
   onOpenReader: (work: Work, startPage?: number) => void
+  onNotify?: (text: string, kind?: 'info' | 'success' | 'warn') => void
 }
 
 export function StudioChaptersListPage({
@@ -58,6 +60,7 @@ export function StudioChaptersListPage({
   onOpenPublicWork,
   onOpenChapterSales,
   onOpenReader,
+  onNotify,
 }: StudioChaptersListPageProps) {
   const [feedback, setFeedback] = useState<{ kind: 'ok' | 'warn'; text: string } | null>(null)
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
@@ -71,6 +74,7 @@ export function StudioChaptersListPage({
     try {
       await navigator.clipboard.writeText(url)
       setCopiedChapterId(ch.id)
+      onNotify?.(`Lien de vente du chapitre ${chapterNumber} copié.`, 'success')
       window.setTimeout(() => setCopiedChapterId((curr) => (curr === ch.id ? null : curr)), 2200)
     } catch {
       setFeedback({ kind: 'ok', text: `Lien de vente : ${url}` })
@@ -124,6 +128,14 @@ export function StudioChaptersListPage({
 
       <section className="tc-section tc-section--compact">
         <div className="tc-container">
+          <StudioReadinessBar
+            project={project}
+            activeSection="chapters"
+            onGoDetails={onGoDetails}
+            onGoChapters={onGoChapters}
+            onPublishProject={() => void handlePublish()}
+          />
+
           {feedback && (
             <div
               role="status"

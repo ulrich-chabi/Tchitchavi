@@ -1,5 +1,6 @@
 import { ArrowRight, CheckCircle2, ImagePlus, ShieldCheck, Trash2, X } from 'lucide-react'
 import { useState, type ChangeEvent } from 'react'
+import { StudioReadinessBar } from '../../components/StudioReadinessBar'
 import { StudioWorkHeader } from '../../components/StudioWorkHeader'
 import { COVER_PRESETS, type Work } from '../../data/demoWorks'
 import { GENRES } from '../../data/i18n'
@@ -106,6 +107,14 @@ export function StudioWorkDetailsPage({
 
       <section className="tc-section tc-section--compact">
         <div className="tc-container">
+          <StudioReadinessBar
+            project={project}
+            activeSection="details"
+            onGoDetails={onGoDetails}
+            onGoChapters={onGoChapters}
+            onPublishProject={() => void handlePublish()}
+          />
+
           {storageWarning && (
             <div className="weblabel-review-box" role="alert" style={{ marginBottom: 18 }}>
               <ShieldCheck size={17} aria-hidden="true" />
@@ -167,8 +176,18 @@ export function StudioWorkDetailsPage({
                       maxLength={70}
                       placeholder="Ex. L’Éclipse d’obsidienne"
                       value={project.title}
+                      onFocus={(e) => {
+                        if (e.currentTarget.value.trim().toLowerCase() === 'nouvelle série') {
+                          e.currentTarget.select()
+                        }
+                      }}
                       onChange={(e) => onUpdateProject(project.id, { title: e.target.value })}
                     />
+                    {project.title.trim().toLowerCase() === 'nouvelle série' && (
+                      <span className="studio-field-hint">
+                        Personnalisez ce titre provisoire avant de soumettre votre série.
+                      </span>
+                    )}
                   </div>
                   <div className="tc-field">
                     <label htmlFor="studio-creator">Nom d’auteur ou studio</label>

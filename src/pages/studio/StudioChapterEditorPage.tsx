@@ -81,6 +81,7 @@ type StudioChapterEditorPageProps = {
   onOpenPublicWork: (work: Work) => void
   onOpenChapterSales: (work: Work, chapterNumber: number) => void
   onOpenReader: (work: Work, startPage?: number) => void
+  onNotify?: (text: string, kind?: 'info' | 'success' | 'warn') => void
 }
 
 function formatRevisionDate(ts: number): string {
@@ -114,6 +115,7 @@ export function StudioChapterEditorPage({
   onOpenPublicWork,
   onOpenChapterSales,
   onOpenReader,
+  onNotify,
 }: StudioChapterEditorPageProps) {
   const [isDragging, setIsDragging] = useState(false)
   const [splitDoubleSpreads, setSplitDoubleSpreads] = useState(true)
@@ -136,6 +138,16 @@ export function StudioChapterEditorPage({
 
   const previewDialogRef = useRef<HTMLDialogElement>(null)
   const previewTitleId = useId()
+
+  useEffect(() => {
+    if (!importProgress) return
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault()
+      event.returnValue = ''
+    }
+    window.addEventListener('beforeunload', onBeforeUnload)
+    return () => window.removeEventListener('beforeunload', onBeforeUnload)
+  }, [importProgress])
 
   useEffect(() => {
     const dialog = previewDialogRef.current
@@ -176,6 +188,7 @@ export function StudioChapterEditorPage({
     try {
       await navigator.clipboard.writeText(shareUrl)
       setCopiedLink(true)
+      onNotify?.(`Lien de vente du chapitre ${chapterNumber} copié.`, 'success')
       window.setTimeout(() => setCopiedLink(false), 2200)
     } catch {
       setFeedback({ kind: 'ok', text: `Lien de vente : ${shareUrl}` })

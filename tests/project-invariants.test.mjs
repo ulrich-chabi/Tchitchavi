@@ -209,4 +209,26 @@ test('Afrocomics UI, frameless logo, dynamic back, free pricing, PDF engine, and
   assert.match(css, /transition-behavior:\s*allow-discrete/)
   assert.match(css, /forced-colors:\s*active/)
   assert.match(indexCss, /body:has\(dialog\.tc-dialog\[open\]\)\s*\{[^}]*overflow:\s*hidden/)
+
+  // v4.1 UX audit & Web Label admin desk invariants
+  const [adminPage, toastBanner, readinessBar, readerPage, libraryPage] = await Promise.all([
+    read('src/pages/AdminModerationPage.tsx'),
+    read('src/components/ToastBanner.tsx'),
+    read('src/components/StudioReadinessBar.tsx'),
+    read('src/pages/ReaderPage.tsx'),
+    read('src/pages/LibraryPage.tsx'),
+  ])
+  assert.match(app, /postAuthIntent/)
+  assert.match(app, /readerPath\(/)
+  assert.match(routing, /work\.slug\?\.trim\(\)/)
+  assert.match(toastBanner, /popover:\s*'manual'/)
+  assert.match(toastBanner, /aria-live="polite"/)
+  assert.match(readinessBar, /project\.status === 'published'/)
+  assert.match(readerPage, /hasPrevChapter/)
+  assert.match(libraryPage, /c\.chapterNumber === entry\.chapter/)
+  assert.match(chapterEditor, /beforeunload/)
+  assert.match(adminPage, /admin-desk/)
+  assert.match(adminPage, /admin-kpi-grid/)
+  assert.match(adminPage, /onPreviewWork\(selectedWorkPreview, idx\)/)
+  assert.match(adminPage, /QUICK_REJECTION_REASONS/)
 })

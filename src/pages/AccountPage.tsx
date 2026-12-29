@@ -29,6 +29,7 @@ type AccountPageProps = {
   profile: UserProfile | null
   works: Work[]
   purchasedChapters: PurchasedChapterRecord[]
+  postAuthNotice?: string | null
   back: BackTarget
   onSignIn: (email: string, password: string) => Promise<{ error: string | null }>
   onSignUp: (
@@ -52,6 +53,7 @@ export function AccountPage({
   profile,
   works,
   purchasedChapters,
+  postAuthNotice,
   back,
   onSignIn,
   onSignUp,
@@ -146,6 +148,13 @@ export function AccountPage({
               <div className="weblabel-review-box" role="alert">
                 <AlertTriangle size={18} aria-hidden="true" />
                 <span>Backend Supabase non configuré dans cet environnement. Ajoutez VITE_SUPABASE_URL et VITE_SUPABASE_PUBLISHABLE_KEY.</span>
+              </div>
+            )}
+
+            {!profile && postAuthNotice && (
+              <div className="tc-dialog-notice" role="status">
+                <CheckCircle2 size={16} style={{ display: 'inline', verticalAlign: 'text-bottom', marginRight: 6 }} aria-hidden="true" />
+                {postAuthNotice}
               </div>
             )}
 

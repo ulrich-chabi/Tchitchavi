@@ -48,17 +48,24 @@ export function slugify(value: string): string {
   )
 }
 
-export function workPath(work: Pick<Work, 'id' | 'title'>): string {
-  return `/oeuvre/${slugify(work.title)}/${encodeURIComponent(work.id)}`
+export function workPath(work: Pick<Work, 'id' | 'title' | 'slug'>): string {
+  const canonicalSlug = work.slug?.trim() || slugify(work.title)
+  return `/oeuvre/${encodeURIComponent(canonicalSlug)}/${encodeURIComponent(work.id)}`
 }
 
-export function chapterSalesPath(work: Pick<Work, 'id' | 'title'>, chapterNumber: number): string {
+export function chapterSalesPath(work: Pick<Work, 'id' | 'title' | 'slug'>, chapterNumber: number): string {
   return `${workPath(work)}/chapitre/${Math.max(1, Math.round(chapterNumber))}`
 }
 
-export function chapterShareUrl(work: Pick<Work, 'id' | 'title'>, chapterNumber: number): string {
+export function chapterShareUrl(work: Pick<Work, 'id' | 'title' | 'slug'>, chapterNumber: number): string {
   const origin = typeof window !== 'undefined' ? window.location.origin : ''
   return `${origin}${chapterSalesPath(work, chapterNumber)}`
+}
+
+export function readerPath(workId: string, chapterNumber?: number): string {
+  const base = `/lire/${encodeURIComponent(workId)}`
+  const num = chapterNumber ? Math.max(1, Math.round(chapterNumber)) : 1
+  return num > 1 ? `${base}?ch=${num}` : base
 }
 
 export function creatorPath(name: string): string {

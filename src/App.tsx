@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 
 import { CheckoutModal, type CheckoutTarget } from './components/CheckoutModal'
 import { SiteFooter } from './components/SiteFooter'
 import { SiteHeader } from './components/SiteHeader'
+import { ToastBanner, type ToastMessage } from './components/ToastBanner'
 import { TrustCenter, type TrustTopic } from './components/TrustCenter'
 import type { CustomChapterData, Work } from './data/demoWorks'
 import { uiCopy } from './data/i18n'
@@ -22,6 +23,8 @@ import {
   creatorPath,
   CREATORS_PATH,
   followInternalLink,
+  readerPath,
+  replaceCurrentQuery,
   STUDIO_HOME_PATH,
   STUDIO_RULES_PATH,
   studioChapterEditorPath,
@@ -68,6 +71,11 @@ type Page =
   | 'studio-chapter-editor'
   | 'trust'
   | 'not-found'
+
+type PostAuthIntent =
+  | { kind: 'checkout'; work: Work; chapter: CustomChapterData }
+  | { kind: 'studio' }
+  | { kind: 'admin' }
 
 type ParsedRoute = {
   page: Page
@@ -163,7 +171,12 @@ function parseRoute(): ParsedRoute {
 
   const readMatch = path.match(/^\/lire\/([^/]+)$/)
   if (readMatch) {
-    return { page: 'reader', workId: decodeURIComponent(readMatch[1]) }
+    const chParam = Number(params.get('ch'))
+    return {
+      page: 'reader',
+      workId: decodeURIComponent(readMatch[1]),
+      chapterNumber: Number.isFinite(chParam) && chParam >= 1 ? Math.floor(chParam) : 1,
+    }
   }
 
   return { page: 'not-found' }
@@ -232,14 +245,22 @@ export default function App() {
   const [salesChapterNumber, setSalesChapterNumber] = useState<number>(initialRoute.chapterNumber ?? 1)
   const [ephemeralPreviewWork, setEphemeralPreviewWork] = useState<Work | null>(null)
   const [readerStartPage, setReaderStartPage] = useState(1)
-  const [readerChapterIndex, setReaderChapterIndex] = useState(0)
+  const [readerChapterNumber, setReaderChapterNumber] = useState<number>(
+    initialRoute.page === 'reader' ? (initialRoute.chapterNumber ?? 1) : 1,
+  )
   const [creatorName, setCreatorName] = useState<string>(initialRoute.creatorName ?? '')
   const [trustTopic, setTrustTopic] = useState<TrustTopic>(initialRoute.trustTopic ?? 'terms')
   const [discoverGenre, setDiscoverGenre] = useState<string>(initialRoute.discoverGenre ?? 'all')
   const [studioProjectId, setStudioProjectId] = useState<string>(initialRoute.studioProjectId ?? '')
   const [studioChapterId, setStudioChapterId] = useState<string>(initialRoute.studioChapterId ?? '')
   const [checkoutTarget, setCheckoutTarget] = useState<CheckoutTarget | null>(null)
+  const [postAuthIntent, setPostAuthIntent] = useState<PostAuthIntent | null>(null)
+  const [toast, setToast] = useState<ToastMessage | null>(null)
   const [routeEpoch, setRouteEpoch] = useState(0)
+
+  const notify = useCallback((text: string, kind: 'info' | 'success' | 'warn' = 'success') => {
+    setToast({ id: Date.now() + Math.random(), text, kind })
+  }, [])
 
   const navHistory = useSyncExternalStore(subscribeNavHistory, getNavHistorySnapshot)
   useEffect(() => {
@@ -264,6 +285,14 @@ export default function App() {
     if (!activeStudioProject) return null
     return activeStudioProject.chapters.find((c) => c.id === studioChapterId) ?? null
   }, [activeStudioProject, studioChapterId])
+
+  const resolvedReaderChapterIndex = useMemo(() => {
+    const chList = selectedWork?.customChapters ?? []
+    if (chList.length === 0) return Math.max(0, readerChapterNumber - 1)
+    const found = chList.findIndex((c) => c.chapterNumber === readerChapterNumber)
+    if (found >= 0) return found
+    return Math.min(Math.max(0, readerChapterNumber - 1), chList.length - 1)
+  }, [selectedWork, readerChapterNumber])
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme
@@ -327,7 +356,11 @@ export default function App() {
 
       setPage(next.page)
       if (next.workId) setSelectedWorkId(next.workId)
-      if (next.chapterNumber) setSalesChapterNumber(next.chapterNumber)
+      if (next.page === 'chapter-sales' && next.chapterNumber) setSalesChapterNumber(next.chapterNumber)
+      if (next.page === 'reader') {
+        setReaderChapterNumber(next.chapterNumber ?? 1)
+        setReaderStartPage(1)
+      }
       if (next.creatorName) setCreatorName(next.creatorName)
       if (next.trustTopic) setTrustTopic(next.trustTopic)
       if (next.discoverGenre) setDiscoverGenre(next.discoverGenre)
@@ -398,22 +431,30 @@ export default function App() {
 
   const openReader = useCallback(
     (work: Work, startPage = 1, chapterIndex = 0) => {
+      const chNum = work.customChapters?.[chapterIndex]?.chapterNumber ?? chapterIndex + 1
       setMenuOpen(false)
       setEphemeralPreviewWork(work)
       setSelectedWorkId(work.id)
       setReaderStartPage(startPage)
-      setReaderChapterIndex(chapterIndex)
+      setReaderChapterNumber(chNum)
       setPage('reader')
-      pushNavigation(`/lire/${encodeURIComponent(work.id)}`, `Lecture · ${work.title}`)
+      pushNavigation(readerPath(work.id, chNum), `Lecture · ${work.title}`)
     },
     [pushNavigation],
   )
 
-  const switchReaderChapter = useCallback((nextChapterIndex: number) => {
-    setReaderChapterIndex(nextChapterIndex)
-    setReaderStartPage(1)
-    window.scrollTo({ top: 0, behavior: 'smooth' })
-  }, [])
+  const switchReaderChapter = useCallback(
+    (nextChapterIndex: number) => {
+      const chNum = selectedWork?.customChapters?.[nextChapterIndex]?.chapterNumber ?? nextChapterIndex + 1
+      setReaderChapterNumber(chNum)
+      setReaderStartPage(1)
+      const params = new URLSearchParams()
+      if (chNum > 1) params.set('ch', String(chNum))
+      replaceCurrentQuery(params)
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+    },
+    [selectedWork],
+  )
 
   const openCreator = useCallback(
     (name: string) => {
@@ -506,6 +547,127 @@ export default function App() {
     setCheckoutTarget({ work, chapter })
   }, [])
 
+  const handleToggleFavorite = useCallback(
+    (workId: string) => {
+      const exists = library.favoriteIds.includes(workId)
+      library.toggleFavorite(workId)
+      notify(exists ? 'Retiré de vos favoris.' : 'Ajouté à vos favoris.', 'info')
+    },
+    [library, notify],
+  )
+
+  const handleToggleFollowCreator = useCallback(
+    (name: string) => {
+      const exists = library.followedCreators.includes(name)
+      library.toggleFollowCreator(name)
+      notify(exists ? `Vous ne suivez plus ${name}.` : `Vous suivez désormais ${name}.`, 'info')
+    },
+    [library, notify],
+  )
+
+  const handleRequireCheckoutAuth = useCallback(() => {
+    if (checkoutTarget) {
+      setPostAuthIntent({ kind: 'checkout', work: checkoutTarget.work, chapter: checkoutTarget.chapter })
+    }
+    setCheckoutTarget(null)
+    goAccount()
+  }, [checkoutTarget, goAccount])
+
+  const handleRequireStudioAuth = useCallback(() => {
+    setPostAuthIntent({ kind: 'studio' })
+    goAccount()
+  }, [goAccount])
+
+  const handleRequireAdminAuth = useCallback(() => {
+    setPostAuthIntent({ kind: 'admin' })
+    goAccount()
+  }, [goAccount])
+
+  const handleConfirmChapterCheckout = useCallback(
+    async (
+      workId: string,
+      chapterId: string,
+      currency: 'XOF' | 'EUR' | 'USD',
+      paymentMethod: 'card' | 'paypal' | 'apple' | 'google',
+    ) => {
+      const activeTarget = checkoutTarget
+      const res = await library.completeChapterCheckout(workId, chapterId, currency, paymentMethod)
+      if (res.ok) {
+        setCheckoutTarget(null)
+        if (page === 'reader' && selectedWorkId === workId) {
+          notify('Chapitre débloqué — lecture complète activée.', 'success')
+        } else if (activeTarget) {
+          const chList = activeTarget.work.customChapters ?? []
+          const idx = chList.findIndex(
+            (c) => c.id === activeTarget.chapter.id || c.chapterNumber === activeTarget.chapter.chapterNumber,
+          )
+          openReader(activeTarget.work, 1, idx >= 0 ? idx : Math.max(0, activeTarget.chapter.chapterNumber - 1))
+          notify(`Chapitre ${activeTarget.chapter.chapterNumber} débloqué — bonne lecture !`, 'success')
+        }
+      }
+      return res
+    },
+    [checkoutTarget, library, page, selectedWorkId, notify, openReader],
+  )
+
+  useEffect(() => {
+    if (!postAuthIntent || !library.isSignedIn || !library.profile || library.studioLoading) return
+    const intent = postAuthIntent
+    const signedProfile = library.profile
+    const timer = window.setTimeout(() => {
+      setPostAuthIntent(null)
+
+      if (intent.kind === 'studio') {
+        goStudioHome()
+        notify('Connecté — bienvenue dans votre Espace Créateur.', 'success')
+        return
+      }
+      if (intent.kind === 'admin') {
+        goAdmin()
+        return
+      }
+      if (intent.kind === 'checkout') {
+        const liveWork = allWorks.find((w) => w.id === intent.work.id) ?? intent.work
+        const isCreatorOwner = Boolean(
+          signedProfile.creatorId && liveWork.creatorId && liveWork.creatorId === signedProfile.creatorId,
+        )
+        const isAdminUser = signedProfile.role === 'admin'
+        const alreadyOwned =
+          isCreatorOwner ||
+          isAdminUser ||
+          intent.chapter.isFree ||
+          intent.chapter.priceAmount <= 0 ||
+          library.unlockedChapterIds.includes(intent.chapter.id)
+
+        if (alreadyOwned) {
+          const chList = liveWork.customChapters ?? []
+          const idx = chList.findIndex(
+            (c) => c.id === intent.chapter.id || c.chapterNumber === intent.chapter.chapterNumber,
+          )
+          openReader(liveWork, 1, idx >= 0 ? idx : Math.max(0, intent.chapter.chapterNumber - 1))
+          notify('Ce chapitre est déjà accessible dans votre compte.', 'info')
+        } else {
+          openChapterSales(liveWork, intent.chapter.chapterNumber)
+          setCheckoutTarget({ work: liveWork, chapter: intent.chapter })
+          notify('Connecté — finalisez votre achat en un clic.', 'success')
+        }
+      }
+    }, 0)
+    return () => window.clearTimeout(timer)
+  }, [
+    postAuthIntent,
+    library.isSignedIn,
+    library.profile,
+    library.studioLoading,
+    library.unlockedChapterIds,
+    allWorks,
+    goStudioHome,
+    goAdmin,
+    openChapterSales,
+    openReader,
+    notify,
+  ])
+
   const openPurchasedChapter = useCallback(
     (record: PurchasedChapterRecord) => {
       const existingWork = allWorks.find((w) => w.id === record.workId)
@@ -579,7 +741,19 @@ export default function App() {
   )
 
   const t = uiCopy
-  const libraryBadgeCount = library.favoriteIds.length + library.unlockedIds.length
+  const purchasedBadgeCount =
+    library.purchasedChapters.length > 0 ? library.purchasedChapters.length : library.unlockedIds.length
+  const libraryBadgeCount = library.favoriteIds.length + purchasedBadgeCount
+  const postAuthNotice = useMemo(() => {
+    if (!postAuthIntent) return null
+    if (postAuthIntent.kind === 'checkout') {
+      return `Connectez-vous pour finaliser l’achat de CH.${String(postAuthIntent.chapter.chapterNumber).padStart(2, '0')} — ${postAuthIntent.work.title}.`
+    }
+    if (postAuthIntent.kind === 'studio') {
+      return 'Connectez-vous pour ouvrir votre Espace Créateur et gérer vos séries.'
+    }
+    return 'Connectez-vous avec votre compte administrateur Web Label pour accéder au bureau de modération.'
+  }, [postAuthIntent])
   const isStudioSubpage =
     page === 'studio-work' || page === 'studio-chapters' || page === 'studio-chapter-editor'
 
@@ -660,7 +834,7 @@ export default function App() {
                 works={allWorks}
                 creators={library.catalogCreators}
                 followedCreators={library.followedCreators}
-                onToggleFollow={library.toggleFollowCreator}
+                onToggleFollow={handleToggleFollowCreator}
                 onOpenCreator={openCreator}
                 onOpenStudio={goStudioHome}
               />
@@ -686,9 +860,10 @@ export default function App() {
                 onOpenReader={openReader}
                 onOpenChapterCheckout={openChapterCheckout}
                 onOpenChapterSales={openChapterSales}
-                onToggleFavorite={library.toggleFavorite}
+                onToggleFavorite={handleToggleFavorite}
                 onOpenCreator={openCreator}
                 onOpenWork={openWork}
+                onNotify={notify}
               />
             )}
 
@@ -712,14 +887,15 @@ export default function App() {
                 onOpenWork={openWork}
                 onOpenChapterSales={openChapterSales}
                 onOpenCreator={openCreator}
+                onNotify={notify}
               />
             )}
 
             {page === 'reader' && selectedWork && (
               <ReaderPage
-                key={`${selectedWork.id}-${readerChapterIndex}-${readerStartPage}`}
+                key={`${selectedWork.id}-${resolvedReaderChapterIndex}-${readerStartPage}`}
                 work={selectedWork}
-                chapterIndex={readerChapterIndex}
+                chapterIndex={resolvedReaderChapterIndex}
                 initialPage={readerStartPage}
                 unlockedChapterIds={library.unlockedChapterIds}
                 displayCurrency={library.profile?.preferredCurrency}
@@ -744,7 +920,7 @@ export default function App() {
                 unlockedChapterIds={library.unlockedChapterIds}
                 displayCurrency={library.profile?.preferredCurrency}
                 back={makeBackTarget(CREATORS_PATH, t.navCreators, t.backCreators, goCreators)}
-                onToggleFollow={library.toggleFollowCreator}
+                onToggleFollow={handleToggleFollowCreator}
                 onOpenWork={openWork}
               />
             )}
@@ -778,6 +954,7 @@ export default function App() {
                 profile={library.profile}
                 works={allWorks}
                 purchasedChapters={library.purchasedChapters}
+                postAuthNotice={postAuthNotice}
                 back={makeBackTarget('/', t.navHome, t.notFoundHome, goHome)}
                 onSignIn={library.signIn}
                 onSignUp={library.signUp}
@@ -797,7 +974,13 @@ export default function App() {
                 authReady={library.authReady}
                 profile={library.profile}
                 back={makeBackTarget(ACCOUNT_PATH, 'Compte', 'Retour · Compte', goAccount)}
-                onPreviewWork={(work) => openReader(work, 1, 0)}
+                onPreviewWork={(work, chapterIndex = 0) => openReader(work, 1, chapterIndex)}
+                onOpenPublicWork={(workId) => {
+                  const found = allWorks.find((w) => w.id === workId)
+                  if (found) openWork(found)
+                }}
+                onRequireAdminAuth={handleRequireAdminAuth}
+                onNotify={notify}
                 onCatalogChanged={async () => {
                   await Promise.all([library.refreshCatalog(), library.refreshStudioProjects()])
                 }}
@@ -812,7 +995,7 @@ export default function App() {
                 studioLoading={library.studioLoading}
                 projects={library.studioProjects}
                 storageWarning={library.storageWarning}
-                onGoAccount={goAccount}
+                onGoAccount={handleRequireStudioAuth}
                 onCreateProject={library.createStudioProject}
                 onOpenWorkEditor={goStudioWork}
                 onOpenWorkChapters={goStudioChapters}
@@ -826,7 +1009,7 @@ export default function App() {
                 back={makeBackTarget(STUDIO_HOME_PATH, 'Mes séries', 'Retour à mes séries', goStudioHome)}
                 onCreateProjectAndOpen={() => {
                   if (library.isSupabaseConfigured && !library.isSignedIn) {
-                    goAccount()
+                    handleRequireStudioAuth()
                     return
                   }
                   void library.createStudioProject().then((created) => goStudioWork(created.id))
@@ -866,6 +1049,7 @@ export default function App() {
                 onOpenPublicWork={openWork}
                 onOpenChapterSales={openChapterSales}
                 onOpenReader={(work, startPage) => openReader(work, startPage ?? 1, 0)}
+                onNotify={notify}
               />
             )}
 
@@ -888,6 +1072,7 @@ export default function App() {
                 onOpenPublicWork={openWork}
                 onOpenChapterSales={openChapterSales}
                 onOpenReader={(work, startPage) => openReader(work, startPage ?? 1, 0)}
+                onNotify={notify}
               />
             )}
 
@@ -934,8 +1119,14 @@ export default function App() {
         isSignedIn={library.isSignedIn}
         isSupabaseConfigured={library.isSupabaseConfigured}
         onClose={() => setCheckoutTarget(null)}
-        onRequireAuth={goAccount}
-        onConfirmCheckout={library.completeChapterCheckout}
+        onRequireAuth={handleRequireCheckoutAuth}
+        onConfirmCheckout={handleConfirmChapterCheckout}
+      />
+
+      <ToastBanner
+        toast={toast}
+        suppressed={Boolean(checkoutTarget)}
+        onDismiss={() => setToast(null)}
       />
     </div>
   )
