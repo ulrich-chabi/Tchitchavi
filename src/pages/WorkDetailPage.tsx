@@ -29,6 +29,8 @@ type WorkDetailPageProps = {
   allWorks: Work[]
   creators: Creator[]
   isFavorite: boolean
+  isCreatorOwner?: boolean
+  isAdmin?: boolean
   unlockedIds: string[]
   unlockedChapterIds: string[]
   displayCurrency?: Currency
@@ -47,6 +49,8 @@ export function WorkDetailPage({
   allWorks,
   creators,
   isFavorite,
+  isCreatorOwner = false,
+  isAdmin = false,
   unlockedIds,
   unlockedChapterIds,
   displayCurrency,
@@ -86,8 +90,13 @@ export function WorkDetailPage({
         })
 
   const firstChapter = chapters[0]
+  const hasFullOwnerAccess = isCreatorOwner || isAdmin
   const firstIsOwned = Boolean(
-    firstChapter && (firstChapter.isFree || firstChapter.priceAmount <= 0 || unlockedChapterIds.includes(firstChapter.id)),
+    firstChapter &&
+      (hasFullOwnerAccess ||
+        firstChapter.isFree ||
+        firstChapter.priceAmount <= 0 ||
+        unlockedChapterIds.includes(firstChapter.id)),
   )
   const isWholeWorkFree = chapters.every((c) => c.isFree || c.priceAmount <= 0)
 
@@ -105,20 +114,9 @@ export function WorkDetailPage({
     <div style={{ paddingBottom: 72 }}>
       <section
         className="detail-hero"
-        style={{ '--hero-accent': work.accentHex ?? '#FF5336' } as CSSProperties}
+        style={{ '--hero-accent': work.accentHex ?? '#CC361B' } as CSSProperties}
       >
-        <div className="hero-backdrop" aria-hidden="true">
-          <img
-            className="hero-backdrop-img"
-            src={work.coverImage}
-            alt=""
-            width={720}
-            height={1080}
-          />
-          <div className="hero-backdrop-overlay" />
-        </div>
-
-        <div className="tc-container" style={{ position: 'relative', zIndex: 2 }}>
+        <div className="tc-container">
           <a
             href={back.href}
             className="back-link"
@@ -136,6 +134,7 @@ export function WorkDetailPage({
             <div className="detail-info">
               <div className="hero-badges">
                 <span className={genreClass(work.genre)}>{work.genre}</span>
+                {isCreatorOwner && <span className="work-card-unlocked-badge">Votre série</span>}
                 {isWholeWorkFree && <span className="work-card-unlocked-badge">{t.freeBadge}</span>}
                 {work.is_demo && <span className="demo-stamp">{t.demoTag}</span>}
               </div>
@@ -203,7 +202,7 @@ export function WorkDetailPage({
                       onClick={() => onOpenReader(work, 1, 0)}
                     >
                       <BookOpen size={17} aria-hidden="true" />
-                      Lire le Chapitre 1
+                      {isCreatorOwner ? 'Lire (mode créateur)' : 'Lire le Chapitre 1'}
                     </button>
                   ) : firstChapter ? (
                     <>
@@ -263,7 +262,7 @@ export function WorkDetailPage({
           <div className="chapters-list">
             {chapters.map((ch, idx) => {
               const isChapterFree = ch.isFree || ch.priceAmount <= 0
-              const isChapterOwned = isChapterFree || unlockedChapterIds.includes(ch.id)
+              const isChapterOwned = hasFullOwnerAccess || isChapterFree || unlockedChapterIds.includes(ch.id)
               const priceLabel = formatChapterPrice(ch.priceAmount, ch.priceCurrency, displayCurrency)
               const isCopied = copiedChapterId === ch.id
 
@@ -292,6 +291,8 @@ export function WorkDetailPage({
                   <div className="chapter-row-right">
                     {isChapterFree ? (
                       <span className="chapter-badge-free">{t.freeChapterBadge}</span>
+                    ) : isCreatorOwner ? (
+                      <span className="chapter-badge-free">Votre série · {priceLabel}</span>
                     ) : isChapterOwned ? (
                       <span className="chapter-badge-free">{t.unlockedChapterBadge}</span>
                     ) : (
@@ -304,7 +305,7 @@ export function WorkDetailPage({
                     <div className="chapter-row-buttons">
                       <button
                         type="button"
-                        className="btn-ghost chapter-action-icon"
+                        className={`btn-ghost chapter-action-icon ${isCopied ? 'is-confirmed' : ''}`}
                         aria-label={`Copier le lien du chapitre ${ch.chapterNumber}`}
                         onClick={() => void handleCopyChapterUrl(ch)}
                       >
@@ -366,6 +367,8 @@ export function WorkDetailPage({
                   key={item.id}
                   work={item}
                   unlocked={unlockedIds.includes(item.id)}
+                  unlockedChapterIds={unlockedChapterIds}
+                  displayCurrency={displayCurrency}
                   onOpen={onOpenWork}
                 />
               ))}

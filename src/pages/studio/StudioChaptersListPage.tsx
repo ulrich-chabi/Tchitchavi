@@ -103,9 +103,9 @@ export function StudioChaptersListPage({
     if (res.error) {
       setFeedback({ kind: 'warn', text: res.error })
     } else if (res.status === 'pending_review' || desired === 'pending_review') {
-      setFeedback({ kind: 'ok', text: 'Série transmise à Web Label pour sa 1re validation unique !' })
+      setFeedback({ kind: 'ok', text: 'Série transmise à Web Label pour sa 1re validation unique.' })
     } else {
-      setFeedback({ kind: 'ok', text: 'Série publiée ! Copiez le lien de vente de chaque chapitre publié pour vos publicités.' })
+      setFeedback({ kind: 'ok', text: 'Série publiée. Copiez le lien de vente de chaque chapitre publié pour vos campagnes.' })
     }
   }
 
@@ -236,12 +236,25 @@ export function StudioChaptersListPage({
                           type="button"
                           className="studio-icon-mini"
                           aria-label={ch.status === 'published' ? 'Passer en brouillon' : 'Marquer publié'}
-                          title={ch.status === 'published' ? 'Passer en brouillon' : 'Marquer publié'}
-                          onClick={() =>
+                          title={
+                            ch.status === 'published'
+                              ? 'Passer en brouillon'
+                              : ch.plates.length === 0
+                                ? 'Ajoutez au moins une planche avant de publier ce chapitre'
+                                : 'Marquer publié'
+                          }
+                          onClick={() => {
+                            if (ch.status !== 'published' && ch.plates.length === 0) {
+                              setFeedback({
+                                kind: 'warn',
+                                text: 'Impossible de publier un chapitre vide. Importez au moins une planche dans son éditeur.',
+                              })
+                              return
+                            }
                             onUpdateChapter(project.id, ch.id, {
                               status: ch.status === 'published' ? 'draft' : 'published',
                             })
-                          }
+                          }}
                         >
                           {ch.status === 'published' ? <Unlock size={14} /> : <Lock size={14} />}
                         </button>

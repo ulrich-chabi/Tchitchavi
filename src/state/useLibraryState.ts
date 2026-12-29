@@ -555,10 +555,12 @@ export function useLibraryState() {
         }
 
         let isAlreadyPublished = false
+        let canUpdateSlug = false
         setRemoteStudioProjects((prev) =>
           prev.map((p) => {
             if (p.id !== projectId) return p
             isAlreadyPublished = p.status === 'published'
+            canUpdateSlug = !p.firstApprovedAt
             return { ...p, ...nextPatch, updatedAt: Date.now() }
           }),
         )
@@ -581,7 +583,12 @@ export function useLibraryState() {
             delete workPendingPatchesRef.current[projectId]
             delete workPatchTimersRef.current[projectId]
             if (!payload) return
-            void updateRemoteStudioProject(projectId, payload).then((res) => {
+            void updateRemoteStudioProject(projectId, payload, { canUpdateSlug }).then((res) => {
+              if (!res.error && res.slug) {
+                setRemoteStudioProjects((prev) =>
+                  prev.map((p) => (p.id === projectId ? { ...p, slug: res.slug } : p)),
+                )
+              }
               if (!res.error && isAlreadyPublished) void refreshCatalog()
             })
           }, 450)
@@ -589,10 +596,14 @@ export function useLibraryState() {
         }
 
         delete workPendingPatchesRef.current[projectId]
-        const res = await updateRemoteStudioProject(projectId, mergedPatch)
-        if (!res.error && res.status) {
+        const res = await updateRemoteStudioProject(projectId, mergedPatch, { canUpdateSlug })
+        if (!res.error) {
           setRemoteStudioProjects((prev) =>
-            prev.map((p) => (p.id === projectId ? { ...p, status: res.status! } : p)),
+            prev.map((p) =>
+              p.id === projectId
+                ? { ...p, status: res.status ?? p.status, slug: res.slug ?? p.slug }
+                : p,
+            ),
           )
           if (isAlreadyPublished || nextPatch.status !== undefined || res.status === 'published') {
             void refreshCatalog()
@@ -1007,6 +1018,7 @@ export function useLibraryState() {
         const ch = proj?.chapters.find((c) => c.id === chapterId)
         const target = ch?.plates.find((pl) => pl.id === plateId)
         const remainingPlates = (ch?.plates ?? []).filter((pl) => pl.id !== plateId)
+        const becameEmptyAndPublished = remainingPlates.length === 0 && ch?.status === 'published'
         setRemoteStudioProjects((prev) =>
           prev.map((p) =>
             p.id !== projectId
@@ -1015,12 +1027,24 @@ export function useLibraryState() {
                   ...p,
                   updatedAt: Date.now(),
                   chapters: p.chapters.map((c) =>
-                    c.id === chapterId ? { ...c, plates: c.plates.filter((pl) => pl.id !== plateId) } : c,
+                    c.id === chapterId
+                      ? {
+                          ...c,
+                          plates: c.plates.filter((pl) => pl.id !== plateId),
+                          status: becameEmptyAndPublished ? 'draft' : c.status,
+                        }
+                      : c,
                   ),
                 },
           ),
         )
-        void deleteRemotePlate(plateId, target?.storagePath).then(() => persistPlateOrder(remainingPlates))
+        void deleteRemotePlate(plateId, target?.storagePath).then(async () => {
+          await persistPlateOrder(remainingPlates)
+          if (becameEmptyAndPublished) {
+            await updateRemoteChapter(chapterId, { status: 'draft' })
+            await refreshCatalog()
+          }
+        })
         return
       }
       commitGuest((prev) => ({
@@ -1031,16 +1055,21 @@ export function useLibraryState() {
             : {
                 ...p,
                 updatedAt: Date.now(),
-                chapters: p.chapters.map((ch) =>
-                  ch.id === chapterId
-                    ? { ...ch, plates: ch.plates.filter((pl) => pl.id !== plateId), updatedAt: Date.now() }
-                    : ch,
-                ),
+                chapters: p.chapters.map((ch) => {
+                  if (ch.id !== chapterId) return ch
+                  const nextPlates = ch.plates.filter((pl) => pl.id !== plateId)
+                  return {
+                    ...ch,
+                    plates: nextPlates,
+                    status: nextPlates.length === 0 ? 'draft' : ch.status,
+                    updatedAt: Date.now(),
+                  }
+                }),
               },
         ),
       }))
     },
-    [isSignedIn, user, remoteStudioProjects, commitGuest],
+    [isSignedIn, user, remoteStudioProjects, refreshCatalog, commitGuest],
   )
 
   const publishedStudioWorks: Work[] = useMemo(() => {

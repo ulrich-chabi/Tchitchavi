@@ -2,6 +2,7 @@ import {
   AlertTriangle,
   ArrowLeft,
   BookMarked,
+  BookOpen,
   CheckCircle2,
   LogIn,
   LogOut,
@@ -42,6 +43,7 @@ type AccountPageProps = {
   onGoAdmin: () => void
   onOpenWork: (work: Work) => void
   onOpenChapterSales: (work: Work, chapterNumber: number) => void
+  onOpenPurchasedChapter: (record: PurchasedChapterRecord) => void
 }
 
 export function AccountPage({
@@ -60,6 +62,7 @@ export function AccountPage({
   onGoAdmin,
   onOpenWork,
   onOpenChapterSales,
+  onOpenPurchasedChapter,
 }: AccountPageProps) {
   const [mode, setMode] = useState<'login' | 'signup'>('login')
   const [email, setEmail] = useState('')
@@ -126,8 +129,8 @@ export function AccountPage({
             <ArrowLeft size={16} aria-hidden="true" />
             {back.label}
           </a>
-          <span className="section-kicker">COMPTE AFROCOMICS · PRODUIT TEST N2</span>
-          <h1>{profile ? `Bonjour, ${profile.displayName}` : 'Connexion & Compte'}</h1>
+          <span className="section-kicker">Compte Afrocomics · Produit test N2</span>
+          <h1>{profile ? `Compte · ${profile.displayName}` : 'Connexion & Compte'}</h1>
           <p>
             {profile
               ? 'Votre bibliothèque, vos chapitres achetés et vos séries créateur sont synchronisés en temps réel sur Supabase.'
@@ -354,6 +357,9 @@ export function AccountPage({
                       {purchasedChapters.map((item) => {
                         const work = works.find((w) => w.id === item.workId)
                         const ch = work?.customChapters?.find((c) => c.id === item.chapterId)
+                        const fallbackTitle = item.workTitle ?? 'Série Afrocomics'
+                        const fallbackChNum = ch?.chapterNumber ?? item.chapterNumber ?? 1
+                        const fallbackChTitle = ch?.title ?? item.chapterTitle ?? `Chapitre ${fallbackChNum}`
                         return (
                           <div key={item.id} className="studio-revision-item">
                             <div className="studio-revision-top">
@@ -377,16 +383,26 @@ export function AccountPage({
                                     {work.title}
                                   </a>
                                 ) : (
-                                  'Chapitre Afrocomics'
+                                  `${fallbackTitle} — CH.${String(fallbackChNum).padStart(2, '0')} (${fallbackChTitle})`
                                 )}
                               </strong>
                               <span className="studio-pricing-mini">
                                 {formatChapterPrice(item.amountMinor, item.currency)}
                               </span>
                             </div>
-                            <span className="studio-revision-policy">
-                              Acheté le {new Intl.DateTimeFormat('fr-FR').format(new Date(item.paidAt))} · Accès permanent
-                            </span>
+                            <div className="studio-revision-top">
+                              <span className="studio-revision-policy">
+                                Acheté le {new Intl.DateTimeFormat('fr-FR').format(new Date(item.paidAt))} · Accès permanent
+                              </span>
+                              <button
+                                type="button"
+                                className="btn-secondary chapter-action-btn"
+                                onClick={() => onOpenPurchasedChapter(item)}
+                              >
+                                <BookOpen size={14} aria-hidden="true" />
+                                Lire
+                              </button>
+                            </div>
                           </div>
                         )
                       })}

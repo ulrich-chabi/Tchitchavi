@@ -29,14 +29,14 @@
   body {
     min-width: 320px;
     margin: 0;
-    background: #f7f5ef;
-    color: #111319;
+    background: #f7f4ec;
+    color: #171614;
   }
 
   :root[data-theme='dark'] body,
   :root:has(> head > meta[name="color-scheme"][content="dark"]) body {
-    background: #090b10;
-    color: #f7f6f2;
+    background: #0e1015;
+    color: #f2efe9;
   }
 
   body:has(dialog.tc-dialog[open]) {

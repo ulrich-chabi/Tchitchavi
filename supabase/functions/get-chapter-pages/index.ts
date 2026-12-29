@@ -110,18 +110,41 @@ Deno.serve(async (req: Request) => {
       : (work.creators as { profile_id?: string | null } | null)?.profile_id
     const isOwner = Boolean(userId && creatorProfileId && creatorProfileId === userId)
 
-    if (work.status !== 'published' && !isOwner && !isAdmin) {
+    // Preload paid purchases for this user on this work so buyers retain permanent reading access
+    // even if a creator later withdraws the series or chapter from public sale.
+    let userPurchases: Array<{ id: string; chapter_id: string | null }> = []
+    if (userId) {
+      const { data: purchases } = await admin
+        .from('purchases')
+        .select('id, chapter_id')
+        .eq('user_id', userId)
+        .eq('work_id', workId)
+        .eq('status', 'paid')
+      userPurchases = purchases ?? []
+    }
+    const hasPurchasedAnyInWork = userPurchases.length > 0
+
+    if (work.status !== 'published' && !isOwner && !isAdmin && !hasPurchasedAnyInWork) {
       return jsonResponse({ error: 'Cette œuvre n’est pas encore publiée.' }, 403)
     }
 
-    // Load requested chapter
+    // Load chapters
     const { data: chapters } = await admin
       .from('work_chapters')
       .select('id, chapter_number, title, status, is_free, price_amount, price_currency, free_preview_pages')
       .eq('work_id', workId)
       .order('chapter_number', { ascending: true })
 
-    const visibleChapters = (chapters ?? []).filter((ch) => ch.status === 'published' || isOwner || isAdmin)
+    const hasPurchasedChapter = (chapId: string) =>
+      userPurchases.some((p) => p.chapter_id === chapId || p.chapter_id === null)
+
+    const visibleChapters = (chapters ?? []).filter(
+      (ch) =>
+        isOwner ||
+        isAdmin ||
+        hasPurchasedChapter(ch.id) ||
+        (work.status === 'published' && ch.status === 'published'),
+    )
     const chapter =
       (requestedChapterId ? visibleChapters.find((ch) => ch.id === requestedChapterId) : null) ??
       visibleChapters.find((ch) => ch.chapter_number === chapterNumber) ??
@@ -134,20 +157,7 @@ Deno.serve(async (req: Request) => {
 
     // Server-side chapter-level entitlement check (P03 — Chariow chapter-by-chapter model)
     const isFreeChapter = Boolean(chapter.is_free) || (chapter.price_amount ?? 0) <= 0
-    let hasAccess = isOwner || isAdmin || isFreeChapter
-
-    if (!hasAccess && userId) {
-      const { data: purchases } = await admin
-        .from('purchases')
-        .select('id, chapter_id')
-        .eq('user_id', userId)
-        .eq('work_id', workId)
-        .eq('status', 'paid')
-
-      if ((purchases ?? []).some((p) => p.chapter_id === chapter.id || p.chapter_id === null)) {
-        hasAccess = true
-      }
-    }
+    const hasAccess = isOwner || isAdmin || isFreeChapter || hasPurchasedChapter(chapter.id)
 
     const { data: pageRows } = await admin
       .from('work_pages')

@@ -7,6 +7,7 @@ import { TrustCenter, type TrustTopic } from './components/TrustCenter'
 import type { CustomChapterData, Work } from './data/demoWorks'
 import { uiCopy } from './data/i18n'
 import { studioProjectToWork, type StudioProject } from './data/studioTypes'
+import type { PurchasedChapterRecord } from './lib/n2Api'
 import {
   getNavHistorySnapshot,
   initNavHistory,
@@ -505,6 +506,56 @@ export default function App() {
     setCheckoutTarget({ work, chapter })
   }, [])
 
+  const openPurchasedChapter = useCallback(
+    (record: PurchasedChapterRecord) => {
+      const existingWork = allWorks.find((w) => w.id === record.workId)
+      if (existingWork) {
+        const chIdx = record.chapterId
+          ? Math.max(
+              0,
+              (existingWork.customChapters ?? []).findIndex((c) => c.id === record.chapterId),
+            )
+          : Math.max(0, (record.chapterNumber ?? 1) - 1)
+        openReader(existingWork, 1, chIdx)
+        return
+      }
+      const chNum = record.chapterNumber ?? 1
+      const fallbackWork: Work = {
+        id: record.workId,
+        slug: record.workSlug,
+        title: record.workTitle ?? 'Série Afrocomics',
+        creator: record.workCreator ?? 'Créateur Afrocomics',
+        country: '',
+        genre: 'Série',
+        format: 'Série',
+        language: 'Français',
+        price: 0,
+        chapters: 1,
+        pages: 1,
+        description: '',
+        longDescription: '',
+        art: 'coral',
+        mark: '✦',
+        coverImage: record.workCoverUrl || '/artworks/cover-niani.jpg',
+        is_demo: false,
+        customChapters: [
+          {
+            id: record.chapterId ?? `${record.workId}-ch-${chNum}`,
+            chapterNumber: chNum,
+            title: record.chapterTitle ?? `Chapitre ${chNum}`,
+            isFree: false,
+            priceAmount: record.amountMinor,
+            priceCurrency: record.currency,
+            freePreviewPages: 0,
+            plates: [],
+          },
+        ],
+      }
+      openReader(fallbackWork, 1, 0)
+    },
+    [allWorks, openReader],
+  )
+
   const previousEntry = navHistory.cursor > 0 ? navHistory.stack[navHistory.cursor - 1] : null
 
   const makeBackTarget = useCallback(
@@ -578,7 +629,10 @@ export default function App() {
                 works={allWorks}
                 creators={library.catalogCreators}
                 unlockedIds={library.unlockedIds}
+                unlockedChapterIds={library.unlockedChapterIds}
+                displayCurrency={library.profile?.preferredCurrency}
                 onOpenWork={openWork}
+                onOpenChapterSales={openChapterSales}
                 onReadPreview={(work) => openReader(work, 1, 0)}
                 onOpenDiscover={(genre) => goDiscover(genre ?? 'all')}
                 onOpenCreators={goCreators}
@@ -593,6 +647,8 @@ export default function App() {
                 key={`discover-${routeEpoch}`}
                 works={allWorks}
                 unlockedIds={library.unlockedIds}
+                unlockedChapterIds={library.unlockedChapterIds}
+                displayCurrency={library.profile?.preferredCurrency}
                 initialGenre={discoverGenre}
                 onOpenWork={openWork}
               />
@@ -616,6 +672,12 @@ export default function App() {
                 allWorks={allWorks}
                 creators={library.catalogCreators}
                 isFavorite={library.favoriteIds.includes(selectedWork.id)}
+                isCreatorOwner={Boolean(
+                  library.profile?.creatorId &&
+                    selectedWork.creatorId &&
+                    selectedWork.creatorId === library.profile.creatorId,
+                )}
+                isAdmin={library.profile?.role === 'admin'}
                 unlockedIds={library.unlockedIds}
                 unlockedChapterIds={library.unlockedChapterIds}
                 displayCurrency={library.profile?.preferredCurrency}
@@ -635,6 +697,12 @@ export default function App() {
                 work={selectedWork}
                 chapterNumber={salesChapterNumber}
                 unlockedChapterIds={library.unlockedChapterIds}
+                isCreatorOwner={Boolean(
+                  library.profile?.creatorId &&
+                    selectedWork.creatorId &&
+                    selectedWork.creatorId === library.profile.creatorId,
+                )}
+                isAdmin={library.profile?.role === 'admin'}
                 displayCurrency={library.profile?.preferredCurrency}
                 back={makeBackTarget(workPath(selectedWork), selectedWork.title, `Retour · ${selectedWork.title}`, () =>
                   openWork(selectedWork),
@@ -673,6 +741,8 @@ export default function App() {
                 creators={library.catalogCreators}
                 isFollowing={library.followedCreators.includes(creatorName)}
                 unlockedIds={library.unlockedIds}
+                unlockedChapterIds={library.unlockedChapterIds}
+                displayCurrency={library.profile?.preferredCurrency}
                 back={makeBackTarget(CREATORS_PATH, t.navCreators, t.backCreators, goCreators)}
                 onToggleFollow={library.toggleFollowCreator}
                 onOpenWork={openWork}
@@ -687,10 +757,14 @@ export default function App() {
                 isSignedIn={library.isSignedIn}
                 favoriteIds={library.favoriteIds}
                 unlockedIds={library.unlockedIds}
+                unlockedChapterIds={library.unlockedChapterIds}
+                purchasedChapters={library.purchasedChapters}
+                displayCurrency={library.profile?.preferredCurrency}
                 followedCreators={library.followedCreators}
                 progressByWork={library.progressByWork}
                 onOpenWork={openWork}
                 onResumeWork={(work, startPage, chapterIndex) => openReader(work, startPage, chapterIndex)}
+                onOpenPurchasedChapter={openPurchasedChapter}
                 onOpenCreator={openCreator}
                 onGoDiscover={() => goDiscover('all')}
               />
@@ -714,6 +788,7 @@ export default function App() {
                 onGoAdmin={goAdmin}
                 onOpenWork={openWork}
                 onOpenChapterSales={openChapterSales}
+                onOpenPurchasedChapter={openPurchasedChapter}
               />
             )}
 

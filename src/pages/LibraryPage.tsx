@@ -2,7 +2,8 @@ import { ArrowRight, BookOpen } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { WorkCard } from '../components/WorkCard'
 import type { Creator, Work } from '../data/demoWorks'
-import { uiCopy } from '../data/i18n'
+import { formatChapterPrice, uiCopy, type Currency } from '../data/i18n'
+import type { PurchasedChapterRecord } from '../lib/n2Api'
 import { creatorPath, followInternalLink, replaceCurrentQuery, workPath } from '../lib/routing'
 import type { ReadingProgressEntry } from '../state/useLibraryState'
 
@@ -29,10 +30,14 @@ type LibraryPageProps = {
   isSignedIn: boolean
   favoriteIds: string[]
   unlockedIds: string[]
+  unlockedChapterIds: string[]
+  purchasedChapters: PurchasedChapterRecord[]
+  displayCurrency?: Currency
   followedCreators: string[]
   progressByWork: Record<string, ReadingProgressEntry>
   onOpenWork: (work: Work) => void
   onResumeWork: (work: Work, page: number, chapterIndex: number) => void
+  onOpenPurchasedChapter: (record: PurchasedChapterRecord) => void
   onOpenCreator: (name: string) => void
   onGoDiscover: () => void
 }
@@ -43,10 +48,14 @@ export function LibraryPage({
   isSignedIn,
   favoriteIds,
   unlockedIds,
+  unlockedChapterIds,
+  purchasedChapters,
+  displayCurrency,
   followedCreators,
   progressByWork,
   onOpenWork,
   onResumeWork,
+  onOpenPurchasedChapter,
   onOpenCreator,
   onGoDiscover,
 }: LibraryPageProps) {
@@ -71,6 +80,8 @@ export function LibraryPage({
   const favoriteWorks = favoriteIds
     .map((id) => works.find((w) => w.id === id))
     .filter((w): w is Work => Boolean(w))
+
+  const purchasedCount = purchasedChapters.length > 0 ? purchasedChapters.length : unlockedWorks.length
 
   const creatorItems = followedCreators.map((name) => {
     const found = creators.find((c) => c.name === name)
@@ -115,7 +126,7 @@ export function LibraryPage({
             className={`tab-btn ${tab === 'unlocked' ? 'is-active' : ''}`}
             onClick={() => setTab('unlocked')}
           >
-            {t.libraryTabUnlocked} ({unlockedWorks.length})
+            {t.libraryTabUnlocked} ({purchasedCount})
           </button>
           <button
             type="button"
@@ -190,17 +201,61 @@ export function LibraryPage({
           ))}
 
         {tab === 'unlocked' &&
-          (unlockedWorks.length === 0 ? (
+          (purchasedCount === 0 ? (
             <div className="empty-card">
               <p>{t.libraryEmptyUnlocked}</p>
               <button type="button" className="btn-primary" onClick={onGoDiscover}>
                 {t.libraryExploreBtn}
               </button>
             </div>
+          ) : purchasedChapters.length > 0 ? (
+            <div className="chapters-list">
+              {purchasedChapters.map((item) => {
+                const publicWork = works.find((w) => w.id === item.workId)
+                const ch = publicWork?.customChapters?.find((c) => c.id === item.chapterId)
+                const workTitle = publicWork?.title ?? item.workTitle ?? 'Série Afrocomics'
+                const chNum = ch?.chapterNumber ?? item.chapterNumber ?? 1
+                const chTitle = ch?.title ?? item.chapterTitle ?? `Chapitre ${chNum}`
+                return (
+                  <div key={item.id} className="chapter-row">
+                    <div className="chapter-row-left">
+                      <span className="chapter-num">CH.{String(chNum).padStart(2, '0')}</span>
+                      <div className="chapter-title-wrap">
+                        <strong>{workTitle} — {chTitle}</strong>
+                        <span className="progress-card-meta">
+                          Acheté le {new Intl.DateTimeFormat('fr-FR').format(new Date(item.paidAt))} ·{' '}
+                          {formatChapterPrice(item.amountMinor, item.currency)} · Accès permanent
+                        </span>
+                      </div>
+                    </div>
+                    <div className="chapter-row-right">
+                      <div className="chapter-row-buttons">
+                        <button
+                          type="button"
+                          className="btn-primary chapter-action-btn"
+                          onClick={() => onOpenPurchasedChapter(item)}
+                        >
+                          <BookOpen size={15} aria-hidden="true" />
+                          Lire
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
           ) : (
             <div className="work-grid work-grid--4">
               {unlockedWorks.map((work) => (
-                <WorkCard key={work.id} work={work} unlocked eager onOpen={onOpenWork} />
+                <WorkCard
+                  key={work.id}
+                  work={work}
+                  unlocked
+                  unlockedChapterIds={unlockedChapterIds}
+                  displayCurrency={displayCurrency}
+                  eager
+                  onOpen={onOpenWork}
+                />
               ))}
             </div>
           ))}
@@ -220,6 +275,8 @@ export function LibraryPage({
                   key={work.id}
                   work={work}
                   unlocked={unlockedIds.includes(work.id)}
+                  unlockedChapterIds={unlockedChapterIds}
+                  displayCurrency={displayCurrency}
                   eager
                   onOpen={onOpenWork}
                 />

@@ -1,6 +1,6 @@
 import { BookOpen, CheckCircle2 } from 'lucide-react'
 import type { Work } from '../data/demoWorks'
-import { formatChapterPrice, uiCopy } from '../data/i18n'
+import { formatChapterPrice, uiCopy, type Currency } from '../data/i18n'
 import { followInternalLink, genreClass, workPath } from '../lib/routing'
 
 type WorkCardProps = {
@@ -8,6 +8,8 @@ type WorkCardProps = {
   onOpen: (work: Work) => void
   rank?: number
   unlocked?: boolean
+  unlockedChapterIds?: string[]
+  displayCurrency?: Currency
   priority?: boolean
   eager?: boolean
 }
@@ -40,6 +42,8 @@ export function WorkCard({
   onOpen,
   rank,
   unlocked = false,
+  unlockedChapterIds,
+  displayCurrency,
   priority = false,
   eager = false,
 }: WorkCardProps) {
@@ -50,8 +54,18 @@ export function WorkCard({
   const priceLabel = isFree
     ? 'Gratuit'
     : work.hasMultiplePrices
-      ? `Dès ${formatChapterPrice(baseAmount, baseCurrency)}`
-      : `${formatChapterPrice(baseAmount, baseCurrency)} / ch.`
+      ? `Dès ${formatChapterPrice(baseAmount, baseCurrency, displayCurrency)}`
+      : `${formatChapterPrice(baseAmount, baseCurrency, displayCurrency)} / ch.`
+
+  const paidChapters = (work.customChapters ?? []).filter((c) => !c.isFree && c.priceAmount > 0)
+  const ownedPaidCount = unlockedChapterIds
+    ? paidChapters.filter((c) => unlockedChapterIds.includes(c.id)).length
+    : unlocked
+      ? paidChapters.length
+      : 0
+  const isFullyUnlocked =
+    paidChapters.length > 0 ? ownedPaidCount >= paidChapters.length : unlocked && !isFree
+  const isPartiallyUnlocked = !isFullyUnlocked && ownedPaidCount > 0 && paidChapters.length > 0
 
   return (
     <a
@@ -64,10 +78,15 @@ export function WorkCard({
 
         <div className="work-card-top-badges">
           <span className={genreClass(work.genre)}>{work.genre}</span>
-          {unlocked ? (
+          {isFullyUnlocked ? (
             <span className="work-card-unlocked-badge">
               <CheckCircle2 size={11} aria-hidden="true" />
               {t.unlockedBadge}
+            </span>
+          ) : isPartiallyUnlocked ? (
+            <span className="work-card-unlocked-badge">
+              <CheckCircle2 size={11} aria-hidden="true" />
+              {ownedPaidCount}/{paidChapters.length} ch.
             </span>
           ) : isFree ? (
             <span className="work-card-unlocked-badge">{t.freeBadge}</span>
@@ -84,7 +103,7 @@ export function WorkCard({
 
         <span className="work-card-hover-cta" aria-hidden="true">
           <BookOpen size={14} />
-          {isFree || unlocked ? t.readNow : t.quickPreview}
+          {isFree || isFullyUnlocked || isPartiallyUnlocked ? t.readNow : t.quickPreview}
         </span>
       </div>
 

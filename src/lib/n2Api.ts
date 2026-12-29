@@ -29,6 +29,12 @@ export type PurchasedChapterRecord = {
   amountMinor: number
   currency: Currency
   paidAt: string
+  workTitle?: string
+  workSlug?: string
+  workCoverUrl?: string
+  workCreator?: string
+  chapterNumber?: number
+  chapterTitle?: string
 }
 
 export type AdminReviewItem = {
@@ -99,7 +105,7 @@ type DbWorkRow = {
 
 function mapDbWorkToPublicWork(row: DbWorkRow): Work {
   const publishedChapters = (row.work_chapters ?? [])
-    .filter((ch) => ch.status === 'published')
+    .filter((ch) => ch.status === 'published' && ((ch.plate_count ?? 0) > 0 || row.is_demo))
     .sort((a, b) => a.chapter_number - b.chapter_number)
 
   const mappedChapters = publishedChapters.map((ch) => {
@@ -129,7 +135,8 @@ function mapDbWorkToPublicWork(row: DbWorkRow): Work {
   const minPriceXof = lowestPaid ? amountToXof(lowestPaid.priceAmount, lowestPaid.priceCurrency) : 0
   const maxPriceXof = highestPaid ? amountToXof(highestPaid.priceAmount, highestPaid.priceCurrency) : 0
 
-  const chaptersCount = Math.max(mappedChapters.length, row.chapter_count, 1)
+  const chaptersCount = Math.max(mappedChapters.length, 1)
+  const publishedPagesCount = mappedChapters.reduce((sum, ch) => sum + (ch.plateCount || 0), 0)
   return {
     id: row.id,
     slug: row.slug,
@@ -147,7 +154,7 @@ function mapDbWorkToPublicWork(row: DbWorkRow): Work {
       paidChapters.length > 0 && (minPriceXof !== maxPriceXof || paidChapters.length < mappedChapters.length),
     pricingModel: paidChapters.length > 0 ? 'purchase' : 'free',
     chapters: chaptersCount,
-    pages: Math.max(row.page_count, 1),
+    pages: publishedPagesCount > 0 ? publishedPagesCount : Math.max(row.page_count, 1),
     description: row.summary || 'Série illustrée publiée sur Afrocomics.',
     longDescription: row.summary || 'Série illustrée publiée sur Afrocomics.',
     art: 'coral',
@@ -342,7 +349,9 @@ export async function fetchUserLibraryData(userId: string) {
     supabase.from('creator_follows').select('creator_id, creators(display_name)').eq('user_id', userId),
     supabase
       .from('purchases')
-      .select('id, work_id, chapter_id, amount_cents, currency, paid_at')
+      .select(
+        'id, work_id, chapter_id, amount_cents, currency, paid_at, works(id, title, slug, cover_url, creator_name), work_chapters(id, chapter_number, title)',
+      )
       .eq('user_id', userId)
       .eq('status', 'paid')
       .order('paid_at', { ascending: false }),
@@ -352,14 +361,30 @@ export async function fetchUserLibraryData(userId: string) {
       .eq('user_id', userId),
   ])
 
-  const purchasedChapters: PurchasedChapterRecord[] = (purchases ?? []).map((p) => ({
-    id: p.id,
-    workId: p.work_id,
-    chapterId: p.chapter_id ?? null,
-    amountMinor: p.amount_cents ?? 0,
-    currency: (p.currency as Currency) ?? 'XOF',
-    paidAt: p.paid_at ?? new Date().toISOString(),
-  }))
+  const purchasedChapters: PurchasedChapterRecord[] = (purchases ?? []).map((p) => {
+    const workJoin = (Array.isArray(p.works) ? p.works[0] : p.works) as
+      | { title?: string; slug?: string; cover_url?: string; creator_name?: string }
+      | null
+      | undefined
+    const chapJoin = (Array.isArray(p.work_chapters) ? p.work_chapters[0] : p.work_chapters) as
+      | { chapter_number?: number; title?: string }
+      | null
+      | undefined
+    return {
+      id: p.id,
+      workId: p.work_id,
+      chapterId: p.chapter_id ?? null,
+      amountMinor: p.amount_cents ?? 0,
+      currency: (p.currency as Currency) ?? 'XOF',
+      paidAt: p.paid_at ?? new Date().toISOString(),
+      workTitle: workJoin?.title,
+      workSlug: workJoin?.slug,
+      workCoverUrl: workJoin?.cover_url,
+      workCreator: workJoin?.creator_name,
+      chapterNumber: chapJoin?.chapter_number,
+      chapterTitle: chapJoin?.title,
+    }
+  })
 
   const unlockedChapterIds = [
     ...new Set(purchasedChapters.map((p) => p.chapterId).filter((id): id is string => Boolean(id))),
@@ -767,11 +792,19 @@ export async function createRemoteStudioProject(
 export async function updateRemoteStudioProject(
   projectId: string,
   patch: Partial<StudioProject>,
-): Promise<{ status?: StudioWorkStatus; error: string | null }> {
+  options?: { canUpdateSlug?: boolean },
+): Promise<{ status?: StudioWorkStatus; slug?: string; error: string | null }> {
   if (!supabase) return { error: 'Backend indisponible.' }
 
   const dbPatch: Record<string, unknown> = {}
-  if (patch.title !== undefined) dbPatch.title = patch.title.trim() || 'Sans titre'
+  if (patch.title !== undefined) {
+    const cleanTitle = patch.title.trim() || 'Sans titre'
+    dbPatch.title = cleanTitle
+    // Keep Ads sales URL clean and human-readable before 1st approval, then freeze forever
+    if (options?.canUpdateSlug) {
+      dbPatch.slug = `${slugify(cleanTitle)}-${projectId.slice(0, 6)}`
+    }
+  }
   if (patch.creator !== undefined) dbPatch.creator_name = patch.creator.trim() || 'Créateur Afrocomics'
   if (patch.genre !== undefined) dbPatch.genre = patch.genre
   if (patch.summary !== undefined) dbPatch.summary = patch.summary
@@ -785,7 +818,7 @@ export async function updateRemoteStudioProject(
     .from('works')
     .update(dbPatch)
     .eq('id', projectId)
-    .select('status, creator_id')
+    .select('status, slug, creator_id')
     .single()
 
   if (error) return { error: error.message }
@@ -797,7 +830,11 @@ export async function updateRemoteStudioProject(
     }
   }
 
-  return { status: data?.status as StudioWorkStatus | undefined, error: null }
+  return {
+    status: data?.status as StudioWorkStatus | undefined,
+    slug: typeof data?.slug === 'string' ? data.slug : undefined,
+    error: null,
+  }
 }
 
 export async function deleteRemoteStudioProject(projectId: string): Promise<{ error: string | null }> {

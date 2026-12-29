@@ -1,7 +1,7 @@
 import { ArrowRight, Search, Sparkles, UserCheck, UserPlus, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import type { Creator, Work } from '../data/demoWorks'
-import { GENRES, uiCopy } from '../data/i18n'
+import { GENRES, normalizeSearchText, uiCopy } from '../data/i18n'
 import { creatorPath, followInternalLink, genreClass, replaceCurrentQuery, STUDIO_HOME_PATH } from '../lib/routing'
 
 type CreatorsPageProps = {
@@ -104,11 +104,11 @@ export function CreatorsPage({
   }, [allCreators])
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase()
+    const q = normalizeSearchText(query)
     const list = allCreators.filter((c) => {
       if (genre !== 'all' && !c.genres.includes(genre)) return false
       if (q) {
-        const hay = `${c.name} ${c.bio} ${c.genres.join(' ')}`.toLowerCase()
+        const hay = normalizeSearchText(`${c.name} ${c.bio} ${c.genres.join(' ')}`)
         if (!hay.includes(q)) return false
       }
       return true

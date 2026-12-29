@@ -2,12 +2,14 @@ import { Search, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { WorkCard } from '../components/WorkCard'
 import type { Work } from '../data/demoWorks'
-import { GENRES, uiCopy } from '../data/i18n'
+import { GENRES, normalizeSearchText, uiCopy, type Currency } from '../data/i18n'
 import { replaceCurrentQuery } from '../lib/routing'
 
 type DiscoverPageProps = {
   works: Work[]
   unlockedIds: string[]
+  unlockedChapterIds: string[]
+  displayCurrency?: Currency
   initialGenre?: string
   onOpenWork: (work: Work) => void
 }
@@ -34,6 +36,8 @@ function readDiscoverInitial(fallbackGenre: string) {
 export function DiscoverPage({
   works,
   unlockedIds,
+  unlockedChapterIds,
+  displayCurrency,
   initialGenre = 'all',
   onOpenWork,
 }: DiscoverPageProps) {
@@ -65,13 +69,13 @@ export function DiscoverPage({
   }, [works])
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase()
+    const q = normalizeSearchText(query)
     const list = works.filter((w) => {
       if (genre !== 'all' && w.genre !== genre) return false
       if (priceFilter === 'free' && w.price > 0) return false
       if ((priceFilter === 'paid-asc' || priceFilter === 'paid-desc') && w.price <= 0) return false
       if (q) {
-        const hay = `${w.title} ${w.creator} ${w.genre} ${w.description}`.toLowerCase()
+        const hay = normalizeSearchText(`${w.title} ${w.creator} ${w.genre} ${w.description}`)
         if (!hay.includes(q)) return false
       }
       return true
@@ -209,6 +213,8 @@ export function DiscoverPage({
                 key={work.id}
                 work={work}
                 unlocked={unlockedIds.includes(work.id)}
+                unlockedChapterIds={unlockedChapterIds}
+                displayCurrency={displayCurrency}
                 priority={index < 2}
                 eager={index < 12}
                 onOpen={onOpenWork}

@@ -279,6 +279,7 @@ export function ReaderPage({
             <button
               type="button"
               className={mode === 'page' ? 'is-active' : ''}
+              aria-label={t.readerModePage}
               onClick={() => onUpdatePrefs({ mode: 'page' })}
             >
               <span className="reader-mode-long">{t.readerModePage}</span>

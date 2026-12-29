@@ -1,9 +1,10 @@
-import { ArrowRight, BookOpen, Flame, Sparkles } from 'lucide-react'
+import { ArrowRight, BookOpen, Sparkles } from 'lucide-react'
 import { useState, type CSSProperties } from 'react'
 import { WorkCard } from '../components/WorkCard'
 import type { Creator, Work } from '../data/demoWorks'
-import { formatChapterPrice, uiCopy } from '../data/i18n'
+import { formatChapterPrice, uiCopy, type Currency } from '../data/i18n'
 import {
+  chapterSalesPath,
   creatorPath,
   CREATORS_PATH,
   followInternalLink,
@@ -17,7 +18,10 @@ type HomePageProps = {
   works: Work[]
   creators: Creator[]
   unlockedIds: string[]
+  unlockedChapterIds: string[]
+  displayCurrency?: Currency
   onOpenWork: (work: Work) => void
+  onOpenChapterSales: (work: Work, chapterNumber: number) => void
   onReadPreview: (work: Work) => void
   onOpenDiscover: (presetGenre?: string) => void
   onOpenCreators: () => void
@@ -39,7 +43,10 @@ export function HomePage({
   works,
   creators,
   unlockedIds,
+  unlockedChapterIds,
+  displayCurrency,
   onOpenWork,
+  onOpenChapterSales,
   onReadPreview,
   onOpenDiscover,
   onOpenCreators,
@@ -64,27 +71,36 @@ export function HomePage({
     .filter((creator) => creator.count > 0)
     .slice(0, 3)
 
-  const heroIsFreeOrUnlocked = heroWork && (heroWork.price <= 0 || unlockedIds.includes(heroWork.id))
+  const heroFirstChapter = heroWork?.customChapters?.[0]
+  const heroCh1Free = Boolean(
+    heroWork &&
+      (heroWork.price <= 0 ||
+        (heroFirstChapter && (heroFirstChapter.isFree || heroFirstChapter.priceAmount <= 0))),
+  )
+  const heroCh1Owned = Boolean(
+    heroFirstChapter && unlockedChapterIds.includes(heroFirstChapter.id),
+  )
+  const heroCh1HasPreview = Boolean(
+    heroFirstChapter && !heroCh1Free && !heroCh1Owned && heroFirstChapter.freePreviewPages > 0,
+  )
+  const heroPrimaryLabel = !heroWork
+    ? t.heroReadNow
+    : heroWork.price <= 0 || heroCh1Owned
+      ? t.heroReadNow
+      : heroCh1Free
+        ? 'Lire le Chapitre 1 gratuit'
+        : heroCh1HasPreview
+          ? 'Lire l’aperçu gratuit'
+          : 'Découvrir le Chapitre 1'
 
   return (
     <>
-      {/* 1. CINEMA SPOTLIGHT HERO */}
+      {/* 1. EDITORIAL SPOTLIGHT HERO */}
       {heroWork && (
         <section
           className="hero-spotlight"
-          style={{ '--hero-accent': heroWork.accentHex ?? '#FF5336' } as CSSProperties}
+          style={{ '--hero-accent': heroWork.accentHex ?? '#CC361B' } as CSSProperties}
         >
-          <div className="hero-backdrop" aria-hidden="true">
-            <img
-              className="hero-backdrop-img"
-              src={heroWork.coverImage}
-              alt=""
-              width={720}
-              height={1080}
-            />
-            <div className="hero-backdrop-overlay" />
-          </div>
-
           <div className="tc-container">
             <div className="hero-grid">
               <div className="hero-copy">
@@ -111,20 +127,33 @@ export function HomePage({
                     {heroWork.price <= 0
                       ? 'Gratuit'
                       : heroWork.hasMultiplePrices
-                        ? `Dès ${formatChapterPrice(heroWork.startingPriceAmount ?? heroWork.price, heroWork.startingPriceCurrency ?? 'XOF')}`
-                        : `${formatChapterPrice(heroWork.startingPriceAmount ?? heroWork.price, heroWork.startingPriceCurrency ?? 'XOF')} / ch.`}
+                        ? `Dès ${formatChapterPrice(heroWork.startingPriceAmount ?? heroWork.price, heroWork.startingPriceCurrency ?? 'XOF', displayCurrency)}`
+                        : `${formatChapterPrice(heroWork.startingPriceAmount ?? heroWork.price, heroWork.startingPriceCurrency ?? 'XOF', displayCurrency)} / ch.`}
                   </strong>
                 </div>
 
                 <div className="hero-ctas">
-                  <button
-                    type="button"
-                    className="btn-primary"
-                    onClick={() => onReadPreview(heroWork)}
-                  >
-                    <BookOpen size={17} aria-hidden="true" />
-                    {heroIsFreeOrUnlocked ? t.heroReadNow : t.heroReadPreview}
-                  </button>
+                  {!heroCh1Free && !heroCh1Owned && !heroCh1HasPreview && heroFirstChapter ? (
+                    <a
+                      href={chapterSalesPath(heroWork, heroFirstChapter.chapterNumber)}
+                      className="btn-primary"
+                      onClick={(e) =>
+                        followInternalLink(e, () => onOpenChapterSales(heroWork, heroFirstChapter.chapterNumber))
+                      }
+                    >
+                      <BookOpen size={17} aria-hidden="true" />
+                      {heroPrimaryLabel}
+                    </a>
+                  ) : (
+                    <button
+                      type="button"
+                      className="btn-primary"
+                      onClick={() => onReadPreview(heroWork)}
+                    >
+                      <BookOpen size={17} aria-hidden="true" />
+                      {heroPrimaryLabel}
+                    </button>
+                  )}
                   <a
                     className="btn-secondary"
                     href={workPath(heroWork)}
@@ -136,7 +165,9 @@ export function HomePage({
                 </div>
 
                 <div className="hero-selector" role="region" aria-label={t.heroSelectSeries}>
-                  <span className="hero-selector-label">{t.heroSpotlightLabel}</span>
+                  <span className="hero-selector-label">
+                    {t.heroSpotlightLabel} · {String(activeIndex + 1).padStart(2, '0')} / {String(spotlightWorks.length).padStart(2, '0')}
+                  </span>
                   <div className="hero-thumbs">
                     {spotlightWorks.map((item, idx) => (
                       <button
@@ -182,7 +213,9 @@ export function HomePage({
                       <strong>{heroWork.title}</strong>
                       <span>{heroWork.creator}</span>
                     </div>
-                    <Flame size={20} style={{ color: '#F5B82E', flexShrink: 0 }} aria-hidden="true" />
+                    <span className="hero-cover-index" aria-hidden="true">
+                      N°{String(activeIndex + 1).padStart(2, '0')}
+                    </span>
                   </div>
                 </a>
               </div>
@@ -212,8 +245,11 @@ export function HomePage({
                   style={{ '--tile-color': tile.color } as CSSProperties}
                   onClick={(e) => followInternalLink(e, () => onOpenDiscover(tile.key))}
                 >
-                  <div>
-                    <span className="format-tile-title">{tile.key}</span>
+                  <div className="format-tile-copy">
+                    <span className="format-tile-title">
+                      <span className="format-tile-dot" aria-hidden="true" />
+                      {tile.key}
+                    </span>
                     <span className="format-tile-count">
                       {count} {count === 1 ? t.creatorWorkSingular : t.creatorWorksPlural}
                     </span>
@@ -252,6 +288,8 @@ export function HomePage({
                 work={work}
                 rank={idx + 1}
                 unlocked={unlockedIds.includes(work.id)}
+                unlockedChapterIds={unlockedChapterIds}
+                displayCurrency={displayCurrency}
                 eager
                 onOpen={onOpenWork}
               />
@@ -285,6 +323,8 @@ export function HomePage({
                 key={work.id}
                 work={work}
                 unlocked={unlockedIds.includes(work.id)}
+                unlockedChapterIds={unlockedChapterIds}
+                displayCurrency={displayCurrency}
                 eager
                 onOpen={onOpenWork}
               />

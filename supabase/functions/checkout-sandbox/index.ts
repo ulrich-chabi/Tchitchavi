@@ -29,12 +29,11 @@ const VALID_METHODS = new Set(['card', 'paypal', 'apple', 'google'])
 function convertMinorAmount(amount: number, fromCurrency: string, toCurrency: string): number {
   if (amount <= 0) return 0
   if (fromCurrency === toCurrency) return amount
-  // Convert source to XOF whole francs first
   let amountXof = amount
   if (fromCurrency === 'EUR') amountXof = (amount / 100) * 655.957
   else if (fromCurrency === 'USD') amountXof = (amount / 100) * 605
 
-  if (toCurrency === 'XOF') return Math.max(1, Math.round(amountXof))
+  if (toCurrency === 'XOF') return Math.max(1, Math.round(amountXof / 50) * 50 || Math.round(amountXof))
   if (toCurrency === 'EUR') return Math.max(1, Math.round((amountXof / 655.957) * 100))
   return Math.max(1, Math.round((amountXof / 605) * 100))
 }
@@ -70,7 +69,6 @@ Deno.serve(async (req: Request) => {
     const userId = userData.user.id
 
     const body = (await req.json().catch(() => null)) as {
-      action?: 'checkout' | 'cancel_subscription'
       work_id?: string
       chapter_id?: string
       currency?: string
@@ -80,35 +78,44 @@ Deno.serve(async (req: Request) => {
     const workId = typeof body?.work_id === 'string' ? body.work_id.trim() : ''
     const chapterId = typeof body?.chapter_id === 'string' ? body.chapter_id.trim() : ''
 
-    if (!workId) {
-      return jsonResponse({ error: 'Œuvre non spécifiée.' }, 400)
+    if (!workId || !chapterId) {
+      return jsonResponse({ error: 'Œuvre ou chapitre non spécifié pour cet achat.' }, 400)
     }
 
-    if (body?.action === 'cancel_subscription') {
-      await admin
-        .from('subscriptions')
-        .update({ status: 'cancelled', updated_at: new Date().toISOString() })
-        .eq('user_id', userId)
-        .eq('work_id', workId)
-        .eq('status', 'active')
-      return jsonResponse({ ok: true, action: 'cancelled', work_id: workId })
-    }
-
-    if (!chapterId) {
-      return jsonResponse({ error: 'Chapitre non spécifié pour cet achat.' }, 400)
-    }
-
-    // Authoritative server-side chapter & work lookup (P03 — never trust client amount!)
+    // Authoritative server-side chapter, work & creator lookup (P03)
     const { data: chapter, error: chErr } = await admin
       .from('work_chapters')
-      .select('id, work_id, title, status, is_free, price_amount, price_currency, works!inner(id, status)')
+      .select(
+        'id, work_id, title, status, is_free, price_amount, price_currency, plate_count, works!inner(id, status, creator_id, creators!inner(profile_id))',
+      )
       .eq('id', chapterId)
       .eq('work_id', workId)
       .maybeSingle()
 
-    const parentWork = Array.isArray(chapter?.works) ? chapter.works[0] : chapter?.works
+    const parentWork = (Array.isArray(chapter?.works) ? chapter.works[0] : chapter?.works) as
+      | { id: string; status: string; creator_id: string; creators?: { profile_id?: string | null } | Array<{ profile_id?: string | null }> }
+      | undefined
+    const creatorRec = Array.isArray(parentWork?.creators) ? parentWork?.creators[0] : parentWork?.creators
+    const creatorProfileId = creatorRec?.profile_id ?? null
+
     if (chErr || !chapter || parentWork?.status !== 'published' || chapter.status !== 'published') {
       return jsonResponse({ error: 'Ce chapitre n’est pas disponible à l’achat.' }, 404)
+    }
+
+    // Prevent self-purchase by the work's own creator
+    if (creatorProfileId && creatorProfileId === userId) {
+      return jsonResponse(
+        { error: 'Vous êtes le créateur de cette série : vos chapitres vous sont déjà accessibles gratuitement.' },
+        400,
+      )
+    }
+
+    // Prevent purchasing an empty chapter (0 plates)
+    if ((chapter.plate_count ?? 0) <= 0) {
+      return jsonResponse(
+        { error: 'Ce chapitre ne contient pas encore de planches et ne peut pas être acheté.' },
+        400,
+      )
     }
 
     const baseAmount = chapter.price_amount ?? 0

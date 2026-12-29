@@ -1,7 +1,7 @@
 import { ArrowLeft, MapPin, UserCheck, UserPlus } from 'lucide-react'
 import { WorkCard } from '../components/WorkCard'
 import type { Creator, Work } from '../data/demoWorks'
-import { uiCopy } from '../data/i18n'
+import { uiCopy, type Currency } from '../data/i18n'
 import { followInternalLink, type BackTarget } from '../lib/routing'
 
 type CreatorProfilePageProps = {
@@ -10,6 +10,8 @@ type CreatorProfilePageProps = {
   creators: Creator[]
   isFollowing: boolean
   unlockedIds: string[]
+  unlockedChapterIds: string[]
+  displayCurrency?: Currency
   back: BackTarget
   onToggleFollow: (name: string) => void
   onOpenWork: (work: Work) => void
@@ -21,6 +23,8 @@ export function CreatorProfilePage({
   creators,
   isFollowing,
   unlockedIds,
+  unlockedChapterIds,
+  displayCurrency,
   back,
   onToggleFollow,
   onOpenWork,
@@ -98,6 +102,8 @@ export function CreatorProfilePage({
                 key={work.id}
                 work={work}
                 unlocked={unlockedIds.includes(work.id)}
+                unlockedChapterIds={unlockedChapterIds}
+                displayCurrency={displayCurrency}
                 eager
                 onOpen={onOpenWork}
               />

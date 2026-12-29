@@ -479,11 +479,18 @@ export function StudioChapterEditorPage({
                     type="button"
                     className={`chip-btn ${chapter.status === 'published' ? 'is-active' : ''}`}
                     aria-pressed={chapter.status === 'published'}
-                    onClick={() =>
+                    onClick={() => {
+                      if (chapter.status !== 'published' && chapter.plates.length === 0) {
+                        setFeedback({
+                          kind: 'warn',
+                          text: 'Ajoutez au moins une planche (images ou PDF) avant de passer ce chapitre en Publié.',
+                        })
+                        return
+                      }
                       onUpdateChapter(project.id, chapter.id, {
                         status: chapter.status === 'published' ? 'draft' : 'published',
                       })
-                    }
+                    }}
                   >
                     {chapter.status === 'published' ? 'Statut : Publié' : 'Statut : Brouillon'}
                   </button>
@@ -649,11 +656,11 @@ export function StudioChapterEditorPage({
                   <div className="studio-share-actions">
                     <button
                       type="button"
-                      className="btn-secondary studio-card-btn"
+                      className={`btn-secondary studio-card-btn ${copiedLink ? 'is-confirmed' : ''}`}
                       onClick={() => void handleCopyShareUrl()}
                     >
                       {copiedLink ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
-                      {copiedLink ? 'Lien copié ✓' : 'Copier le lien'}
+                      {copiedLink ? 'Lien copié' : 'Copier le lien'}
                     </button>
                     <a
                       href={chapterSalesPath(previewWork, chapterNumber)}

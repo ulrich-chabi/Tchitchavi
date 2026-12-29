@@ -13,7 +13,7 @@ const trustCopy = {
       title: 'Conditions d’utilisation',
       sections: [
         ['Le service', 'Afrocomics est une plateforme de lecture numérique éditée par Web Label, dédiée aux récits illustrés et créations vérifiées. En phase N2 (Produit Test), la plateforme fonctionne en temps réel sur Supabase avec paiements sandbox sans débit bancaire réel.'],
-        ['Accès et comptes', 'Vous pouvez créer un compte test pour synchroniser votre bibliothèque, gérer vos abonnements sandbox et publier des brouillons dans l’Espace Créateur (soumis à la 1re validation Web Label).'],
+        ['Accès et comptes', 'Vous pouvez créer un compte test pour synchroniser votre bibliothèque, retrouver vos chapitres achetés et publier vos séries dans l’Espace Créateur (soumis à la 1re validation Web Label).'],
         ['Propriété des œuvres', 'Chaque créateur conserve intégralement ses droits d’auteur sur ses créations. Les illustrations présentes dans cette démonstration sont des créations de prototype.'],
       ],
     },
@@ -21,7 +21,7 @@ const trustCopy = {
       title: 'Achats et remboursements',
       sections: [
         ['Moyens de paiement prévus', 'La version commerciale prévoit le règlement international par carte bancaire (Visa / Mastercard), PayPal, Apple Pay et Google Pay.'],
-        ['Mode Produit Test N2 (Sandbox)', 'Aucun paiement réel n’est encaissé dans cette version de test. Les achats et abonnements passent par un bac à sable serveur sécurisé pour valider le parcours complet avant l’intégration Stripe / PayPal de Niveau 3.'],
+        ['Mode Produit Test N2 (Sandbox)', 'Aucun paiement réel n’est encaissé dans cette version de test. Les achats chapitre par chapitre passent par un bac à sable serveur sécurisé pour valider le parcours complet avant l’intégration Stripe / PayPal de Niveau 3.'],
         ['Politique de remboursement', 'Les délais de réclamation et conditions de remboursement seront précisés et validés juridiquement avant la mise en ligne commerciale.'],
       ],
     },
@@ -42,7 +42,7 @@ const trustCopy = {
     privacy: {
       title: 'Données et confidentialité',
       sections: [
-        ['Données en phase Produit Test N2', 'Les comptes test, bibliothèques, abonnements sandbox et brouillons créateurs sont hébergés en Europe (Supabase Paris) avec contrôle d’accès serveur (RLS) et planches privées délivrées par liens signés temporaires. Toutes les données synthétiques de test sont isolées et purgées avant la mise en production commerciale (N3).'],
+        ['Données en phase Produit Test N2', 'Les comptes test, bibliothèques, achats sandbox par chapitre et brouillons créateurs sont hébergés en Europe (Supabase Paris) avec contrôle d’accès serveur (RLS) et planches privées délivrées par liens signés temporaires. Toutes les données synthétiques de test sont isolées et purgées avant la mise en production commerciale (N3).'],
         ['Avant lancement commercial', 'La politique définitive détaillera les finalités, durées de conservation, sous-traitants et droits des utilisateurs conformément au cadre juridique applicable (incluant la Loi n° 2017-20 et l’APDP au Bénin pour l’entité opératrice).'],
       ],
     },

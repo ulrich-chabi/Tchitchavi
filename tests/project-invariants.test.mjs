@@ -9,6 +9,8 @@ async function migrations() {
     '20261218000100_afrocomics_n2_core.sql',
     '20261218000150_add_price_revisions_changed_by_idx.sql',
     '20261226000100_chapter_sales_chariow_model.sql',
+    '20261226000200_default_profile_currency_xof.sql',
+    '20261229000100_buyer_access_and_chapter_guards.sql',
   ]
   return (await Promise.all(names.map((name) => read(`supabase/migrations/${name}`)))).join('\n')
 }
@@ -50,6 +52,7 @@ test('private work-pages bucket denies anonymous reads and Edge Function signs s
   assert.match(edge, /allowed:\s*false,\s*preview_only:\s*false,\s*reason:\s*'locked'/)
   assert.match(edge, /preview_only:\s*!hasAccess/)
   assert.match(edge, /free_preview_pages/)
+  assert.match(edge, /hasPurchasedChapter/, 'buyers must keep reading access even if creator unpublishes')
 })
 
 test('server-side Web Label moderation guard prevents bypassing 1st-publication review and prevents profile role self-escalation', async () => {
@@ -65,6 +68,9 @@ test('server-side Web Label moderation guard prevents bypassing 1st-publication 
   assert.match(checkoutFn, /admin\.auth\.getUser\(token\)/)
   assert.match(checkoutFn, /chapter\.price_amount/, 'checkout must use authoritative server chapter price, never client amount')
   assert.match(checkoutFn, /chapter_id:\s*chapter\.id/, 'checkout must unlock the exact purchased chapter')
+  assert.match(checkoutFn, /chapter\.plate_count/, 'checkout must reject purchasing empty chapters')
+  assert.match(checkoutFn, /creatorProfileId === userId/, 'checkout must prevent creator self-purchase')
+  assert.doesNotMatch(checkoutFn, /cancel_subscription/, 'obsolete subscription branch must be purged')
 })
 
 test('synthetic N2 seed data is isolated with is_demo = true and tracked in purge register', async () => {
@@ -183,14 +189,24 @@ test('Afrocomics UI, frameless logo, dynamic back, free pricing, PDF engine, and
   assert.match(css, /\.chapter-row-right\s*\{[^}]*flex-wrap:\s*wrap/)
   assert.match(css, /\.detail-creator-dot\s*\{[^}]*border-radius:\s*50%/)
   assert.match(css, /\.hero-backdrop\s*\{[^}]*inset:\s*0;/)
-  const [studioHeader, studioChaptersList, indexCss] = await Promise.all([
+  const [studioHeader, studioChaptersList, indexCss, trustCenter, discoverPage] = await Promise.all([
     read('src/components/StudioWorkHeader.tsx'),
     read('src/pages/studio/StudioChaptersListPage.tsx'),
     read('src/index.css'),
+    read('src/components/TrustCenter.tsx'),
+    read('src/pages/DiscoverPage.tsx'),
   ])
   assert.match(studioHeader, /className="tc-breadcrumb"/)
   assert.doesNotMatch(studioHeader, /studio-breadcrumb/)
   assert.match(studioChaptersList, /isChapterReadyToSell/)
   assert.match(chapterEditor, /isChapterReadyToSell/)
+  assert.match(workDetail, /isCreatorOwner/)
+  assert.match(chapterSalesPage, /isCreatorOwner/)
+  assert.match(discoverPage, /normalizeSearchText/)
+  assert.doesNotMatch(trustCenter, /abonnements sandbox/i)
+  assert.match(css, /font-variant-numeric:\s*tabular-nums/)
+  assert.match(css, /@starting-style/)
+  assert.match(css, /transition-behavior:\s*allow-discrete/)
+  assert.match(css, /forced-colors:\s*active/)
   assert.match(indexCss, /body:has\(dialog\.tc-dialog\[open\]\)\s*\{[^}]*overflow:\s*hidden/)
 })

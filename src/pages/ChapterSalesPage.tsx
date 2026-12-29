@@ -28,6 +28,8 @@ type ChapterSalesPageProps = {
   work: Work
   chapterNumber: number
   unlockedChapterIds: string[]
+  isCreatorOwner?: boolean
+  isAdmin?: boolean
   displayCurrency?: Currency
   back: BackTarget
   onOpenReader: (work: Work, startPage?: number, chapterIndex?: number) => void
@@ -41,6 +43,8 @@ export function ChapterSalesPage({
   work,
   chapterNumber,
   unlockedChapterIds,
+  isCreatorOwner = false,
+  isAdmin = false,
   displayCurrency,
   back,
   onOpenReader,
@@ -71,7 +75,8 @@ export function ChapterSalesPage({
   }
 
   const isFree = chapter.isFree || chapter.priceAmount <= 0
-  const isOwned = isFree || unlockedChapterIds.includes(chapter.id)
+  const hasFullOwnerAccess = isCreatorOwner || isAdmin
+  const isOwned = hasFullOwnerAccess || isFree || unlockedChapterIds.includes(chapter.id)
   const priceLabel = isFree
     ? 'Gratuit'
     : formatChapterPrice(chapter.priceAmount, chapter.priceCurrency, displayCurrency)
@@ -92,20 +97,9 @@ export function ChapterSalesPage({
     <div style={{ paddingBottom: 72 }}>
       <section
         className="detail-hero"
-        style={{ '--hero-accent': work.accentHex ?? '#FF5336' } as CSSProperties}
+        style={{ '--hero-accent': work.accentHex ?? '#CC361B' } as CSSProperties}
       >
-        <div className="hero-backdrop" aria-hidden="true">
-          <img
-            className="hero-backdrop-img"
-            src={work.coverImage}
-            alt=""
-            width={720}
-            height={1080}
-          />
-          <div className="hero-backdrop-overlay" />
-        </div>
-
-        <div className="tc-container" style={{ position: 'relative', zIndex: 2 }}>
+        <div className="tc-container">
           <a href={back.href} className="back-link" onClick={(e) => followInternalLink(e, back.onBack)}>
             <ArrowLeft size={16} aria-hidden="true" />
             {back.label}
@@ -118,16 +112,21 @@ export function ChapterSalesPage({
 
             <div className="detail-info">
               <div className="hero-badges">
-                <span className="chapter-num" style={{ padding: '4px 10px', borderRadius: 999, background: 'var(--bg-card)', border: '1px solid var(--border-strong)' }}>
+                <span className="chapter-num chapter-num-pill">
                   CHAPITRE {String(chapter.chapterNumber).padStart(2, '0')}
                 </span>
                 <span className={genreClass(work.genre)}>{work.genre}</span>
-                {isFree && <span className="work-card-unlocked-badge">{t.freeBadge}</span>}
-                {!isFree && isOwned && (
-                  <span className="work-card-unlocked-badge">
-                    <CheckCircle2 size={11} aria-hidden="true" />
-                    {t.unlockedChapterBadge}
-                  </span>
+                {isCreatorOwner ? (
+                  <span className="work-card-unlocked-badge">Votre série</span>
+                ) : isFree ? (
+                  <span className="work-card-unlocked-badge">{t.freeBadge}</span>
+                ) : (
+                  isOwned && (
+                    <span className="work-card-unlocked-badge">
+                      <CheckCircle2 size={11} aria-hidden="true" />
+                      {t.unlockedChapterBadge}
+                    </span>
+                  )
                 )}
               </div>
 
@@ -179,7 +178,7 @@ export function ChapterSalesPage({
                       onClick={() => onOpenReader(work, 1, chapterIndex)}
                     >
                       <BookOpen size={17} aria-hidden="true" />
-                      Lire ce chapitre maintenant
+                      {isCreatorOwner ? 'Lire (mode créateur)' : 'Lire ce chapitre maintenant'}
                     </button>
                   ) : (
                     <>
@@ -204,9 +203,13 @@ export function ChapterSalesPage({
                     </>
                   )}
 
-                  <button type="button" className="btn-ghost" onClick={() => void handleCopyShare()}>
+                  <button
+                    type="button"
+                    className={`btn-ghost ${copied ? 'is-confirmed' : ''}`}
+                    onClick={() => void handleCopyShare()}
+                  >
                     {copied ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
-                    {copied ? 'Lien copié ✓' : 'Partager'}
+                    {copied ? 'Lien copié' : 'Partager'}
                   </button>
                 </div>
               </div>
@@ -236,7 +239,7 @@ export function ChapterSalesPage({
             <div className="chapters-list">
               {chapters.map((item, idx) => {
                 const itemFree = item.isFree || item.priceAmount <= 0
-                const itemOwned = itemFree || unlockedChapterIds.includes(item.id)
+                const itemOwned = hasFullOwnerAccess || itemFree || unlockedChapterIds.includes(item.id)
                 const isCurrent = item.id === chapter.id
                 const itemPrice = formatChapterPrice(item.priceAmount, item.priceCurrency, displayCurrency)
                 return (
