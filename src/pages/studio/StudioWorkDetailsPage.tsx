@@ -2,7 +2,7 @@ import { ArrowRight, CheckCircle2, ImagePlus, ShieldCheck, Trash2, X } from 'luc
 import { useState, type ChangeEvent } from 'react'
 import { StudioReadinessBar } from '../../components/StudioReadinessBar'
 import { StudioWorkHeader } from '../../components/StudioWorkHeader'
-import { COVER_PRESETS, type Work } from '../../data/demoWorks'
+import type { Work } from '../../data/catalogTypes'
 import { GENRES } from '../../data/i18n'
 import { formatWorkChaptersPriceSummary, type StudioProject, type StudioWorkStatus } from '../../data/studioTypes'
 import { isImageFile, readImageAsDataUrl } from '../../lib/imageResize'
@@ -334,27 +334,9 @@ export function StudioWorkDetailsPage({
                     onChange={(e) => void handleCoverUpload(e)}
                   />
                 </label>
-
-                <div className="tc-field">
-                  <label htmlFor="studio-cover-preset">Ou choisir une couverture d’essai</label>
-                  <select
-                    id="studio-cover-preset"
-                    value={COVER_PRESETS.find((c) => c.src === project.coverImage)?.id ?? ''}
-                    onChange={(e) => {
-                      const found = COVER_PRESETS.find((c) => c.id === e.target.value)
-                      if (found) void onUpdateProject(project.id, { coverImage: found.src, accentHex: found.accent })
-                    }}
-                  >
-                    <option value="" disabled>
-                      Couverture personnalisée
-                    </option>
-                    {COVER_PRESETS.map((preset) => (
-                      <option key={preset.id} value={preset.id}>
-                        {preset.labelFr}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                <span className="studio-field-hint">
+                  Format portrait recommandé (2:3, JPG, PNG ou WebP).
+                </span>
               </div>
             </div>
           </div>

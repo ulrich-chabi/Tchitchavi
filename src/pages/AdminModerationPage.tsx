@@ -15,7 +15,7 @@ import {
   XCircle,
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { Work } from '../data/demoWorks'
+import type { Work } from '../data/catalogTypes'
 import { formatChapterPrice, normalizeSearchText } from '../data/i18n'
 import { formatWorkChaptersPriceSummary, type StudioWorkStatus } from '../data/studioTypes'
 import {
@@ -23,7 +23,7 @@ import {
   submitAdminReviewDecision,
   type AdminReviewItem,
   type UserProfile,
-} from '../lib/n2Api'
+} from '../lib/afrocomicsApi'
 import { followInternalLink, genreClass, type BackTarget } from '../lib/routing'
 
 type AdminModerationPageProps = {
@@ -131,8 +131,6 @@ function adminItemToWork(item: AdminReviewItem): Work {
     art: 'coral',
     mark: '✦',
     coverImage: item.coverUrl,
-    is_demo: item.isDemo,
-    verifiedByWebLabel: Boolean(item.firstApprovedAt),
     customChapters: item.chapters.map((c) => ({
       id: c.id,
       chapterNumber: c.chapterNumber,
@@ -161,7 +159,6 @@ export function AdminModerationPage({
   const isAdmin = profile?.role === 'admin'
   const [items, setItems] = useState<AdminReviewItem[]>([])
   const [loading, setLoading] = useState(Boolean(isAdmin))
-  const [includeDemo, setIncludeDemo] = useState(false)
   const [statusFilter, setStatusFilter] = useState<QueueFilter>('pending_review')
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedId, setSelectedId] = useState<string>('')
@@ -176,9 +173,8 @@ export function AdminModerationPage({
     setItems(list)
     if (!initialFilterAdjustedRef.current) {
       initialFilterAdjustedRef.current = true
-      const realItems = list.filter((i) => !i.isDemo)
-      const hasPending = realItems.some((i) => i.status === 'pending_review')
-      if (!hasPending && realItems.length > 0) {
+      const hasPending = list.some((i) => i.status === 'pending_review')
+      if (!hasPending && list.length > 0) {
         setStatusFilter('all')
       }
     }
@@ -210,28 +206,23 @@ export function AdminModerationPage({
     }
   }, [isAdmin, applyQueueData])
 
-  const scopedItems = useMemo(
-    () => (includeDemo ? items : items.filter((item) => !item.isDemo)),
-    [items, includeDemo],
-  )
-
   const counts = useMemo(() => {
     let pending = 0
     let rejected = 0
     let published = 0
     let draft = 0
-    for (const item of scopedItems) {
+    for (const item of items) {
       if (item.status === 'pending_review') pending += 1
       else if (item.status === 'rejected') rejected += 1
       else if (item.status === 'published') published += 1
       else draft += 1
     }
-    return { pending, rejected, published, draft, all: scopedItems.length }
-  }, [scopedItems])
+    return { pending, rejected, published, draft, all: items.length }
+  }, [items])
 
   const filteredItems = useMemo(() => {
     const q = normalizeSearchText(searchQuery)
-    return scopedItems
+    return items
       .filter((item) => {
         if (statusFilter !== 'all' && item.status !== statusFilter) return false
         if (q) {
@@ -245,7 +236,7 @@ export function AdminModerationPage({
         if (pDiff !== 0) return pDiff
         return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
       })
-  }, [scopedItems, statusFilter, searchQuery])
+  }, [items, statusFilter, searchQuery])
 
   const selectedItem = useMemo(() => {
     if (filteredItems.length === 0) return null
@@ -290,7 +281,7 @@ export function AdminModerationPage({
       return
     }
 
-    if (decision === 'approve' && item.pageCount <= 0 && !item.isDemo) {
+    if (decision === 'approve' && item.pageCount <= 0) {
       setMessage({
         kind: 'warn',
         text: 'Impossible d’approuver une série sans aucune planche importée.',
@@ -344,14 +335,6 @@ export function AdminModerationPage({
 
             {isAdmin && (
               <div className="admin-hero-actions">
-                <button
-                  type="button"
-                  className={`chip-btn ${includeDemo ? 'is-active' : ''}`}
-                  aria-pressed={includeDemo}
-                  onClick={() => setIncludeDemo((prev) => !prev)}
-                >
-                  Catalogue démo
-                </button>
                 <button
                   type="button"
                   className="btn-secondary"
@@ -556,7 +539,7 @@ export function AdminModerationPage({
                       ? 'Aucune nouvelle série créateur n’attend actuellement sa 1re validation Web Label.'
                       : 'Essayez un autre filtre ou affichez toutes les séries créateurs.'}
                   </p>
-                  {statusFilter !== 'all' || searchQuery ? (
+                  {(statusFilter !== 'all' || searchQuery) && counts.all > 0 ? (
                     <button
                       type="button"
                       className="btn-secondary"
@@ -571,7 +554,6 @@ export function AdminModerationPage({
                 </div>
               ) : (
                 <div className="admin-desk">
-                  {/* LEFT COLUMN: SCANNABLE QUEUE */}
                   <aside className="admin-queue" aria-label="Liste des dossiers">
                     <div className="admin-queue-head">
                       <span>Dossiers ({filteredItems.length})</span>
@@ -598,7 +580,6 @@ export function AdminModerationPage({
                                 <span className={`studio-status-pill ${statusPillClass(item.status)}`}>
                                   {statusPillLabel(item.status)}
                                 </span>
-                                {item.isDemo && <span className="demo-stamp">Démo</span>}
                               </span>
                               <strong className="admin-queue-title">{item.title}</strong>
                               <span className="admin-queue-meta">
@@ -614,10 +595,8 @@ export function AdminModerationPage({
                     </div>
                   </aside>
 
-                  {/* RIGHT COLUMN: INSPECTION DOSSIER */}
                   {selectedItem && selectedWorkPreview && (
                     <article className="admin-dossier" aria-label={`Dossier ${selectedItem.title}`}>
-                      {/* A. DOSSIER HEADER */}
                       <div className="admin-dossier-head">
                         <div className="admin-dossier-cover">
                           <img src={selectedItem.coverUrl} alt="" width={216} height={324} />
@@ -632,7 +611,6 @@ export function AdminModerationPage({
                             <span className="studio-pricing-mini">
                               {formatWorkChaptersPriceSummary(selectedItem.chapters)}
                             </span>
-                            {selectedItem.isDemo && <span className="demo-stamp">Catalogue démo</span>}
                           </div>
 
                           <h2>{selectedItem.title}</h2>
@@ -659,7 +637,7 @@ export function AdminModerationPage({
                             <button
                               type="button"
                               className="btn-secondary studio-card-btn"
-                              disabled={selectedItem.pageCount <= 0 && !selectedItem.isDemo}
+                              disabled={selectedItem.pageCount <= 0}
                               onClick={() => onPreviewWork(selectedWorkPreview, 0)}
                             >
                               <BookOpen size={15} aria-hidden="true" />
@@ -680,7 +658,6 @@ export function AdminModerationPage({
                         </div>
                       </div>
 
-                      {/* B. CHAPTER-BY-CHAPTER INSPECTION TABLE */}
                       <section className="admin-section-block" aria-label="Chapitres de la série">
                         <div className="admin-section-head">
                           <h3>Chapitres ({selectedItem.chapters.length})</h3>
@@ -698,7 +675,7 @@ export function AdminModerationPage({
                                 ch.isFree || ch.priceAmount <= 0
                                   ? 'Gratuit'
                                   : formatChapterPrice(ch.priceAmount, ch.priceCurrency)
-                              const isEmptyChapter = ch.plateCount <= 0 && !selectedItem.isDemo
+                              const isEmptyChapter = ch.plateCount <= 0
 
                               return (
                                 <div key={ch.id} className="admin-chapter-row">
@@ -740,7 +717,6 @@ export function AdminModerationPage({
                         )}
                       </section>
 
-                      {/* C. WEB LABEL 3-POINT EDITORIAL CHECKLIST (FOR REVIEWABLE WORKS) */}
                       {(selectedItem.status === 'pending_review' || selectedItem.status === 'rejected') && (
                         <section className="admin-section-block" aria-label="Points de contrôle Web Label">
                           <div className="admin-section-head">
@@ -773,7 +749,6 @@ export function AdminModerationPage({
                         </section>
                       )}
 
-                      {/* D. EDITORIAL DECISION PANEL */}
                       <section className="admin-section-block admin-decision-block" aria-label="Décision éditoriale">
                         <div className="admin-section-head">
                           <h3>Décision Web Label</h3>
@@ -836,7 +811,7 @@ export function AdminModerationPage({
                                 <button
                                   type="button"
                                   className="btn-primary"
-                                  disabled={busyId === selectedItem.id || (selectedItem.pageCount <= 0 && !selectedItem.isDemo)}
+                                  disabled={busyId === selectedItem.id || selectedItem.pageCount <= 0}
                                   onClick={() => void handleDecision(selectedItem, 'approve')}
                                 >
                                   <CheckCircle2 size={16} aria-hidden="true" />

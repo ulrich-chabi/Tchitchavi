@@ -1,7 +1,7 @@
 import { BookMarked, Home, Menu, Moon, Search, ShieldCheck, Sparkles, Sun, User, Users, X } from 'lucide-react'
 import { useEffect } from 'react'
 import { uiCopy } from '../data/i18n'
-import type { UserProfile } from '../lib/n2Api'
+import type { UserProfile } from '../lib/afrocomicsApi'
 import { ACCOUNT_PATH, ADMIN_PATH, CREATORS_PATH, followInternalLink, STUDIO_HOME_PATH } from '../lib/routing'
 import { BrandLogo } from './BrandLogo'
 
@@ -57,13 +57,7 @@ export function SiteHeader({
   const accountLabel = profile ? profile.displayName.split(' ')[0] || 'Compte' : 'Connexion'
 
   return (
-    <>
-      <div className="tc-demo-ribbon" role="status">
-        <span className="tc-demo-dot" aria-hidden="true" />
-        <span>{t.demoRibbon}</span>
-      </div>
-
-      <header className="site-header">
+    <header className="site-header">
         <div className="site-header-inner">
           <a
             className="brand"
@@ -215,6 +209,5 @@ export function SiteHeader({
           </div>
         </div>
       </header>
-    </>
   )
 }

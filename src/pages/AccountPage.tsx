@@ -11,9 +11,9 @@ import {
   UserPlus,
 } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
-import type { Work } from '../data/demoWorks'
+import type { Work } from '../data/catalogTypes'
 import { formatChapterPrice, type Currency } from '../data/i18n'
-import type { PurchasedChapterRecord, UserProfile } from '../lib/n2Api'
+import type { PurchasedChapterRecord, UserProfile } from '../lib/afrocomicsApi'
 import {
   ADMIN_PATH,
   chapterSalesPath,
@@ -117,7 +117,7 @@ export function AccountPage({
         preferredCurrency: editCurrency,
       })
       if (res.error) setError(res.error)
-      else setNotice('Profil enregistré sur Supabase.')
+      else setNotice('Profil enregistré.')
     } finally {
       setBusy(false)
     }
@@ -131,12 +131,12 @@ export function AccountPage({
             <ArrowLeft size={16} aria-hidden="true" />
             {back.label}
           </a>
-          <span className="section-kicker">Compte Afrocomics · Produit test N2</span>
+          <span className="section-kicker">Compte Afrocomics</span>
           <h1>{profile ? `Compte · ${profile.displayName}` : 'Connexion & Compte'}</h1>
           <p>
             {profile
-              ? 'Votre bibliothèque, vos chapitres achetés et vos séries créateur sont synchronisés en temps réel sur Supabase.'
-              : 'Connectez-vous ou créez un compte pour retrouver vos chapitres achetés, synchroniser votre bibliothèque et vendre vos BD chapitre par chapitre.'}
+              ? 'Votre bibliothèque, vos chapitres achetés et vos séries créateur sont synchronisés sur tous vos appareils.'
+              : 'Connectez-vous ou créez un compte pour retrouver vos chapitres achetés, synchroniser votre bibliothèque et publier vos BD chapitre par chapitre.'}
           </p>
         </div>
       </section>
@@ -147,7 +147,7 @@ export function AccountPage({
             {!isSupabaseConfigured && (
               <div className="weblabel-review-box" role="alert">
                 <AlertTriangle size={18} aria-hidden="true" />
-                <span>Backend Supabase non configuré dans cet environnement. Ajoutez VITE_SUPABASE_URL et VITE_SUPABASE_PUBLISHABLE_KEY.</span>
+                <span>Le service de compte est momentanément indisponible. Réessayez dans quelques instants.</span>
               </div>
             )}
 
@@ -267,7 +267,7 @@ export function AccountPage({
               <>
                 <div className="studio-live-price-banner">
                   <div>
-                    <span className="section-kicker">SESSION ACTIVE SUPABASE</span>
+                    <span className="section-kicker">SESSION ACTIVE</span>
                     <strong className="studio-live-price-value">{profile.email}</strong>
                   </div>
                   <div className="studio-topbar-badges">

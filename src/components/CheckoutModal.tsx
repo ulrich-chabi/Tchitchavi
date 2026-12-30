@@ -1,7 +1,8 @@
-import { AlertTriangle, Check, CreditCard, LogIn, ShieldCheck, Wallet, X } from 'lucide-react'
+import { AlertTriangle, Check, CreditCard, Lock, LogIn, Wallet, X } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
-import type { CustomChapterData, Work } from '../data/demoWorks'
+import type { CustomChapterData, Work } from '../data/catalogTypes'
 import { formatChapterPrice, uiCopy, type Currency } from '../data/i18n'
+import { followInternalLink, trustPaths } from '../lib/routing'
 
 type PaymentMethod = 'card' | 'paypal' | 'apple' | 'google'
 
@@ -17,12 +18,14 @@ type CheckoutModalProps = {
   isSupabaseConfigured: boolean
   onClose: () => void
   onRequireAuth: () => void
+  onOpenRefunds: () => void
   onConfirmCheckout: (
     workId: string,
     chapterId: string,
     currency: Currency,
     paymentMethod: PaymentMethod,
-  ) => Promise<{ ok: boolean; error: string | null }>
+    waiveWithdrawal: boolean,
+  ) => Promise<{ ok: boolean; redirectUrl?: string; error: string | null }>
 }
 
 const CHANNELS: ReadonlyArray<{ id: PaymentMethod; label: string; badge: string; icon: 'card' | 'wallet' }> = [
@@ -41,6 +44,7 @@ export function CheckoutModal({
   isSupabaseConfigured,
   onClose,
   onRequireAuth,
+  onOpenRefunds,
   onConfirmCheckout,
 }: CheckoutModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
@@ -49,6 +53,7 @@ export function CheckoutModal({
     defaultCurrency ?? target?.chapter.priceCurrency ?? 'XOF',
   )
   const [channel, setChannel] = useState<PaymentMethod>('card')
+  const [waiveWithdrawal, setWaiveWithdrawal] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const t = uiCopy
@@ -90,6 +95,7 @@ export function CheckoutModal({
   const handleClose = () => {
     setError(null)
     setBusy(false)
+    setWaiveWithdrawal(false)
     const dialog = dialogRef.current
     if (dialog) dialog.returnValue = ''
     onClose()
@@ -102,12 +108,18 @@ export function CheckoutModal({
       onRequireAuth()
       return
     }
+    if (!waiveWithdrawal) {
+      setError('Veuillez cocher la confirmation d’accès numérique immédiat et d’acceptation des CGV pour continuer.')
+      return
+    }
     setBusy(true)
     setError(null)
     try {
-      const res = await onConfirmCheckout(target.work.id, target.chapter.id, currency, channel)
+      const res = await onConfirmCheckout(target.work.id, target.chapter.id, currency, channel, waiveWithdrawal)
       if (!res.ok) {
-        setError(res.error ?? 'Paiement test impossible pour le moment.')
+        setError(res.error ?? 'Paiement indisponible pour le moment.')
+      } else if (res.redirectUrl) {
+        window.location.assign(res.redirectUrl)
       } else {
         dialogRef.current?.close('unlocked')
       }
@@ -128,8 +140,9 @@ export function CheckoutModal({
         <div className="tc-dialog-inner">
           <div className="tc-dialog-header">
             <div>
-              <span className="demo-stamp" style={{ marginBottom: 8 }}>
-                PAIEMENT TEST N2
+              <span className="section-kicker" style={{ display: 'inline-flex', alignItems: 'center', gap: 5, marginBottom: 4 }}>
+                <Lock size={12} aria-hidden="true" />
+                COMMANDE SÉCURISÉE · AFROCOMICS
               </span>
               <h1 id={titleId}>{t.checkoutTitle}</h1>
             </div>
@@ -138,12 +151,6 @@ export function CheckoutModal({
                 <X size={18} />
               </button>
             </form>
-          </div>
-
-          <div className="tc-dialog-notice" role="note">
-            <ShieldCheck size={15} style={{ display: 'inline', verticalAlign: 'text-bottom', marginRight: 6 }} />
-            Mode Test N2 (serveur Supabase) : l’achat de ce chapitre est enregistré en base de test sans aucun débit
-            bancaire réel.
           </div>
 
           {error && (
@@ -159,7 +166,7 @@ export function CheckoutModal({
                 CH.{String(target.chapter.chapterNumber).padStart(2, '0')} — {target.chapter.title}
               </strong>
               <span style={{ fontSize: 13, color: 'var(--ink-soft)' }}>
-                {target.work.title} · {target.work.creator} · Accès définitif à ce chapitre
+                {target.work.title} · {target.work.creator} · Accès personnel permanent
               </span>
             </div>
             <span className="tc-dialog-price">
@@ -211,6 +218,35 @@ export function CheckoutModal({
             </div>
           </div>
 
+          {(!isSupabaseConfigured || isSignedIn) && (
+            <label className="checkout-waiver-box">
+              <input
+                type="checkbox"
+                checked={waiveWithdrawal}
+                onChange={(e) => {
+                  setWaiveWithdrawal(e.target.checked)
+                  if (e.target.checked) setError(null)
+                }}
+              />
+              <span>
+                J’accepte les{' '}
+                <a
+                  href={trustPaths.refunds}
+                  onClick={(e) => {
+                    followInternalLink(e, () => {
+                      dialogRef.current?.close()
+                      onOpenRefunds()
+                    })
+                  }}
+                >
+                  Conditions de vente (CGV)
+                </a>{' '}
+                et demande l’accès immédiat à ce chapitre numérique, en reconnaissant renoncer à mon droit de
+                rétractation dès sa mise à disposition.
+              </span>
+            </label>
+          )}
+
           <div className="tc-dialog-actions">
             <form method="dialog">
               <button type="submit" className="btn-ghost" disabled={busy}>
@@ -230,9 +266,9 @@ export function CheckoutModal({
                   Se connecter pour continuer
                 </>
               ) : busy ? (
-                'Validation serveur…'
+                'Initialisation…'
               ) : (
-                `Acheter · ${formatChapterPrice(target.chapter.priceAmount, target.chapter.priceCurrency, currency)}`
+                `Payer · ${formatChapterPrice(target.chapter.priceAmount, target.chapter.priceCurrency, currency)}`
               )}
             </button>
           </div>

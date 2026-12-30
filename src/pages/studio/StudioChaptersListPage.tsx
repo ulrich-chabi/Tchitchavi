@@ -15,7 +15,7 @@ import {
 import { useState } from 'react'
 import { StudioReadinessBar } from '../../components/StudioReadinessBar'
 import { StudioWorkHeader } from '../../components/StudioWorkHeader'
-import type { Work } from '../../data/demoWorks'
+import type { Work } from '../../data/catalogTypes'
 import { formatChapterPrice } from '../../data/i18n'
 import {
   isChapterReadyToSell,

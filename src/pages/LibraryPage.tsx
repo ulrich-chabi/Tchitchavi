@@ -1,9 +1,9 @@
 import { ArrowRight, BookOpen } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { WorkCard } from '../components/WorkCard'
-import type { Creator, Work } from '../data/demoWorks'
+import type { Creator, Work } from '../data/catalogTypes'
 import { formatChapterPrice, uiCopy, type Currency } from '../data/i18n'
-import type { PurchasedChapterRecord } from '../lib/n2Api'
+import type { PurchasedChapterRecord } from '../lib/afrocomicsApi'
 import { creatorPath, followInternalLink, replaceCurrentQuery, workPath } from '../lib/routing'
 import type { ReadingProgressEntry } from '../state/useLibraryState'
 
@@ -83,16 +83,19 @@ export function LibraryPage({
 
   const purchasedCount = purchasedChapters.length > 0 ? purchasedChapters.length : unlockedWorks.length
 
-  const creatorItems = followedCreators.map((name) => {
-    const found = creators.find((c) => c.name === name)
-    const count = works.filter((w) => w.creator === name).length
-    return {
-      name,
-      bio: found?.bio ?? '',
-      avatarArt: found?.avatarArt,
-      count,
-    }
-  })
+  const creatorItems = followedCreators
+    .map((name) => {
+      const found = creators.find((c) => c.name === name)
+      const count = works.filter((w) => w.creator === name).length
+      if (!found && count === 0) return null
+      return {
+        name,
+        bio: found?.bio ?? '',
+        avatarArt: found?.avatarArt,
+        count,
+      }
+    })
+    .filter((item): item is { name: string; bio: string; avatarArt: string | undefined; count: number } => Boolean(item))
 
   return (
     <div style={{ paddingBottom: 72 }}>
@@ -102,7 +105,7 @@ export function LibraryPage({
           <p>{t.librarySub}</p>
           {!isSignedIn && (
             <div className="tc-dialog-notice" style={{ marginTop: 16, maxWidth: 680 }}>
-              {t.libraryDemoNotice}
+              {t.libraryAccountNotice}
             </div>
           )}
         </div>

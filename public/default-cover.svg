@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 720" width="480" height="720" role="img" aria-label="Couverture par défaut Afrocomics">
+  <rect width="480" height="720" fill="#181C26"/>
+  <rect x="28" y="28" width="424" height="664" rx="12" fill="#202534" stroke="#EAB338" stroke-opacity="0.35" stroke-width="2"/>
+  <path d="M180 264 H300 V284 H316 V404 H300 V420 H180 V404 H164 V284 H180 Z" fill="none" stroke="#EAB338" stroke-width="8" stroke-linejoin="miter"/>
+  <text x="202" y="366" font-family="Georgia, serif" font-size="68" font-weight="700" fill="#F2EFE9">A</text>
+  <text x="242" y="388" font-family="Georgia, serif" font-size="68" font-weight="700" fill="#E85D43">C</text>
+  <text x="240" y="486" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="18" font-weight="700" letter-spacing="3" fill="#ACA79E">AFROCOMICS</text>
+  <text x="240" y="516" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="13" fill="#847F77">Couverture à importer</text>
+</svg>

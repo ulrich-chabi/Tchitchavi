@@ -1,10 +1,8 @@
 import type { User } from '@supabase/supabase-js'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { COVER_PRESETS, demoCreators, demoWorks, type Creator, type Work } from '../data/demoWorks'
+import type { Creator, Work } from '../data/catalogTypes'
 import type { Currency } from '../data/i18n'
 import {
-  DEFAULT_STUDIO_PROJECTS,
-  studioProjectToWork,
   type PriceRevision,
   type StudioChapter,
   type StudioPlate,
@@ -21,10 +19,10 @@ import {
   fetchPublicCatalog,
   fetchUserLibraryData,
   fetchUserProfile,
+  initiateChapterCheckout,
   persistChapterOrder,
   persistPlateOrder,
   recordChapterPriceRevisionRemote,
-  runSandboxChapterCheckout,
   saveProgressRemote,
   setCreatorFollowRemote,
   setFavoriteRemote,
@@ -35,7 +33,7 @@ import {
   uploadPlatesToPrivateStorage,
   type PurchasedChapterRecord,
   type UserProfile,
-} from '../lib/n2Api'
+} from '../lib/afrocomicsApi'
 import { isSupabaseConfigured, supabase } from '../lib/supabaseClient'
 
 export type ReadingProgressEntry = {
@@ -51,49 +49,34 @@ export type ReaderPrefs = {
 
 type GuestLibrary = {
   favoriteIds: string[]
-  unlockedIds: string[]
-  unlockedChapterIds: string[]
   followedCreators: string[]
   progressByWork: Record<string, ReadingProgressEntry>
   readerPrefs: ReaderPrefs
-  studioProjects: StudioProject[]
 }
 
-const STORAGE_KEY = 'afrocomics:n2:guest:v2'
-const LEGACY_KEYS = ['afrocomics:n2:guest:v1', 'afrocomics:n1:library:v3']
+const STORAGE_KEY = 'afrocomics:reader:v1'
+const OBSOLETE_KEYS = ['afrocomics:n2:guest:v2', 'afrocomics:n2:guest:v1', 'afrocomics:n1:library:v3', 'afrocomics:n1:library:v1']
 
 const defaultGuestState: GuestLibrary = {
   favoriteIds: [],
-  unlockedIds: [],
-  unlockedChapterIds: [],
   followedCreators: [],
   progressByWork: {},
   readerPrefs: { mode: 'scroll' },
-  studioProjects: DEFAULT_STUDIO_PROJECTS,
 }
 
 function loadGuestState(): GuestLibrary {
   try {
-    let raw = window.localStorage.getItem(STORAGE_KEY)
-    if (!raw) {
-      for (const key of LEGACY_KEYS) {
-        raw = window.localStorage.getItem(key)
-        if (raw) break
-      }
+    for (const key of OBSOLETE_KEYS) {
+      window.localStorage.removeItem(key)
     }
+    const raw = window.localStorage.getItem(STORAGE_KEY)
     if (!raw) return defaultGuestState
     const parsed = JSON.parse(raw) as Partial<GuestLibrary>
     return {
       favoriteIds: Array.isArray(parsed.favoriteIds) ? parsed.favoriteIds : [],
-      unlockedIds: Array.isArray(parsed.unlockedIds) ? parsed.unlockedIds : [],
-      unlockedChapterIds: Array.isArray(parsed.unlockedChapterIds) ? parsed.unlockedChapterIds : [],
       followedCreators: Array.isArray(parsed.followedCreators) ? parsed.followedCreators : [],
       progressByWork: parsed.progressByWork && typeof parsed.progressByWork === 'object' ? parsed.progressByWork : {},
       readerPrefs: { mode: parsed.readerPrefs?.mode === 'page' ? 'page' : 'scroll' },
-      studioProjects:
-        Array.isArray(parsed.studioProjects) && parsed.studioProjects.length > 0
-          ? parsed.studioProjects
-          : DEFAULT_STUDIO_PROJECTS,
     }
   } catch {
     return defaultGuestState
@@ -108,8 +91,8 @@ export function useLibraryState() {
   const [guest, setGuest] = useState<GuestLibrary>(() => loadGuestState())
   const [storageWarning, setStorageWarning] = useState<string | null>(null)
 
-  const [catalogWorks, setCatalogWorks] = useState<Work[]>(() => (isSupabaseConfigured ? [] : demoWorks))
-  const [catalogCreators, setCatalogCreators] = useState<Creator[]>(() => (isSupabaseConfigured ? [] : demoCreators))
+  const [catalogWorks, setCatalogWorks] = useState<Work[]>([])
+  const [catalogCreators, setCatalogCreators] = useState<Creator[]>([])
   const [catalogLoading, setCatalogLoading] = useState<boolean>(isSupabaseConfigured)
   const [catalogError, setCatalogError] = useState<string | null>(null)
 
@@ -126,7 +109,6 @@ export function useLibraryState() {
   const [remoteStudioProjects, setRemoteStudioProjects] = useState<StudioProject[]>([])
   const [studioLoading, setStudioLoading] = useState(false)
 
-  // Track hydrated user ID so tab-focus / mobile file-picker return never re-fetches or unmounts Studio
   const syncedUserIdRef = useRef<string | null>(null)
   const workPatchTimersRef = useRef<Record<string, number>>({})
   const workPendingPatchesRef = useRef<Record<string, Partial<StudioProject>>>({})
@@ -159,23 +141,21 @@ export function useLibraryState() {
     })
   }, [])
 
-  // 1. Fetch public catalogue & creators from Supabase N2
+  // 1. Fetch live public catalogue & creators from Supabase
   const refreshCatalog = useCallback(async () => {
     if (!isSupabaseConfigured) {
-      setCatalogWorks(demoWorks)
-      setCatalogCreators(demoCreators)
+      setCatalogWorks([])
+      setCatalogCreators([])
       setCatalogLoading(false)
       return
     }
     try {
       setCatalogError(null)
       const { works, creators } = await fetchPublicCatalog()
-      setCatalogWorks(works.length > 0 ? works : demoWorks)
-      setCatalogCreators(creators.length > 0 ? creators : demoCreators)
+      setCatalogWorks(works)
+      setCatalogCreators(creators)
     } catch (err) {
       setCatalogError(err instanceof Error ? err.message : 'Erreur de connexion au catalogue.')
-      setCatalogWorks((prev) => (prev.length > 0 ? prev : demoWorks))
-      setCatalogCreators((prev) => (prev.length > 0 ? prev : demoCreators))
     } finally {
       setCatalogLoading(false)
     }
@@ -188,14 +168,12 @@ export function useLibraryState() {
       .then(({ works, creators }) => {
         if (!active) return
         setCatalogError(null)
-        setCatalogWorks(works.length > 0 ? works : demoWorks)
-        setCatalogCreators(creators.length > 0 ? creators : demoCreators)
+        setCatalogWorks(works)
+        setCatalogCreators(creators)
       })
       .catch((err: unknown) => {
         if (!active) return
         setCatalogError(err instanceof Error ? err.message : 'Erreur de connexion au catalogue.')
-        setCatalogWorks((prev) => (prev.length > 0 ? prev : demoWorks))
-        setCatalogCreators((prev) => (prev.length > 0 ? prev : demoCreators))
       })
       .finally(() => {
         if (active) setCatalogLoading(false)
@@ -289,7 +267,7 @@ export function useLibraryState() {
 
   // 3. Auth actions
   const signIn = useCallback(async (email: string, password: string): Promise<{ error: string | null }> => {
-    if (!supabase) return { error: 'Backend Supabase non configuré.' }
+    if (!supabase) return { error: 'Service d’authentification indisponible.' }
     const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
     if (error) {
       if (error.message.toLowerCase().includes('invalid login')) {
@@ -309,7 +287,7 @@ export function useLibraryState() {
       password: string,
       displayName: string,
     ): Promise<{ error: string | null; needsConfirmation?: boolean }> => {
-      if (!supabase) return { error: 'Backend Supabase non configuré.' }
+      if (!supabase) return { error: 'Service d’authentification indisponible.' }
       const { data, error } = await supabase.auth.signUp({
         email: email.trim(),
         password,
@@ -357,11 +335,11 @@ export function useLibraryState() {
   // 4. Unified reader state
   const isSignedIn = Boolean(user && isSupabaseConfigured)
   const favoriteIds = isSignedIn ? remoteFavoriteIds : guest.favoriteIds
-  const unlockedIds = isSignedIn ? remoteUnlockedIds : guest.unlockedIds
-  const unlockedChapterIds = isSignedIn ? remoteUnlockedChapterIds : guest.unlockedChapterIds
+  const unlockedIds = isSignedIn ? remoteUnlockedIds : []
+  const unlockedChapterIds = isSignedIn ? remoteUnlockedChapterIds : []
   const followedCreators = isSignedIn ? remoteFollowedCreators : guest.followedCreators
   const progressByWork = isSignedIn ? remoteProgressByWork : guest.progressByWork
-  const studioProjects = isSignedIn ? remoteStudioProjects : isSupabaseConfigured ? [] : guest.studioProjects
+  const studioProjects = isSignedIn ? remoteStudioProjects : []
 
   const toggleFavorite = useCallback(
     (workId: string) => {
@@ -455,302 +433,178 @@ export function useLibraryState() {
     [commitGuest],
   )
 
-  // 5. Server-side sandbox chapter checkout (Chariow model)
-  const completeChapterCheckout = useCallback(
+  // 5. Server-side live chapter checkout (zero simulated payment)
+  const startChapterCheckout = useCallback(
     async (
       workId: string,
       chapterId: string,
       currency: Currency,
       paymentMethod: 'card' | 'paypal' | 'apple' | 'google',
-    ): Promise<{ ok: boolean; error: string | null }> => {
-      if (isSupabaseConfigured) {
-        if (!user) return { ok: false, error: 'Veuillez vous connecter pour finaliser cet achat test.' }
-        const res = await runSandboxChapterCheckout({ workId, chapterId, currency, paymentMethod })
-        if (res.ok) {
-          const libData = await fetchUserLibraryData(user.id)
-          if (libData) {
-            setRemoteUnlockedIds(libData.unlockedIds)
-            setRemoteUnlockedChapterIds(libData.unlockedChapterIds)
-            setPurchasedChapters(libData.purchasedChapters)
-          }
-        }
-        return res
+      waiveWithdrawal: boolean,
+      returnUrl: string,
+    ): Promise<{ ok: boolean; redirectUrl?: string; error: string | null }> => {
+      if (!isSupabaseConfigured || !user) {
+        return { ok: false, error: 'Veuillez vous connecter pour acheter ce chapitre.' }
       }
-      commitGuest((prev) => ({
-        ...prev,
-        unlockedIds: prev.unlockedIds.includes(workId) ? prev.unlockedIds : [workId, ...prev.unlockedIds],
-        unlockedChapterIds: prev.unlockedChapterIds.includes(chapterId)
-          ? prev.unlockedChapterIds
-          : [chapterId, ...prev.unlockedChapterIds],
-      }))
+      const res = await initiateChapterCheckout({
+        workId,
+        chapterId,
+        currency,
+        paymentMethod,
+        waiveWithdrawal,
+        returnUrl,
+      })
+      if (!res.ok) {
+        return { ok: false, error: res.error }
+      }
+      if (res.mode === 'redirect' && res.checkoutUrl) {
+        return { ok: true, redirectUrl: res.checkoutUrl, error: null }
+      }
+      const libData = await fetchUserLibraryData(user.id)
+      if (libData) {
+        setRemoteUnlockedIds(libData.unlockedIds)
+        setRemoteUnlockedChapterIds(libData.unlockedChapterIds)
+        setPurchasedChapters(libData.purchasedChapters)
+      }
       return { ok: true, error: null }
     },
-    [user, commitGuest],
+    [user],
   )
 
   // 6. Creator Studio actions (live Postgres + Private Storage)
   const createStudioProject = useCallback(async (): Promise<StudioProject> => {
-    if (isSignedIn && user) {
-      const created = await createRemoteStudioProject(user.id, profile?.displayName || user.email || 'Créateur')
-      setRemoteStudioProjects((prev) => [created, ...prev])
-      if (created.creatorId) {
-        setProfile((prev) =>
-          prev
-            ? {
-                ...prev,
-                creatorId: prev.creatorId ?? created.creatorId ?? null,
-                creatorDisplayName: prev.creatorDisplayName ?? created.creator,
-              }
-            : prev,
-        )
-      }
-      return created
+    if (!isSignedIn || !user) {
+      throw new Error('Connexion requise pour créer une série.')
     }
-
-    const now = Date.now()
-    const preset = COVER_PRESETS[Math.floor(now / 1000) % COVER_PRESETS.length]
-    const created: StudioProject = {
-      id: `studio-work-${now}`,
-      title: 'Nouvelle série',
-      creator: 'Votre Studio',
-      genre: 'Action',
-      priceHistory: [],
-      summary: '',
-      coverImage: preset.src,
-      accentHex: preset.accent,
-      status: 'draft',
-      firstApprovedAt: null,
-      updatedAt: now,
-      chapters: [
-        {
-          id: `ch-${now}-1`,
-          chapterNumber: 1,
-          title: 'Chapitre 1 — Ouverture',
-          summary: '',
-          status: 'draft',
-          isFree: false,
-          priceAmount: 1500,
-          priceCurrency: 'XOF',
-          freePreviewPages: 2,
-          authorNote: '',
-          plates: [],
-          updatedAt: now,
-        },
-      ],
+    const created = await createRemoteStudioProject(user.id, profile?.displayName || user.email || 'Créateur')
+    setRemoteStudioProjects((prev) => [created, ...prev])
+    if (created.creatorId) {
+      setProfile((prev) =>
+        prev
+          ? {
+              ...prev,
+              creatorId: prev.creatorId ?? created.creatorId ?? null,
+              creatorDisplayName: prev.creatorDisplayName ?? created.creator,
+            }
+          : prev,
+      )
     }
-    commitGuest((prev) => ({ ...prev, studioProjects: [created, ...prev.studioProjects] }))
     return created
-  }, [isSignedIn, user, profile, commitGuest])
+  }, [isSignedIn, user, profile])
 
   const updateStudioProject = useCallback(
     async (projectId: string, patch: Partial<StudioProject>): Promise<{ status?: StudioWorkStatus; error: string | null }> => {
-      if (isSignedIn && user && isUuid(projectId)) {
-        const nextPatch = { ...patch }
-        if (nextPatch.coverImage?.startsWith('data:')) {
-          try {
-            nextPatch.coverImage = await uploadCoverToStorage(user.id, projectId, nextPatch.coverImage)
-          } catch (err) {
-            return { error: err instanceof Error ? err.message : 'Erreur upload couverture.' }
-          }
+      if (!isSignedIn || !user || !isUuid(projectId)) {
+        return { error: 'Connexion requise.' }
+      }
+      const nextPatch = { ...patch }
+      if (nextPatch.coverImage?.startsWith('data:')) {
+        try {
+          nextPatch.coverImage = await uploadCoverToStorage(user.id, projectId, nextPatch.coverImage)
+        } catch (err) {
+          return { error: err instanceof Error ? err.message : 'Erreur upload couverture.' }
         }
-
-        let isAlreadyPublished = false
-        let canUpdateSlug = false
-        setRemoteStudioProjects((prev) =>
-          prev.map((p) => {
-            if (p.id !== projectId) return p
-            isAlreadyPublished = p.status === 'published'
-            canUpdateSlug = !p.firstApprovedAt
-            return { ...p, ...nextPatch, updatedAt: Date.now() }
-          }),
-        )
-
-        const isImmediate =
-          nextPatch.status !== undefined ||
-          nextPatch.coverImage !== undefined ||
-          nextPatch.genre !== undefined
-
-        const mergedPatch = { ...(workPendingPatchesRef.current[projectId] ?? {}), ...nextPatch }
-        if (workPatchTimersRef.current[projectId]) {
-          window.clearTimeout(workPatchTimersRef.current[projectId])
-          delete workPatchTimersRef.current[projectId]
-        }
-
-        if (!isImmediate) {
-          workPendingPatchesRef.current[projectId] = mergedPatch
-          workPatchTimersRef.current[projectId] = window.setTimeout(() => {
-            const payload = workPendingPatchesRef.current[projectId]
-            delete workPendingPatchesRef.current[projectId]
-            delete workPatchTimersRef.current[projectId]
-            if (!payload) return
-            void updateRemoteStudioProject(projectId, payload, { canUpdateSlug }).then((res) => {
-              if (!res.error && res.slug) {
-                setRemoteStudioProjects((prev) =>
-                  prev.map((p) => (p.id === projectId ? { ...p, slug: res.slug } : p)),
-                )
-              }
-              if (!res.error && isAlreadyPublished) void refreshCatalog()
-            })
-          }, 450)
-          return { error: null }
-        }
-
-        delete workPendingPatchesRef.current[projectId]
-        const res = await updateRemoteStudioProject(projectId, mergedPatch, { canUpdateSlug })
-        if (!res.error) {
-          setRemoteStudioProjects((prev) =>
-            prev.map((p) =>
-              p.id === projectId
-                ? { ...p, status: res.status ?? p.status, slug: res.slug ?? p.slug }
-                : p,
-            ),
-          )
-          if (isAlreadyPublished || nextPatch.status !== undefined || res.status === 'published') {
-            void refreshCatalog()
-          }
-        }
-        return res
       }
 
-      commitGuest((prev) => ({
-        ...prev,
-        studioProjects: prev.studioProjects.map((p) =>
-          p.id === projectId ? { ...p, ...patch, updatedAt: Date.now() } : p,
-        ),
-      }))
-      return { status: patch.status, error: null }
+      let isAlreadyPublished = false
+      let canUpdateSlug = false
+      setRemoteStudioProjects((prev) =>
+        prev.map((p) => {
+          if (p.id !== projectId) return p
+          isAlreadyPublished = p.status === 'published'
+          canUpdateSlug = !p.firstApprovedAt
+          return { ...p, ...nextPatch, updatedAt: Date.now() }
+        }),
+      )
+
+      const isImmediate =
+        nextPatch.status !== undefined ||
+        nextPatch.coverImage !== undefined ||
+        nextPatch.genre !== undefined
+
+      const mergedPatch = { ...(workPendingPatchesRef.current[projectId] ?? {}), ...nextPatch }
+      if (workPatchTimersRef.current[projectId]) {
+        window.clearTimeout(workPatchTimersRef.current[projectId])
+        delete workPatchTimersRef.current[projectId]
+      }
+
+      if (!isImmediate) {
+        workPendingPatchesRef.current[projectId] = mergedPatch
+        workPatchTimersRef.current[projectId] = window.setTimeout(() => {
+          const payload = workPendingPatchesRef.current[projectId]
+          delete workPendingPatchesRef.current[projectId]
+          delete workPatchTimersRef.current[projectId]
+          if (!payload) return
+          void updateRemoteStudioProject(projectId, payload, { canUpdateSlug }).then((res) => {
+            if (!res.error && res.slug) {
+              setRemoteStudioProjects((prev) =>
+                prev.map((p) => (p.id === projectId ? { ...p, slug: res.slug } : p)),
+              )
+            }
+            if (!res.error && isAlreadyPublished) void refreshCatalog()
+          })
+        }, 450)
+        return { error: null }
+      }
+
+      delete workPendingPatchesRef.current[projectId]
+      const res = await updateRemoteStudioProject(projectId, mergedPatch, { canUpdateSlug })
+      if (!res.error) {
+        setRemoteStudioProjects((prev) =>
+          prev.map((p) =>
+            p.id === projectId
+              ? { ...p, status: res.status ?? p.status, slug: res.slug ?? p.slug }
+              : p,
+          ),
+        )
+        if (isAlreadyPublished || nextPatch.status !== undefined || res.status === 'published') {
+          void refreshCatalog()
+        }
+      }
+      return res
     },
-    [isSignedIn, user, refreshCatalog, commitGuest],
+    [isSignedIn, user, refreshCatalog],
   )
 
   const deleteStudioProject = useCallback(
     async (projectId: string): Promise<{ error: string | null }> => {
-      if (isSignedIn && user && isUuid(projectId)) {
-        const res = await deleteRemoteStudioProject(projectId)
-        if (res.error) return res
-        setRemoteStudioProjects((prev) => prev.filter((p) => p.id !== projectId))
-        void refreshCatalog()
-        return { error: null }
-      }
-      commitGuest((prev) => ({
-        ...prev,
-        studioProjects: prev.studioProjects.filter((p) => p.id !== projectId),
-      }))
+      if (!isSignedIn || !user || !isUuid(projectId)) return { error: 'Connexion requise.' }
+      const res = await deleteRemoteStudioProject(projectId)
+      if (res.error) return res
+      setRemoteStudioProjects((prev) => prev.filter((p) => p.id !== projectId))
+      void refreshCatalog()
       return { error: null }
     },
-    [isSignedIn, user, refreshCatalog, commitGuest],
+    [isSignedIn, user, refreshCatalog],
   )
 
   const addChapter = useCallback(
     async (projectId: string): Promise<StudioChapter> => {
-      if (isSignedIn && user && isUuid(projectId)) {
-        const proj = remoteStudioProjects.find((p) => p.id === projectId)
-        const maxNum = (proj?.chapters ?? []).reduce(
-          (max, ch, idx) => Math.max(max, ch.chapterNumber ?? idx + 1),
-          0,
-        )
-        const nextNum = maxNum + 1
-        const created = await addRemoteChapter(projectId, nextNum)
-        setRemoteStudioProjects((prev) =>
-          prev.map((p) =>
-            p.id === projectId ? { ...p, chapters: [...p.chapters, created], updatedAt: Date.now() } : p,
-          ),
-        )
-        return created
+      if (!isSignedIn || !user || !isUuid(projectId)) {
+        throw new Error('Connexion requise.')
       }
-      const now = Date.now()
-      let created: StudioChapter = {
-        id: `ch-${now}`,
-        title: 'Nouveau chapitre',
-        summary: '',
-        status: 'draft',
-        isFree: false,
-        priceAmount: 1500,
-        priceCurrency: 'XOF',
-        freePreviewPages: 2,
-        authorNote: '',
-        plates: [],
-        updatedAt: now,
-      }
-      commitGuest((prev) => ({
-        ...prev,
-        studioProjects: prev.studioProjects.map((p) => {
-          if (p.id !== projectId) return p
-          const nextNum = p.chapters.length + 1
-          created = {
-            id: `ch-${now}-${nextNum}`,
-            chapterNumber: nextNum,
-            title: `Chapitre ${nextNum}`,
-            summary: '',
-            status: 'draft',
-            isFree: false,
-            priceAmount: 1500,
-            priceCurrency: 'XOF',
-            freePreviewPages: nextNum === 1 ? 2 : 0,
-            authorNote: '',
-            plates: [],
-            updatedAt: now,
-          }
-          return { ...p, chapters: [...p.chapters, created], updatedAt: now }
-        }),
-      }))
+      const proj = remoteStudioProjects.find((p) => p.id === projectId)
+      const maxNum = (proj?.chapters ?? []).reduce(
+        (max, ch, idx) => Math.max(max, ch.chapterNumber ?? idx + 1),
+        0,
+      )
+      const nextNum = maxNum + 1
+      const created = await addRemoteChapter(projectId, nextNum)
+      setRemoteStudioProjects((prev) =>
+        prev.map((p) =>
+          p.id === projectId ? { ...p, chapters: [...p.chapters, created], updatedAt: Date.now() } : p,
+        ),
+      )
       return created
     },
-    [isSignedIn, user, remoteStudioProjects, commitGuest],
+    [isSignedIn, user, remoteStudioProjects],
   )
 
   const updateChapter = useCallback(
     (projectId: string, chapterId: string, patch: Partial<StudioChapter>) => {
-      if (isSignedIn && user && isUuid(chapterId)) {
-        setRemoteStudioProjects((prev) =>
-          prev.map((p) =>
-            p.id !== projectId
-              ? p
-              : {
-                  ...p,
-                  updatedAt: Date.now(),
-                  chapters: p.chapters.map((ch) =>
-                    ch.id === chapterId ? { ...ch, ...patch, updatedAt: Date.now() } : ch,
-                  ),
-                },
-          ),
-        )
-
-        const isImmediate =
-          patch.status !== undefined ||
-          patch.isFree !== undefined ||
-          patch.priceAmount !== undefined ||
-          patch.priceCurrency !== undefined ||
-          patch.freePreviewPages !== undefined ||
-          patch.chapterNumber !== undefined
-
-        const merged = { ...(chapterPendingPatchesRef.current[chapterId] ?? {}), ...patch }
-        if (chapterPatchTimersRef.current[chapterId]) {
-          window.clearTimeout(chapterPatchTimersRef.current[chapterId])
-          delete chapterPatchTimersRef.current[chapterId]
-        }
-
-        if (!isImmediate) {
-          chapterPendingPatchesRef.current[chapterId] = merged
-          chapterPatchTimersRef.current[chapterId] = window.setTimeout(() => {
-            const payload = chapterPendingPatchesRef.current[chapterId]
-            delete chapterPendingPatchesRef.current[chapterId]
-            delete chapterPatchTimersRef.current[chapterId]
-            if (!payload) return
-            void updateRemoteChapter(chapterId, payload)
-          }, 450)
-          return
-        }
-
-        delete chapterPendingPatchesRef.current[chapterId]
-        void updateRemoteChapter(chapterId, merged).then(() => {
-          void refreshCatalog()
-        })
-        return
-      }
-      commitGuest((prev) => ({
-        ...prev,
-        studioProjects: prev.studioProjects.map((p) =>
+      if (!isSignedIn || !user || !isUuid(chapterId)) return
+      setRemoteStudioProjects((prev) =>
+        prev.map((p) =>
           p.id !== projectId
             ? p
             : {
@@ -761,9 +615,40 @@ export function useLibraryState() {
                 ),
               },
         ),
-      }))
+      )
+
+      const isImmediate =
+        patch.status !== undefined ||
+        patch.isFree !== undefined ||
+        patch.priceAmount !== undefined ||
+        patch.priceCurrency !== undefined ||
+        patch.freePreviewPages !== undefined ||
+        patch.chapterNumber !== undefined
+
+      const merged = { ...(chapterPendingPatchesRef.current[chapterId] ?? {}), ...patch }
+      if (chapterPatchTimersRef.current[chapterId]) {
+        window.clearTimeout(chapterPatchTimersRef.current[chapterId])
+        delete chapterPatchTimersRef.current[chapterId]
+      }
+
+      if (!isImmediate) {
+        chapterPendingPatchesRef.current[chapterId] = merged
+        chapterPatchTimersRef.current[chapterId] = window.setTimeout(() => {
+          const payload = chapterPendingPatchesRef.current[chapterId]
+          delete chapterPendingPatchesRef.current[chapterId]
+          delete chapterPatchTimersRef.current[chapterId]
+          if (!payload) return
+          void updateRemoteChapter(chapterId, payload)
+        }, 450)
+        return
+      }
+
+      delete chapterPendingPatchesRef.current[chapterId]
+      void updateRemoteChapter(chapterId, merged).then(() => {
+        void refreshCatalog()
+      })
     },
-    [isSignedIn, user, refreshCatalog, commitGuest],
+    [isSignedIn, user, refreshCatalog],
   )
 
   const reviseChapterPricing = useCallback(
@@ -778,212 +663,153 @@ export function useLibraryState() {
         reason: string
       },
     ): Promise<{ error: string | null }> => {
+      if (!isSignedIn || !user || !isUuid(projectId) || !isUuid(chapterId)) {
+        return { error: 'Connexion requise.' }
+      }
       const normalizedAmount = input.isFree ? 0 : Math.max(0, Math.round(input.priceAmount))
       const normalizedPreview = input.isFree ? 0 : Math.max(0, Math.min(5, Math.round(input.freePreviewPages)))
 
-      if (isSignedIn && user && isUuid(projectId) && isUuid(chapterId)) {
-        const project = remoteStudioProjects.find((p) => p.id === projectId)
-        const chapter = project?.chapters.find((c) => c.id === chapterId)
-        if (!project || !chapter) return { error: 'Chapitre introuvable.' }
+      const project = remoteStudioProjects.find((p) => p.id === projectId)
+      const chapter = project?.chapters.find((c) => c.id === chapterId)
+      if (!project || !chapter) return { error: 'Chapitre introuvable.' }
 
-        const res = await updateRemoteChapter(chapterId, {
-          isFree: input.isFree,
-          priceAmount: normalizedAmount,
-          priceCurrency: input.priceCurrency,
-          freePreviewPages: normalizedPreview,
+      const res = await updateRemoteChapter(chapterId, {
+        isFree: input.isFree,
+        priceAmount: normalizedAmount,
+        priceCurrency: input.priceCurrency,
+        freePreviewPages: normalizedPreview,
+      })
+      if (res.error) return res
+
+      const priceChanged =
+        chapter.priceAmount !== normalizedAmount || chapter.priceCurrency !== input.priceCurrency
+
+      let newRevision: PriceRevision | null = null
+      if (priceChanged && project.status === 'published' && chapter.status === 'published') {
+        const revRes = await recordChapterPriceRevisionRemote({
+          workId: projectId,
+          chapterId,
+          userId: user.id,
+          previousAmount: chapter.priceAmount,
+          previousCurrency: chapter.priceCurrency,
+          nextAmount: normalizedAmount,
+          nextCurrency: input.priceCurrency,
+          reason: input.reason,
         })
-        if (res.error) return res
-
-        const priceChanged =
-          chapter.priceAmount !== normalizedAmount || chapter.priceCurrency !== input.priceCurrency
-
-        let newRevision: PriceRevision | null = null
-        if (project.status === 'published' && chapter.status === 'published' && priceChanged) {
-          const revRes = await recordChapterPriceRevisionRemote({
-            workId: projectId,
-            chapterId,
-            userId: user.id,
-            previousAmount: chapter.priceAmount,
-            previousCurrency: chapter.priceCurrency,
-            nextAmount: normalizedAmount,
-            nextCurrency: input.priceCurrency,
-            reason: input.reason,
-          })
-          if (!revRes.error && revRes.revision) {
-            newRevision = revRes.revision
-          }
-        }
-
-        setRemoteStudioProjects((prev) =>
-          prev.map((p) => {
-            if (p.id !== projectId) return p
-            return {
-              ...p,
-              updatedAt: Date.now(),
-              priceHistory: newRevision ? [newRevision, ...(p.priceHistory ?? [])] : p.priceHistory,
-              chapters: p.chapters.map((c) =>
-                c.id === chapterId
-                  ? {
-                      ...c,
-                      isFree: input.isFree,
-                      priceAmount: normalizedAmount,
-                      priceCurrency: input.priceCurrency,
-                      freePreviewPages: normalizedPreview,
-                      updatedAt: Date.now(),
-                    }
-                  : c,
-              ),
-            }
-          }),
-        )
-        void refreshCatalog()
-        return { error: null }
+        newRevision = revRes.revision
       }
 
-      commitGuest((prev) => ({
-        ...prev,
-        studioProjects: prev.studioProjects.map((p) => {
-          if (p.id !== projectId) return p
-          const target = p.chapters.find((c) => c.id === chapterId)
-          const now = Date.now()
-          const nextHistory = [...(p.priceHistory ?? [])]
-          if (target && p.status === 'published' && (target.priceAmount !== normalizedAmount || target.priceCurrency !== input.priceCurrency)) {
-            nextHistory.unshift({
-              id: `rev-${now}`,
-              chapterId,
-              changedAt: now,
-              previousAmount: target.priceAmount,
-              previousCurrency: target.priceCurrency,
-              nextAmount: normalizedAmount,
-              nextCurrency: input.priceCurrency,
-              reason: input.reason,
-            })
-          }
-          return {
-            ...p,
-            updatedAt: now,
-            priceHistory: nextHistory,
-            chapters: p.chapters.map((c) =>
-              c.id === chapterId
-                ? {
-                    ...c,
-                    isFree: input.isFree,
-                    priceAmount: normalizedAmount,
-                    priceCurrency: input.priceCurrency,
-                    freePreviewPages: normalizedPreview,
-                    updatedAt: now,
-                  }
-                : c,
-            ),
-          }
-        }),
-      }))
-      return { error: null }
-    },
-    [isSignedIn, user, remoteStudioProjects, refreshCatalog, commitGuest],
-  )
-
-  const deleteChapter = useCallback(
-    async (projectId: string, chapterId: string): Promise<{ error: string | null }> => {
-      if (isSignedIn && user && isUuid(chapterId)) {
-        const res = await deleteRemoteChapter(chapterId)
-        if (res.error) return res
-        let remainingChapters: StudioChapter[] = []
-        setRemoteStudioProjects((prev) =>
-          prev.map((p) => {
-            if (p.id !== projectId) return p
-            const numbered = p.chapters
-              .filter((c) => c.id !== chapterId)
-              .map((c, idx) => ({ ...c, chapterNumber: idx + 1 }))
-            remainingChapters = numbered
-            return { ...p, updatedAt: Date.now(), chapters: numbered }
-          }),
-        )
-        void persistChapterOrder(remainingChapters).then(() => refreshCatalog())
-        return { error: null }
-      }
-      commitGuest((prev) => ({
-        ...prev,
-        studioProjects: prev.studioProjects.map((p) =>
-          p.id !== projectId
-            ? p
-            : { ...p, updatedAt: Date.now(), chapters: p.chapters.filter((ch) => ch.id !== chapterId) },
-        ),
-      }))
-      return { error: null }
-    },
-    [isSignedIn, user, refreshCatalog, commitGuest],
-  )
-
-  const moveChapter = useCallback(
-    (projectId: string, chapterId: string, dir: -1 | 1) => {
-      const reorder = (list: StudioProject[]) =>
-        list.map((p) => {
-          if (p.id !== projectId) return p
-          const idx = p.chapters.findIndex((c) => c.id === chapterId)
-          const target = idx + dir
-          if (idx < 0 || target < 0 || target >= p.chapters.length) return p
-          const next = [...p.chapters]
-          const [item] = next.splice(idx, 1)
-          next.splice(target, 0, item)
-          const numbered = next.map((c, i) => ({ ...c, chapterNumber: i + 1 }))
-          if (isSignedIn && isUuid(projectId)) void persistChapterOrder(numbered)
-          return { ...p, chapters: numbered, updatedAt: Date.now() }
-        })
-
-      if (isSignedIn) {
-        setRemoteStudioProjects(reorder)
-        return
-      }
-      commitGuest((prev) => ({ ...prev, studioProjects: reorder(prev.studioProjects) }))
-    },
-    [isSignedIn, commitGuest],
-  )
-
-  const addPlatesToChapter = useCallback(
-    async (projectId: string, chapterId: string, newPlates: StudioPlate[]) => {
-      if (isSignedIn && user && isUuid(projectId) && isUuid(chapterId)) {
-        const proj = remoteStudioProjects.find((p) => p.id === projectId)
-        const ch = proj?.chapters.find((c) => c.id === chapterId)
-        const startNum = (ch?.plates.length ?? 0) + 1
-        const uploaded = await uploadPlatesToPrivateStorage(user.id, projectId, chapterId, startNum, newPlates)
-        setRemoteStudioProjects((prev) =>
-          prev.map((p) =>
-            p.id !== projectId
-              ? p
-              : {
-                  ...p,
-                  updatedAt: Date.now(),
-                  chapters: p.chapters.map((c) =>
-                    c.id === chapterId ? { ...c, plates: [...c.plates, ...uploaded], updatedAt: Date.now() } : c,
-                  ),
-                },
-          ),
-        )
-        return
-      }
-      commitGuest((prev) => ({
-        ...prev,
-        studioProjects: prev.studioProjects.map((p) =>
+      setRemoteStudioProjects((prev) =>
+        prev.map((p) =>
           p.id !== projectId
             ? p
             : {
                 ...p,
                 updatedAt: Date.now(),
+                priceHistory: newRevision ? [newRevision, ...(p.priceHistory ?? [])] : p.priceHistory,
                 chapters: p.chapters.map((ch) =>
-                  ch.id === chapterId ? { ...ch, plates: [...ch.plates, ...newPlates], updatedAt: Date.now() } : ch,
+                  ch.id !== chapterId
+                    ? ch
+                    : {
+                        ...ch,
+                        isFree: input.isFree,
+                        priceAmount: normalizedAmount,
+                        priceCurrency: input.priceCurrency,
+                        freePreviewPages: normalizedPreview,
+                        updatedAt: Date.now(),
+                      },
                 ),
               },
         ),
-      }))
+      )
+
+      if (project.status === 'published') {
+        void refreshCatalog()
+      }
+      return { error: null }
     },
-    [isSignedIn, user, remoteStudioProjects, commitGuest],
+    [isSignedIn, user, remoteStudioProjects, refreshCatalog],
+  )
+
+  const deleteChapter = useCallback(
+    async (projectId: string, chapterId: string): Promise<{ error: string | null }> => {
+      if (!isSignedIn || !user || !isUuid(chapterId)) return { error: 'Connexion requise.' }
+      const delRes = await deleteRemoteChapter(chapterId)
+      if (delRes.error) return delRes
+      let reindexed: StudioChapter[] = []
+      setRemoteStudioProjects((prev) =>
+        prev.map((p) => {
+          if (p.id !== projectId) return p
+          reindexed = p.chapters
+            .filter((c) => c.id !== chapterId)
+            .map((c, idx) => ({ ...c, chapterNumber: idx + 1 }))
+          return { ...p, chapters: reindexed, updatedAt: Date.now() }
+        }),
+      )
+      if (reindexed.length > 0) {
+        void persistChapterOrder(reindexed).then(() => refreshCatalog())
+      } else {
+        void refreshCatalog()
+      }
+      return { error: null }
+    },
+    [isSignedIn, user, refreshCatalog],
+  )
+
+  const moveChapter = useCallback(
+    (projectId: string, chapterId: string, dir: -1 | 1) => {
+      if (!isSignedIn || !user) return
+      let reordered: StudioChapter[] = []
+      setRemoteStudioProjects((prev) =>
+        prev.map((p) => {
+          if (p.id !== projectId) return p
+          const idx = p.chapters.findIndex((c) => c.id === chapterId)
+          const nextIdx = idx + dir
+          if (idx < 0 || nextIdx < 0 || nextIdx >= p.chapters.length) return p
+          const copy = [...p.chapters]
+          ;[copy[idx], copy[nextIdx]] = [copy[nextIdx], copy[idx]]
+          reordered = copy.map((c, i) => ({ ...c, chapterNumber: i + 1 }))
+          return { ...p, chapters: reordered, updatedAt: Date.now() }
+        }),
+      )
+      if (reordered.length > 0) {
+        void persistChapterOrder(reordered).then(() => refreshCatalog())
+      }
+    },
+    [isSignedIn, user, refreshCatalog],
+  )
+
+  const addPlatesToChapter = useCallback(
+    async (projectId: string, chapterId: string, plates: StudioPlate[]) => {
+      if (!isSignedIn || !user || !isUuid(projectId) || !isUuid(chapterId)) return
+      const proj = remoteStudioProjects.find((p) => p.id === projectId)
+      const ch = proj?.chapters.find((c) => c.id === chapterId)
+      const startPage = (ch?.plates.length ?? 0) + 1
+      const uploaded = await uploadPlatesToPrivateStorage(user.id, projectId, chapterId, startPage, plates)
+      setRemoteStudioProjects((prev) =>
+        prev.map((p) =>
+          p.id !== projectId
+            ? p
+            : {
+                ...p,
+                updatedAt: Date.now(),
+                chapters: p.chapters.map((c) =>
+                  c.id !== chapterId ? c : { ...c, plates: [...c.plates, ...uploaded], updatedAt: Date.now() },
+                ),
+              },
+        ),
+      )
+      if (proj?.status === 'published') void refreshCatalog()
+    },
+    [isSignedIn, user, remoteStudioProjects, refreshCatalog],
   )
 
   const movePlate = useCallback(
     (projectId: string, chapterId: string, plateId: string, dir: -1 | 1) => {
-      const reorder = (list: StudioProject[]) =>
-        list.map((p) => {
+      if (!isSignedIn || !user) return
+      let reordered: StudioPlate[] = []
+      setRemoteStudioProjects((prev) =>
+        prev.map((p) => {
           if (p.id !== projectId) return p
           return {
             ...p,
@@ -991,118 +817,71 @@ export function useLibraryState() {
             chapters: p.chapters.map((ch) => {
               if (ch.id !== chapterId) return ch
               const idx = ch.plates.findIndex((pl) => pl.id === plateId)
-              const target = idx + dir
-              if (idx < 0 || target < 0 || target >= ch.plates.length) return ch
-              const next = [...ch.plates]
-              const [item] = next.splice(idx, 1)
-              next.splice(target, 0, item)
-              if (isSignedIn && isUuid(chapterId)) void persistPlateOrder(next)
-              return { ...ch, plates: next, updatedAt: Date.now() }
+              const nextIdx = idx + dir
+              if (idx < 0 || nextIdx < 0 || nextIdx >= ch.plates.length) return ch
+              const copy = [...ch.plates]
+              ;[copy[idx], copy[nextIdx]] = [copy[nextIdx], copy[idx]]
+              reordered = copy
+              return { ...ch, plates: copy, updatedAt: Date.now() }
             }),
           }
-        })
-
-      if (isSignedIn) {
-        setRemoteStudioProjects(reorder)
-        return
-      }
-      commitGuest((prev) => ({ ...prev, studioProjects: reorder(prev.studioProjects) }))
+        }),
+      )
+      if (reordered.length > 0) void persistPlateOrder(reordered)
     },
-    [isSignedIn, commitGuest],
+    [isSignedIn, user],
   )
 
   const deletePlate = useCallback(
     (projectId: string, chapterId: string, plateId: string) => {
-      if (isSignedIn && user && isUuid(plateId)) {
-        const proj = remoteStudioProjects.find((p) => p.id === projectId)
-        const ch = proj?.chapters.find((c) => c.id === chapterId)
-        const target = ch?.plates.find((pl) => pl.id === plateId)
-        const remainingPlates = (ch?.plates ?? []).filter((pl) => pl.id !== plateId)
-        const becameEmptyAndPublished = remainingPlates.length === 0 && ch?.status === 'published'
-        setRemoteStudioProjects((prev) =>
-          prev.map((p) =>
-            p.id !== projectId
-              ? p
-              : {
-                  ...p,
-                  updatedAt: Date.now(),
-                  chapters: p.chapters.map((c) =>
-                    c.id === chapterId
-                      ? {
-                          ...c,
-                          plates: c.plates.filter((pl) => pl.id !== plateId),
-                          status: becameEmptyAndPublished ? 'draft' : c.status,
-                        }
-                      : c,
-                  ),
-                },
-          ),
-        )
-        void deleteRemotePlate(plateId, target?.storagePath).then(async () => {
-          await persistPlateOrder(remainingPlates)
-          if (becameEmptyAndPublished) {
-            await updateRemoteChapter(chapterId, { status: 'draft' })
-            await refreshCatalog()
+      if (!isSignedIn || !user) return
+      let targetStoragePath: string | undefined
+      let remaining: StudioPlate[] = []
+      let demotedToDraft = false
+      setRemoteStudioProjects((prev) =>
+        prev.map((p) => {
+          if (p.id !== projectId) return p
+          return {
+            ...p,
+            updatedAt: Date.now(),
+            chapters: p.chapters.map((ch) => {
+              if (ch.id !== chapterId) return ch
+              const found = ch.plates.find((pl) => pl.id === plateId)
+              targetStoragePath = found?.storagePath
+              remaining = ch.plates.filter((pl) => pl.id !== plateId)
+              const nextStatus = remaining.length === 0 && ch.status === 'published' ? 'draft' : ch.status
+              if (nextStatus !== ch.status) demotedToDraft = true
+              return { ...ch, status: nextStatus, plates: remaining, updatedAt: Date.now() }
+            }),
           }
-        })
-        return
-      }
-      commitGuest((prev) => ({
-        ...prev,
-        studioProjects: prev.studioProjects.map((p) =>
-          p.id !== projectId
-            ? p
-            : {
-                ...p,
-                updatedAt: Date.now(),
-                chapters: p.chapters.map((ch) => {
-                  if (ch.id !== chapterId) return ch
-                  const nextPlates = ch.plates.filter((pl) => pl.id !== plateId)
-                  return {
-                    ...ch,
-                    plates: nextPlates,
-                    status: nextPlates.length === 0 ? 'draft' : ch.status,
-                    updatedAt: Date.now(),
-                  }
-                }),
-              },
-        ),
-      }))
+        }),
+      )
+      void deleteRemotePlate(plateId, targetStoragePath)
+        .then(() => (remaining.length > 0 ? persistPlateOrder(remaining) : undefined))
+        .then(() => (demotedToDraft ? updateRemoteChapter(chapterId, { status: 'draft' }) : undefined))
+        .then(() => refreshCatalog())
     },
-    [isSignedIn, user, remoteStudioProjects, refreshCatalog, commitGuest],
+    [isSignedIn, user, refreshCatalog],
   )
 
-  const publishedStudioWorks: Work[] = useMemo(() => {
-    if (isSupabaseConfigured) return []
-    return guest.studioProjects.filter((p) => p.status === 'published').map(studioProjectToWork)
-  }, [guest.studioProjects])
-
-  const allWorks: Work[] = useMemo(() => {
-    if (isSupabaseConfigured) return catalogWorks
-    return [...publishedStudioWorks, ...demoWorks]
-  }, [catalogWorks, publishedStudioWorks])
-
   const refreshStudioProjects = useCallback(async () => {
-    if (!user || !isSupabaseConfigured) return
-    const projects = await fetchMyStudioProjects(user.id)
-    setRemoteStudioProjects(projects)
-  }, [user])
+    if (!isSignedIn || !user) return
+    const list = await fetchMyStudioProjects(user.id)
+    setRemoteStudioProjects(list)
+  }, [isSignedIn, user])
+
+  const allWorks = useMemo(() => catalogWorks, [catalogWorks])
 
   return {
     isSupabaseConfigured,
-    catalogLoading,
-    catalogError,
-    allWorks,
-    catalogCreators,
-    refreshCatalog,
     authReady,
+    isSignedIn,
     user,
     profile,
-    isSignedIn,
-    signIn,
-    signUp,
-    signOut,
-    saveProfile,
+    catalogLoading,
+    catalogError,
+    catalogCreators,
+    allWorks,
     favoriteIds,
     unlockedIds,
     unlockedChapterIds,
@@ -1112,14 +891,18 @@ export function useLibraryState() {
     readerPrefs: guest.readerPrefs,
     studioProjects,
     studioLoading,
-    refreshStudioProjects,
-    publishedStudioWorks,
     storageWarning,
+    signIn,
+    signUp,
+    signOut,
+    saveProfile,
+    refreshCatalog,
+    refreshStudioProjects,
     toggleFavorite,
     toggleFollowCreator,
     saveProgress,
     updateReaderPrefs,
-    completeChapterCheckout,
+    startChapterCheckout,
     createStudioProject,
     updateStudioProject,
     deleteStudioProject,

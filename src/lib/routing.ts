@@ -1,6 +1,6 @@
 import type { MouseEvent } from 'react'
 import type { TrustTopic } from '../components/TrustCenter'
-import type { Work } from '../data/demoWorks'
+import type { Work } from '../data/catalogTypes'
 
 export type BackTarget = {
   href: string
@@ -24,6 +24,7 @@ export const STUDIO_HOME_PATH = '/devenir-createur'
 export const STUDIO_RULES_PATH = '/devenir-createur/regles'
 
 export const trustPaths: Record<TrustTopic, string> = {
+  legal: '/mentions-legales',
   terms: '/conditions',
   refunds: '/remboursements',
   privacy: '/confidentialite',

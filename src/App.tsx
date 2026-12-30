@@ -5,10 +5,10 @@ import { SiteFooter } from './components/SiteFooter'
 import { SiteHeader } from './components/SiteHeader'
 import { ToastBanner, type ToastMessage } from './components/ToastBanner'
 import { TrustCenter, type TrustTopic } from './components/TrustCenter'
-import type { CustomChapterData, Work } from './data/demoWorks'
+import { DEFAULT_COVER_SRC, type CustomChapterData, type Work } from './data/catalogTypes'
 import { uiCopy } from './data/i18n'
 import { studioProjectToWork, type StudioProject } from './data/studioTypes'
-import type { PurchasedChapterRecord } from './lib/n2Api'
+import type { PurchasedChapterRecord } from './lib/afrocomicsApi'
 import {
   getNavHistorySnapshot,
   initNavHistory,
@@ -310,7 +310,7 @@ export default function App() {
   useEffect(() => {
     const suffix = ' — Afrocomics'
     if (page === 'home') {
-      document.title = 'Afrocomics — Récits illustrés & créations vérifiées'
+      document.title = 'Afrocomics — Récits illustrés chapitre par chapitre'
     } else if (page === 'discover') {
       document.title = uiCopy.navSearch + suffix
     } else if (page === 'creators') {
@@ -340,11 +340,21 @@ export default function App() {
     } else if (page === 'studio-chapter-editor' && activeStudioChapter) {
       document.title = `${activeStudioChapter.title || 'Chapitre'} · Éditeur${suffix}`
     } else if (page === 'trust') {
-      document.title = uiCopy.footerInfo + suffix
+      const trustTitles: Record<TrustTopic, string> = {
+        legal: 'Mentions légales',
+        terms: 'Conditions d’utilisation',
+        refunds: 'Conditions de vente & remboursements',
+        privacy: 'Confidentialité & données',
+        cookies: 'Cookies & stockage local',
+        content: 'Règles de contenu',
+        copyright: 'Droits d’auteur',
+        creator: 'Conditions créateurs',
+      }
+      document.title = (trustTitles[trustTopic] ?? uiCopy.footerInfo) + suffix
     } else {
       document.title = '404' + suffix
     }
-  }, [page, selectedWork, salesChapterNumber, creatorName, activeStudioProject, activeStudioChapter])
+  }, [page, selectedWork, salesChapterNumber, creatorName, activeStudioProject, activeStudioChapter, trustTopic])
 
   useEffect(() => {
     const onPopState = (event: PopStateEvent) => {
@@ -589,10 +599,19 @@ export default function App() {
       chapterId: string,
       currency: 'XOF' | 'EUR' | 'USD',
       paymentMethod: 'card' | 'paypal' | 'apple' | 'google',
+      waiveWithdrawal: boolean,
     ) => {
       const activeTarget = checkoutTarget
-      const res = await library.completeChapterCheckout(workId, chapterId, currency, paymentMethod)
-      if (res.ok) {
+      const returnUrl = activeTarget ? readerPath(activeTarget.work.id, activeTarget.chapter.chapterNumber) : '/'
+      const res = await library.startChapterCheckout(
+        workId,
+        chapterId,
+        currency,
+        paymentMethod,
+        waiveWithdrawal,
+        returnUrl,
+      )
+      if (res.ok && !res.redirectUrl) {
         setCheckoutTarget(null)
         if (page === 'reader' && selectedWorkId === workId) {
           notify('Chapitre débloqué — lecture complète activée.', 'success')
@@ -698,8 +717,7 @@ export default function App() {
         longDescription: '',
         art: 'coral',
         mark: '✦',
-        coverImage: record.workCoverUrl || '/artworks/cover-niani.jpg',
-        is_demo: false,
+        coverImage: record.workCoverUrl || DEFAULT_COVER_SRC,
         customChapters: [
           {
             id: record.chapterId ?? `${record.workId}-ch-${chNum}`,
@@ -741,9 +759,10 @@ export default function App() {
   )
 
   const t = uiCopy
+  const activeFavoriteCount = library.favoriteIds.filter((id) => allWorks.some((w) => w.id === id)).length
   const purchasedBadgeCount =
     library.purchasedChapters.length > 0 ? library.purchasedChapters.length : library.unlockedIds.length
-  const libraryBadgeCount = library.favoriteIds.length + purchasedBadgeCount
+  const libraryBadgeCount = activeFavoriteCount + purchasedBadgeCount
   const postAuthNotice = useMemo(() => {
     if (!postAuthIntent) return null
     if (postAuthIntent.kind === 'checkout') {
@@ -792,9 +811,9 @@ export default function App() {
       <main id="main-content" tabIndex={-1}>
         {isWaitingForData ? (
           <section className="not-found-page">
-            <span className="section-kicker">AFROCOMICS · SUPABASE N2</span>
+            <span className="section-kicker">AFROCOMICS</span>
             <h1>Chargement en cours…</h1>
-            <p>Récupération des données en temps réel.</p>
+            <p>Récupération du catalogue en cours.</p>
           </section>
         ) : (
           <>
@@ -825,6 +844,7 @@ export default function App() {
                 displayCurrency={library.profile?.preferredCurrency}
                 initialGenre={discoverGenre}
                 onOpenWork={openWork}
+                onOpenPublish={goStudioHome}
               />
             )}
 
@@ -1080,6 +1100,7 @@ export default function App() {
               <TrustCenter
                 topic={trustTopic}
                 back={makeBackTarget('/', t.navHome, t.notFoundHome, goHome)}
+                onSelectTopic={openTrust}
               />
             )}
 
@@ -1120,6 +1141,10 @@ export default function App() {
         isSupabaseConfigured={library.isSupabaseConfigured}
         onClose={() => setCheckoutTarget(null)}
         onRequireAuth={handleRequireCheckoutAuth}
+        onOpenRefunds={() => {
+          setCheckoutTarget(null)
+          openTrust('refunds')
+        }}
         onConfirmCheckout={handleConfirmChapterCheckout}
       />
 

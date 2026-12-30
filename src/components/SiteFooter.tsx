@@ -1,3 +1,4 @@
+import { LEGAL_CONFIG } from '../config/legalConfig'
 import { uiCopy } from '../data/i18n'
 import { CREATORS_PATH, followInternalLink, STUDIO_HOME_PATH, trustPaths } from '../lib/routing'
 import { BrandLogo } from './BrandLogo'
@@ -12,7 +13,10 @@ type SiteFooterProps = {
   onOpenTrust: (topic: TrustTopic) => void
 }
 
+const CURRENT_YEAR = new Date().getFullYear()
+
 const trustOrder: Array<{ topic: TrustTopic; key: keyof typeof uiCopy }> = [
+  { topic: 'legal', key: 'footerLegal' },
   { topic: 'terms', key: 'footerTerms' },
   { topic: 'refunds', key: 'footerRefunds' },
   { topic: 'privacy', key: 'footerPrivacy' },
@@ -76,8 +80,10 @@ export function SiteFooter({
         </div>
 
         <div className="footer-bottom">
-          <span>© 2026 Afrocomics · Web Label</span>
-          <span>Récits illustrés &amp; créations vérifiées</span>
+          <span>
+            © {CURRENT_YEAR} {LEGAL_CONFIG.brandName} · {LEGAL_CONFIG.operatorName}
+          </span>
+          <span>Récits illustrés chapitre par chapitre</span>
         </div>
       </div>
     </footer>

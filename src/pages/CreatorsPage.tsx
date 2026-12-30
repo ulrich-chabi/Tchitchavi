@@ -1,6 +1,6 @@
 import { ArrowRight, Search, Sparkles, UserCheck, UserPlus, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
-import type { Creator, Work } from '../data/demoWorks'
+import { DEFAULT_COVER_SRC, type Creator, type Work } from '../data/catalogTypes'
 import { GENRES, normalizeSearchText, uiCopy } from '../data/i18n'
 import { creatorPath, followInternalLink, genreClass, replaceCurrentQuery, STUDIO_HOME_PATH } from '../lib/routing'
 
@@ -87,7 +87,7 @@ export function CreatorsPage({
           id: `studio-creator-${work.creator}`,
           name: work.creator,
           bio: 'Créateur indépendant publiant sur Afrocomics.',
-          avatarArt: work.coverImage || '/artworks/cover-niani.jpg',
+          avatarArt: work.coverImage || DEFAULT_COVER_SRC,
           workCount: creatorWorks.length,
           genres: [...new Set(creatorWorks.map((w) => w.genre))],
           bestRank: 0,
@@ -233,7 +233,22 @@ export function CreatorsPage({
           )}
         </div>
 
-        {visibleCreators.length === 0 ? (
+        {allCreators.length === 0 ? (
+          <div className="empty-card">
+            <h2>Les premiers créateurs rejoignent Afrocomics</h2>
+            <p>
+              Les auteurs et studios apparaîtront automatiquement ici dès la validation de leur première série.
+            </p>
+            <a
+              href={STUDIO_HOME_PATH}
+              className="btn-primary"
+              onClick={(e) => followInternalLink(e, onOpenStudio)}
+            >
+              <Sparkles size={16} aria-hidden="true" />
+              {t.navPublish}
+            </a>
+          </div>
+        ) : visibleCreators.length === 0 ? (
           <div className="empty-card">
             <h2>Aucun créateur trouvé</h2>
             <p>Essayez un autre nom ou réinitialisez vos filtres pour parcourir tous les auteurs.</p>

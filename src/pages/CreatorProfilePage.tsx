@@ -1,6 +1,6 @@
 import { ArrowLeft, MapPin, UserCheck, UserPlus } from 'lucide-react'
 import { WorkCard } from '../components/WorkCard'
-import type { Creator, Work } from '../data/demoWorks'
+import type { Creator, Work } from '../data/catalogTypes'
 import { uiCopy, type Currency } from '../data/i18n'
 import { followInternalLink, type BackTarget } from '../lib/routing'
 

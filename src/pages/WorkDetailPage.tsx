@@ -11,7 +11,7 @@ import {
 } from 'lucide-react'
 import { useState, type CSSProperties } from 'react'
 import { WorkCard, WorkCoverVisual } from '../components/WorkCard'
-import type { Creator, CustomChapterData, Work } from '../data/demoWorks'
+import type { Creator, CustomChapterData, Work } from '../data/catalogTypes'
 import { formatChapterPrice, uiCopy, type Currency } from '../data/i18n'
 import {
   chapterSalesPath,
@@ -138,7 +138,6 @@ export function WorkDetailPage({
                 <span className={genreClass(work.genre)}>{work.genre}</span>
                 {isCreatorOwner && <span className="work-card-unlocked-badge">Votre série</span>}
                 {isWholeWorkFree && <span className="work-card-unlocked-badge">{t.freeBadge}</span>}
-                {work.is_demo && <span className="demo-stamp">{t.demoTag}</span>}
               </div>
 
               <h1>{work.title}</h1>

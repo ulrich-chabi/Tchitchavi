@@ -1,3 +1,7 @@
 User-agent: *
 Allow: /
+Disallow: /admin
+Disallow: /compte
+Disallow: /devenir-createur
+Disallow: /lire/
 Disallow: /*?*

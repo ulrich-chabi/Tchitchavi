@@ -11,7 +11,7 @@ import {
 } from 'lucide-react'
 import { useState, type CSSProperties } from 'react'
 import { WorkCoverVisual } from '../components/WorkCard'
-import type { CustomChapterData, Work } from '../data/demoWorks'
+import type { CustomChapterData, Work } from '../data/catalogTypes'
 import { formatChapterPrice, uiCopy, type Currency } from '../data/i18n'
 import {
   chapterSalesPath,

@@ -1,5 +1,5 @@
 import { BookOpen, Clock, Eye, FileText, Layers, Send } from 'lucide-react'
-import type { Work } from '../data/demoWorks'
+import type { Work } from '../data/catalogTypes'
 import {
   studioProjectToWork,
   studioStatusClass,

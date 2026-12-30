@@ -1,4 +1,4 @@
-import { COVER_PRESETS, type Work } from './demoWorks'
+import { DEFAULT_COVER_SRC, type Work } from './catalogTypes'
 import { amountToXof, formatChapterPrice, type Currency } from './i18n'
 
 export type StudioPlate = {
@@ -6,7 +6,7 @@ export type StudioPlate = {
   src: string
   storagePath?: string
   name: string
-  origin: 'upload' | 'pdf' | 'preset'
+  origin: 'upload' | 'pdf'
   fromDoubleSpread?: boolean
   maybeBlank?: boolean
 }
@@ -83,7 +83,9 @@ export function validateChapterPricing(
   return { valid: true }
 }
 
-export function formatWorkChaptersPriceSummary(chapters: Array<{ isFree: boolean; priceAmount: number; priceCurrency: Currency }>): string {
+export function formatWorkChaptersPriceSummary(
+  chapters: Array<{ isFree: boolean; priceAmount: number; priceCurrency: Currency }>,
+): string {
   const paid = chapters.filter((c) => !c.isFree && c.priceAmount > 0)
   if (paid.length === 0) return 'Gratuit'
   const sorted = [...paid].sort(
@@ -96,58 +98,6 @@ export function formatWorkChaptersPriceSummary(chapters: Array<{ isFree: boolean
   const label = formatChapterPrice(lowest.priceAmount, lowest.priceCurrency)
   return samePrice && paid.length === chapters.length ? `${label} / ch.` : `Dès ${label}`
 }
-
-export const DEFAULT_STUDIO_PROJECTS: StudioProject[] = [
-  {
-    id: 'studio-sample-phare',
-    title: 'Les Chroniques du Phare',
-    creator: 'Votre Studio',
-    genre: 'Aventure',
-    priceHistory: [],
-    summary:
-      'Une jeune cartographe découvre un phare oublié qui projette la carte d’îles invisibles à chaque marée haute.',
-    coverImage: COVER_PRESETS[2].src,
-    accentHex: COVER_PRESETS[2].accent,
-    status: 'draft',
-    updatedAt: 1797520000000,
-    chapters: [
-      {
-        id: 'ch-sample-1',
-        chapterNumber: 1,
-        title: 'Ouverture — La marée d’or',
-        summary: 'Premier chapitre d’appel gratuit pour découvrir l’univers du Phare.',
-        status: 'published',
-        isFree: true,
-        priceAmount: 0,
-        priceCurrency: 'XOF',
-        freePreviewPages: 0,
-        authorNote: 'Chapitre 1 gratuit pour attirer la communauté.',
-        plates: [
-          { id: 'pl-1', src: '/artworks/page-niani-01.jpg', name: '01-ouverture.jpg', origin: 'preset' },
-          { id: 'pl-2', src: '/artworks/cover-sable.jpg', name: '02-lagune.jpg', origin: 'preset' },
-          { id: 'pl-3', src: '/artworks/cover-nuages.jpg', name: '03-horizon.jpg', origin: 'preset' },
-        ],
-        updatedAt: 1797520000000,
-      },
-      {
-        id: 'ch-sample-2',
-        chapterNumber: 2,
-        title: 'La tour des courants',
-        summary: 'Suite directe : la carte s’allume et révèle un passage gardé secret.',
-        status: 'draft',
-        isFree: false,
-        priceAmount: 1700,
-        priceCurrency: 'XOF',
-        freePreviewPages: 2,
-        authorNote: 'Chapitre 2 payant à 1 700 F CFA avec aperçu gratuit de 2 planches.',
-        plates: [
-          { id: 'pl-4', src: '/artworks/cover-palais.jpg', name: '01-entree.jpg', origin: 'preset' },
-        ],
-        updatedAt: 1797520000000,
-      },
-    ],
-  },
-]
 
 export function studioProjectToWork(project: StudioProject): Work {
   const publishedChapters = project.chapters.filter((ch) => ch.status === 'published')
@@ -183,19 +133,16 @@ export function studioProjectToWork(project: StudioProject): Work {
     pricingModel: paidChapters.length > 0 ? 'purchase' : 'free',
     chapters: Math.max(1, effectiveChapters.length),
     pages: Math.max(1, totalPlates),
-    description: project.summary.trim() || 'Une nouvelle série publiée depuis l’Espace Créateur Afrocomics.',
-    longDescription:
-      project.summary.trim() || 'Série créée et publiée chapitre par chapitre sur Afrocomics.',
+    description: project.summary.trim() || 'Série illustrée publiée sur Afrocomics.',
+    longDescription: project.summary.trim() || 'Série illustrée publiée chapitre par chapitre sur Afrocomics.',
     art: 'coral',
     mark: '✦',
-    coverImage: project.coverImage || COVER_PRESETS[0].src,
-    accentHex: project.accentHex || '#FF5336',
+    coverImage: project.coverImage || DEFAULT_COVER_SRC,
+    accentHex: project.accentHex || '#CC361B',
     status: 'new',
-    is_demo: false,
     popularityRank: 0,
     featured: true,
     reader_effect: 'fade',
-    verifiedByWebLabel: Boolean(project.firstApprovedAt),
     customChapters: effectiveChapters.map((ch, idx) => ({
       id: ch.id,
       chapterNumber: ch.chapterNumber ?? idx + 1,
@@ -212,7 +159,7 @@ export function studioProjectToWork(project: StudioProject): Work {
 }
 
 export function studioStatusLabel(status: StudioWorkStatus): string {
-  if (status === 'published') return 'Publiée · Vérifiée Web Label'
+  if (status === 'published') return 'Publiée'
   if (status === 'pending_review') return 'En vérification Web Label'
   if (status === 'rejected') return 'Modifications demandées'
   return 'Brouillon privé'

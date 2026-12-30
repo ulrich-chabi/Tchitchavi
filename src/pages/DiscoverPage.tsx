@@ -1,9 +1,9 @@
-import { Search, X } from 'lucide-react'
+import { Search, Sparkles, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { WorkCard } from '../components/WorkCard'
-import type { Work } from '../data/demoWorks'
+import type { Work } from '../data/catalogTypes'
 import { GENRES, normalizeSearchText, uiCopy, type Currency } from '../data/i18n'
-import { replaceCurrentQuery } from '../lib/routing'
+import { followInternalLink, replaceCurrentQuery, STUDIO_HOME_PATH } from '../lib/routing'
 
 type DiscoverPageProps = {
   works: Work[]
@@ -12,6 +12,7 @@ type DiscoverPageProps = {
   displayCurrency?: Currency
   initialGenre?: string
   onOpenWork: (work: Work) => void
+  onOpenPublish: () => void
 }
 
 type PriceFilter = 'all' | 'free' | 'paid-asc' | 'paid-desc'
@@ -40,6 +41,7 @@ export function DiscoverPage({
   displayCurrency,
   initialGenre = 'all',
   onOpenWork,
+  onOpenPublish,
 }: DiscoverPageProps) {
   const t = uiCopy
   const searchInputRef = useRef<HTMLInputElement>(null)
@@ -198,7 +200,23 @@ export function DiscoverPage({
           )}
         </div>
 
-        {filtered.length === 0 ? (
+        {works.length === 0 ? (
+          <div className="empty-card">
+            <h2>Le catalogue s’ouvre bientôt</h2>
+            <p>
+              Les premières séries créateurs sont en préparation. Vous êtes auteur ou illustrateur ? Publiez votre
+              Chapitre 1 dès maintenant sur Afrocomics.
+            </p>
+            <a
+              href={STUDIO_HOME_PATH}
+              className="btn-primary"
+              onClick={(e) => followInternalLink(e, onOpenPublish)}
+            >
+              <Sparkles size={16} aria-hidden="true" />
+              {t.navPublish}
+            </a>
+          </div>
+        ) : filtered.length === 0 ? (
           <div className="empty-card">
             <h2>{t.emptyTitle}</h2>
             <p>{t.emptyBody}</p>

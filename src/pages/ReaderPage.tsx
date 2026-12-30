@@ -1,8 +1,8 @@
 import { AlertTriangle, ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, Lock, RefreshCw, ShoppingBag } from 'lucide-react'
 import { useEffect, useMemo, useState, type CSSProperties } from 'react'
-import { getReaderPlatesForWork, type CustomChapterData, type ReaderPlate, type Work } from '../data/demoWorks'
+import { getReaderPlatesForWork, type CustomChapterData, type ReaderPlate, type Work } from '../data/catalogTypes'
 import { formatChapterPrice, uiCopy, type Currency } from '../data/i18n'
-import { fetchSecureChapterPages } from '../lib/n2Api'
+import { fetchSecureChapterPages } from '../lib/afrocomicsApi'
 import type { BackTarget } from '../lib/routing'
 import { isSupabaseConfigured } from '../lib/supabaseClient'
 import type { ReaderPrefs } from '../state/useLibraryState'
@@ -302,9 +302,9 @@ export function ReaderPage({
       {remoteState.loading ? (
         <div className="reader-end-wrap" style={{ paddingTop: 120 }}>
           <section className="reader-end-card">
-            <span className="section-kicker">LECTEUR SÉCURISÉ N2</span>
+            <span className="section-kicker">LECTEUR AFROCOMICS</span>
             <h2>Chargement des planches…</h2>
-            <p>Vérification de vos droits de lecture et signature sécurisée des planches en cours.</p>
+            <p>Préparation sécurisée de votre chapitre en cours.</p>
           </section>
         </div>
       ) : remoteState.error ? (

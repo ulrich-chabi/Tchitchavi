@@ -20,7 +20,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type DragEvent, type FormEvent } from 'react'
 import { StudioWorkHeader } from '../../components/StudioWorkHeader'
-import type { Work } from '../../data/demoWorks'
+import type { Work } from '../../data/catalogTypes'
 import { formatChapterPrice, fromMinorUnit, toMinorUnit, type Currency } from '../../data/i18n'
 import {
   getChapterNotReadyReason,
@@ -333,21 +333,6 @@ export function StudioChapterEditorPage({
     setIsDragging(false)
     if (event.dataTransfer.files?.length) {
       void processChapterFiles(event.dataTransfer.files)
-    }
-  }
-
-  const handleAddSamplePlates = async () => {
-    const now = Date.now()
-    const samples: StudioPlate[] = [
-      { id: `pl-${now}-1`, src: '/artworks/page-niani-01.jpg', name: 'planche-01.jpg', origin: 'preset' },
-      { id: `pl-${now}-2`, src: project.coverImage || '/artworks/cover-niani.jpg', name: 'planche-02.jpg', origin: 'preset' },
-      { id: `pl-${now}-3`, src: '/artworks/cover-kora.jpg', name: 'planche-03.jpg', origin: 'preset' },
-    ]
-    try {
-      await onAddPlates(project.id, chapter.id, samples)
-      setFeedback({ kind: 'ok', text: '3 planches d’essai ajoutées au chapitre.' })
-    } catch (err) {
-      setFeedback({ kind: 'warn', text: err instanceof Error ? err.message : 'Erreur d’ajout.' })
     }
   }
 
@@ -786,14 +771,6 @@ export function StudioChapterEditorPage({
                       }}
                     />
                   </label>
-                  <button
-                    type="button"
-                    className="btn-ghost"
-                    disabled={Boolean(importProgress)}
-                    onClick={() => void handleAddSamplePlates()}
-                  >
-                    + Planches d’essai
-                  </button>
                 </div>
               </div>
 

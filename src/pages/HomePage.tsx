@@ -1,7 +1,7 @@
-import { ArrowRight, BookOpen, Sparkles } from 'lucide-react'
+import { ArrowRight, BookOpen, ShieldCheck, Sparkles } from 'lucide-react'
 import { useState, type CSSProperties } from 'react'
 import { WorkCard } from '../components/WorkCard'
-import type { Creator, Work } from '../data/demoWorks'
+import type { Creator, Work } from '../data/catalogTypes'
 import { formatChapterPrice, uiCopy, type Currency } from '../data/i18n'
 import {
   chapterSalesPath,
@@ -31,12 +31,12 @@ type HomePageProps = {
 }
 
 const GENRE_TILES = [
-  { key: 'Action', color: '#FF5336' },
-  { key: 'Fantasy', color: '#9280FF' },
-  { key: 'Science-fiction', color: '#38BDF8' },
-  { key: 'Aventure', color: '#1ED2A0' },
-  { key: 'Humour', color: '#F5B82E' },
-  { key: 'Romance', color: '#F472B6' },
+  { key: 'Action', color: '#CC361B' },
+  { key: 'Fantasy', color: '#7C6AE6' },
+  { key: 'Science-fiction', color: '#0E8AC0' },
+  { key: 'Aventure', color: '#0F7659' },
+  { key: 'Humour', color: '#C68600' },
+  { key: 'Romance', color: '#C84B85' },
 ]
 
 export function HomePage({
@@ -59,7 +59,8 @@ export function HomePage({
   const spotlightWorks = (featured.length > 0 ? featured : works).slice(0, 5)
 
   const [activeIndex, setActiveIndex] = useState(0)
-  const heroWork = spotlightWorks[activeIndex] ?? works[0]
+  const safeActiveIndex = Math.min(activeIndex, Math.max(0, spotlightWorks.length - 1))
+  const heroWork = spotlightWorks[safeActiveIndex] ?? works[0]
 
   const trendingWorks = works.slice(0, 5)
   const latestWorks = works.slice(5, 11)
@@ -95,8 +96,8 @@ export function HomePage({
 
   return (
     <>
-      {/* 1. EDITORIAL SPOTLIGHT HERO */}
-      {heroWork && (
+      {/* 1. EDITORIAL SPOTLIGHT HERO (OR CLEAN COMMERCIAL LAUNCH HERO WHEN CATALOG IS FRESH) */}
+      {heroWork ? (
         <section
           className="hero-spotlight"
           style={{ '--hero-accent': heroWork.accentHex ?? '#CC361B' } as CSSProperties}
@@ -109,7 +110,6 @@ export function HomePage({
                 <div className="hero-badges">
                   <span className={genreClass(heroWork.genre)}>{heroWork.genre}</span>
                   {heroWork.price <= 0 && <span className="work-card-unlocked-badge">{t.freeBadge}</span>}
-                  {heroWork.is_demo && <span className="demo-stamp">{t.demoTag}</span>}
                 </div>
 
                 <h1 className="hero-title">{heroWork.title}</h1>
@@ -164,31 +164,34 @@ export function HomePage({
                   </a>
                 </div>
 
-                <div className="hero-selector" role="region" aria-label={t.heroSelectSeries}>
-                  <span className="hero-selector-label">
-                    {t.heroSpotlightLabel} · {String(activeIndex + 1).padStart(2, '0')} / {String(spotlightWorks.length).padStart(2, '0')}
-                  </span>
-                  <div className="hero-thumbs">
-                    {spotlightWorks.map((item, idx) => (
-                      <button
-                        key={item.id}
-                        type="button"
-                        className={`hero-thumb ${idx === activeIndex ? 'is-active' : ''}`}
-                        aria-label={item.title}
-                        aria-pressed={idx === activeIndex}
-                        onClick={() => setActiveIndex(idx)}
-                      >
-                        <img
-                          src={item.coverImage}
-                          alt=""
-                          width={132}
-                          height={198}
-                          fetchPriority={idx === activeIndex ? undefined : 'low'}
-                        />
-                      </button>
-                    ))}
+                {spotlightWorks.length > 1 && (
+                  <div className="hero-selector" role="region" aria-label={t.heroSelectSeries}>
+                    <span className="hero-selector-label">
+                      {t.heroSpotlightLabel} · {String(safeActiveIndex + 1).padStart(2, '0')} /{' '}
+                      {String(spotlightWorks.length).padStart(2, '0')}
+                    </span>
+                    <div className="hero-thumbs">
+                      {spotlightWorks.map((item, idx) => (
+                        <button
+                          key={item.id}
+                          type="button"
+                          className={`hero-thumb ${idx === safeActiveIndex ? 'is-active' : ''}`}
+                          aria-label={item.title}
+                          aria-pressed={idx === safeActiveIndex}
+                          onClick={() => setActiveIndex(idx)}
+                        >
+                          <img
+                            src={item.coverImage}
+                            alt=""
+                            width={132}
+                            height={198}
+                            fetchPriority={idx === safeActiveIndex ? undefined : 'low'}
+                          />
+                        </button>
+                      ))}
+                    </div>
                   </div>
-                </div>
+                )}
               </div>
 
               <div className="hero-stage">
@@ -214,10 +217,67 @@ export function HomePage({
                       <span>{heroWork.creator}</span>
                     </div>
                     <span className="hero-cover-index" aria-hidden="true">
-                      N°{String(activeIndex + 1).padStart(2, '0')}
+                      N°{String(safeActiveIndex + 1).padStart(2, '0')}
                     </span>
                   </div>
                 </a>
+              </div>
+            </div>
+          </div>
+        </section>
+      ) : (
+        <section className="hero-spotlight home-launch-hero">
+          <div className="tc-container">
+            <div className="home-launch-grid">
+              <div className="home-launch-copy">
+                <span className="section-kicker">AFROCOMICS · PAR WEB LABEL</span>
+                <h1 className="hero-title">Des récits illustrés originaux, chapitre par chapitre</h1>
+                <p className="hero-synopsis">
+                  Afrocomics ouvre son catalogue aux auteurs et studios indépendants. Publiez dès votre Chapitre 1,
+                  fixez librement votre tarif et partagez votre page de lecture directe auprès de votre audience.
+                </p>
+                <div className="hero-ctas">
+                  <a
+                    href={STUDIO_HOME_PATH}
+                    className="btn-primary"
+                    onClick={(e) => followInternalLink(e, onOpenPublish)}
+                  >
+                    <Sparkles size={17} aria-hidden="true" />
+                    Publier ma première série
+                  </a>
+                  <a
+                    href={STUDIO_RULES_PATH}
+                    className="btn-secondary"
+                    onClick={(e) => followInternalLink(e, onOpenStudioRules)}
+                  >
+                    Comment ça marche
+                    <ArrowRight size={16} aria-hidden="true" />
+                  </a>
+                </div>
+              </div>
+
+              <div className="home-launch-pillars" aria-label="Engagements de la plateforme">
+                <div className="home-launch-pillar">
+                  <BookOpen size={18} aria-hidden="true" />
+                  <div>
+                    <strong>Lecture fluide sur mobile &amp; ordinateur</strong>
+                    <span>Modes défilement continu ou page par page, planches servies dans un lecteur sécurisé.</span>
+                  </div>
+                </div>
+                <div className="home-launch-pillar">
+                  <Sparkles size={18} aria-hidden="true" />
+                  <div>
+                    <strong>Vente directe chapitre par chapitre</strong>
+                    <span>Chaque épisode possède son propre prix libre (F CFA, €, $) et son lien de vente partageable.</span>
+                  </div>
+                </div>
+                <div className="home-launch-pillar">
+                  <ShieldCheck size={18} aria-hidden="true" />
+                  <div>
+                    <strong>Catalogue éditorial contrôlé par Web Label</strong>
+                    <span>Chaque nouvelle série est examinée avant sa première parution pour protéger lecteurs et auteurs.</span>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
@@ -251,7 +311,9 @@ export function HomePage({
                       {tile.key}
                     </span>
                     <span className="format-tile-count">
-                      {count} {count === 1 ? t.creatorWorkSingular : t.creatorWorksPlural}
+                      {count > 0
+                        ? `${count} ${count === 1 ? t.creatorWorkSingular : t.creatorWorksPlural}`
+                        : 'Bientôt disponible'}
                     </span>
                   </div>
                   <ArrowRight size={19} className="format-tile-arrow" aria-hidden="true" />
@@ -262,122 +324,128 @@ export function HomePage({
         </div>
       </section>
 
-      {/* 3. TRENDING TOP 5 */}
-      <section className="tc-section">
-        <div className="tc-container">
-          <div className="section-header">
-            <div>
-              <span className="section-kicker">{t.trendingKicker}</span>
-              <h2>{t.trendingTitle}</h2>
-              <p>{t.trendingSub}</p>
+      {/* 3. TRENDING TOP 5 (RENDERED WHEN PUBLISHED WORKS EXIST) */}
+      {trendingWorks.length > 0 && (
+        <section className="tc-section">
+          <div className="tc-container">
+            <div className="section-header">
+              <div>
+                <span className="section-kicker">{t.trendingKicker}</span>
+                <h2>{t.trendingTitle}</h2>
+                <p>{t.trendingSub}</p>
+              </div>
+              <a
+                className="section-link"
+                href="/decouvrir"
+                onClick={(e) => followInternalLink(e, () => onOpenDiscover())}
+              >
+                {t.seeFullCatalog}
+                <ArrowRight size={16} aria-hidden="true" />
+              </a>
             </div>
-            <a
-              className="section-link"
-              href="/decouvrir"
-              onClick={(e) => followInternalLink(e, () => onOpenDiscover())}
-            >
-              {t.seeFullCatalog}
-              <ArrowRight size={16} aria-hidden="true" />
-            </a>
-          </div>
 
-          <div className="work-grid">
-            {trendingWorks.map((work, idx) => (
-              <WorkCard
-                key={work.id}
-                work={work}
-                rank={idx + 1}
-                unlocked={unlockedIds.includes(work.id)}
-                unlockedChapterIds={unlockedChapterIds}
-                displayCurrency={displayCurrency}
-                eager
-                onOpen={onOpenWork}
-              />
-            ))}
+            <div className="work-grid">
+              {trendingWorks.map((work, idx) => (
+                <WorkCard
+                  key={work.id}
+                  work={work}
+                  rank={idx + 1}
+                  unlocked={unlockedIds.includes(work.id)}
+                  unlockedChapterIds={unlockedChapterIds}
+                  displayCurrency={displayCurrency}
+                  eager
+                  onOpen={onOpenWork}
+                />
+              ))}
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
 
       {/* 4. LATEST ILLUSTRATED RELEASES */}
-      <section className="tc-section tc-section--alt">
-        <div className="tc-container">
-          <div className="section-header">
-            <div>
-              <span className="section-kicker">{t.latestKicker}</span>
-              <h2>{t.latestTitle}</h2>
-              <p>{t.latestSub}</p>
-            </div>
-            <a
-              className="section-link"
-              href="/decouvrir"
-              onClick={(e) => followInternalLink(e, () => onOpenDiscover())}
-            >
-              {t.seeFullCatalog}
-              <ArrowRight size={16} aria-hidden="true" />
-            </a>
-          </div>
-
-          <div className="work-grid work-grid--6">
-            {latestWorks.map((work) => (
-              <WorkCard
-                key={work.id}
-                work={work}
-                unlocked={unlockedIds.includes(work.id)}
-                unlockedChapterIds={unlockedChapterIds}
-                displayCurrency={displayCurrency}
-                eager
-                onOpen={onOpenWork}
-              />
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* 5. CREATORS PREVIEW — compact 3-card doorway to dedicated /createurs page */}
-      <section className="tc-section">
-        <div className="tc-container">
-          <div className="section-header">
-            <div>
-              <span className="section-kicker">{t.creatorsKicker}</span>
-              <h2>{t.creatorsTitle}</h2>
-              <p>{t.creatorsSub}</p>
-            </div>
-            <a
-              className="section-link"
-              href={CREATORS_PATH}
-              onClick={(e) => followInternalLink(e, onOpenCreators)}
-            >
-              {t.seeAllCreators}
-              <ArrowRight size={16} aria-hidden="true" />
-            </a>
-          </div>
-
-          <div className="creator-spotlight-grid">
-            {spotlightCreators.map((creator) => (
+      {latestWorks.length > 0 && (
+        <section className="tc-section tc-section--alt">
+          <div className="tc-container">
+            <div className="section-header">
+              <div>
+                <span className="section-kicker">{t.latestKicker}</span>
+                <h2>{t.latestTitle}</h2>
+                <p>{t.latestSub}</p>
+              </div>
               <a
-                key={creator.id}
-                className="creator-spotlight-card"
-                href={creatorPath(creator.name)}
-                onClick={(e) => followInternalLink(e, () => onOpenCreator(creator.name))}
+                className="section-link"
+                href="/decouvrir"
+                onClick={(e) => followInternalLink(e, () => onOpenDiscover())}
               >
-                <span className="creator-avatar" aria-hidden="true">
-                  <img src={creator.avatarArt} alt="" width={112} height={112} loading="lazy" />
-                </span>
-                <span className="creator-spotlight-copy">
-                  <strong>{creator.name}</strong>
-                  <p className="creator-spotlight-bio">{creator.bio}</p>
-                  <span className="creator-spotlight-count">
-                    {creator.count} {creator.count === 1 ? t.creatorWorkSingular : t.creatorWorksPlural}
-                    <ArrowRight size={14} aria-hidden="true" />
-                  </span>
-                </span>
+                {t.seeFullCatalog}
+                <ArrowRight size={16} aria-hidden="true" />
               </a>
-            ))}
-          </div>
-        </div>
-      </section>
+            </div>
 
-      {/* 6. CREATOR CALLOUT — clean gateway to dedicated /devenir-createur workspace */}
+            <div className="work-grid work-grid--6">
+              {latestWorks.map((work) => (
+                <WorkCard
+                  key={work.id}
+                  work={work}
+                  unlocked={unlockedIds.includes(work.id)}
+                  unlockedChapterIds={unlockedChapterIds}
+                  displayCurrency={displayCurrency}
+                  eager
+                  onOpen={onOpenWork}
+                />
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* 5. CREATORS PREVIEW */}
+      {spotlightCreators.length > 0 && (
+        <section className="tc-section">
+          <div className="tc-container">
+            <div className="section-header">
+              <div>
+                <span className="section-kicker">{t.creatorsKicker}</span>
+                <h2>{t.creatorsTitle}</h2>
+                <p>{t.creatorsSub}</p>
+              </div>
+              <a
+                className="section-link"
+                href={CREATORS_PATH}
+                onClick={(e) => followInternalLink(e, onOpenCreators)}
+              >
+                {t.seeAllCreators}
+                <ArrowRight size={16} aria-hidden="true" />
+              </a>
+            </div>
+
+            <div className="creator-spotlight-grid">
+              {spotlightCreators.map((creator) => (
+                <a
+                  key={creator.id}
+                  className="creator-spotlight-card"
+                  href={creatorPath(creator.name)}
+                  onClick={(e) => followInternalLink(e, () => onOpenCreator(creator.name))}
+                >
+                  <span className="creator-avatar" aria-hidden="true">
+                    <img src={creator.avatarArt} alt="" width={112} height={112} loading="lazy" />
+                  </span>
+                  <span className="creator-spotlight-copy">
+                    <strong>{creator.name}</strong>
+                    <p className="creator-spotlight-bio">{creator.bio}</p>
+                    <span className="creator-spotlight-count">
+                      {creator.count} {creator.count === 1 ? t.creatorWorkSingular : t.creatorWorksPlural}
+                      <ArrowRight size={14} aria-hidden="true" />
+                    </span>
+                  </span>
+                </a>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* 6. CREATOR CALLOUT */}
       <section className="tc-section tc-section--bottom-callout">
         <div className="tc-container">
           <div className="publish-callout">

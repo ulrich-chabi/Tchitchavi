@@ -72,7 +72,7 @@ export const formatWorkPrice = (
   return formatChapterPrice(amountOrEur, sourceCurrency, currency)
 }
 
-/** Accent- and case-insensitive search normalizer (Workflow HBI v2.4) */
+/** Accent- and case-insensitive search normalizer */
 export function normalizeSearchText(value: string): string {
   return value
     .normalize('NFD')
@@ -92,8 +92,6 @@ export const uiCopy = {
   themeToDark: 'Passer au mode sombre',
   openMenu: 'Menu',
   closeMenu: 'Fermer',
-  demoRibbon: 'Produit test N2 · Vente chapitre par chapitre · Backend Supabase temps réel',
-  demoTag: 'Démo',
   heroKicker: 'Édition numérique · Récits illustrés',
   heroReadPreview: 'Lire l’aperçu',
   heroReadNow: 'Lire maintenant',
@@ -104,7 +102,7 @@ export const uiCopy = {
   genresSub: 'Choisissez un univers narratif pour parcourir le catalogue',
   trendingKicker: 'Tendances',
   trendingTitle: 'Les titres du moment',
-  trendingSub: 'Les séries les plus suivies cette semaine',
+  trendingSub: 'Les séries les plus suivies sur Afrocomics',
   latestKicker: 'Nouveautés',
   latestTitle: 'Dernières sorties',
   latestSub: 'Les nouveaux chapitres et séries ajoutés au catalogue',
@@ -163,11 +161,8 @@ export const uiCopy = {
   similarKicker: 'À découvrir aussi',
   similarWorksTitle: 'Dans le même esprit',
   checkoutTitle: 'Acheter ce chapitre',
-  checkoutDemoAlert:
-    'Mode Produit Test N2 (Sandbox) : achat de chapitre enregistré sur Supabase sans débit bancaire réel.',
   checkoutCurrency: 'Devise de règlement',
   checkoutChannel: 'Moyen de paiement',
-  checkoutConfirm: 'Confirmer l’achat (test N2)',
   checkoutCancel: 'Annuler',
   readerBack: 'Retour',
   readerModeScroll: 'Défilement',
@@ -181,8 +176,8 @@ export const uiCopy = {
   readerEndUnlockedBody: 'Vous avez atteint la dernière planche disponible pour cette série.',
   libraryTitle: 'Ma Bibliothèque',
   librarySub: 'Retrouvez vos lectures en cours, vos chapitres achetés, vos favoris et vos créateurs suivis.',
-  libraryDemoNotice:
-    'Connectez-vous sur votre compte Afrocomics pour synchroniser vos chapitres achetés, lectures et favoris sur tous vos appareils.',
+  libraryAccountNotice:
+    'Connectez-vous à votre compte Afrocomics pour synchroniser vos chapitres achetés, vos lectures et vos favoris sur tous vos appareils.',
   libraryTabContinue: 'En cours',
   libraryTabUnlocked: 'Achetés',
   libraryTabFavorites: 'Favoris',
@@ -196,18 +191,18 @@ export const uiCopy = {
   creatorFollow: 'Suivre',
   creatorFollowing: 'Suivi',
   creatorWorksHeading: 'Séries publiées',
-  footerTagline: 'Plateforme éditoriale dédiée aux récits illustrés et créations vérifiées, vendus chapitre par chapitre.',
+  footerTagline: 'Plateforme d’édition et de lecture de récits illustrés chapitre par chapitre.',
   footerExplore: 'Navigation',
-  footerInfo: 'Informations',
-  footerTerms: 'Conditions d’utilisation',
-  footerRefunds: 'Achats & remboursements',
+  footerInfo: 'Informations légales',
+  footerLegal: 'Mentions légales',
+  footerTerms: 'Conditions d’utilisation (CGU)',
+  footerRefunds: 'Vente & remboursements (CGV)',
   footerPrivacy: 'Données & confidentialité',
   footerCookies: 'Cookies & stockage local',
   footerContent: 'Règles de contenu',
   footerCopyright: 'Droits d’auteur',
-  footerCreatorGuide: 'Guide créateurs',
-  footerOperatorNote:
-    'Afrocomics est une plateforme éditée par Web Label · Produit Test N2 (mentions légales définitives validées avant ouverture commerciale).',
+  footerCreatorGuide: 'Conditions créateurs',
+  footerOperatorNote: 'Afrocomics est une plateforme d’édition numérique exploitée par Web Label.',
   notFoundKicker: '404',
   notFoundTitle: 'Page introuvable',
   notFoundBody: 'Cette page n’existe pas ou a été déplacée.',

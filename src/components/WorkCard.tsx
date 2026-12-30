@@ -1,5 +1,5 @@
 import { BookOpen, CheckCircle2 } from 'lucide-react'
-import type { Work } from '../data/demoWorks'
+import type { Work } from '../data/catalogTypes'
 import { formatChapterPrice, uiCopy, type Currency } from '../data/i18n'
 import { followInternalLink, genreClass, workPath } from '../lib/routing'
 
@@ -90,9 +90,7 @@ export function WorkCard({
             </span>
           ) : isFree ? (
             <span className="work-card-unlocked-badge">{t.freeBadge}</span>
-          ) : (
-            work.is_demo && <span className="demo-stamp">{t.demoTag}</span>
-          )}
+          ) : null}
         </div>
 
         {typeof rank === 'number' && (

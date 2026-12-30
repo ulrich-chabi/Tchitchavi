@@ -1,6 +1,6 @@
 import { ArrowRight, BookOpen, Eye, FileText, FolderPlus, Layers, LogIn, Plus, ShieldCheck } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import type { Work } from '../../data/demoWorks'
+import type { Work } from '../../data/catalogTypes'
 import {
   formatWorkChaptersPriceSummary,
   studioProjectToWork,
@@ -153,7 +153,7 @@ export function StudioDashboardPage({
             </div>
           ) : studioLoading ? (
             <div className="panel-card studio-empty-card">
-              <p style={{ margin: 0 }}>Chargement de vos séries depuis Supabase…</p>
+              <p style={{ margin: 0 }}>Chargement de vos séries…</p>
             </div>
           ) : (
             <>
