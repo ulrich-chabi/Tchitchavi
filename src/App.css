@@ -2796,26 +2796,6 @@ dialog.tc-dialog[open]::backdrop {
   color: var(--ink);
 }
 
-.detail-stat-item--verified,
-.detail-stat-item--verified strong {
-  border-color: rgba(30, 210, 160, 0.32);
-  color: #8ff2d4;
-}
-
-.detail-stat-item--verified svg {
-  color: #1ed2a0;
-}
-
-.theme-light .detail-stat-item--verified,
-.theme-light .detail-stat-item--verified strong {
-  border-color: rgba(11, 122, 92, 0.28);
-  color: #0b7a5c;
-}
-
-.theme-light .detail-stat-item--verified svg {
-  color: #0b7a5c;
-}
-
 .detail-stat-item--sub,
 .detail-stat-item--sub strong {
   border-color: rgba(245, 184, 46, 0.36);

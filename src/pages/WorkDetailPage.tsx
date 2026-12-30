@@ -7,7 +7,6 @@ import {
   Heart,
   Layers,
   Lock,
-  ShieldCheck,
   ShoppingBag,
 } from 'lucide-react'
 import { useState, type CSSProperties } from 'react'
@@ -172,12 +171,6 @@ export function WorkDetailPage({
                   <BookOpen size={14} aria-hidden="true" />
                   <strong>{work.pages}</strong> {t.pagesWord}
                 </span>
-                {work.verifiedByWebLabel && (
-                  <span className="detail-stat-item detail-stat-item--verified">
-                    <ShieldCheck size={14} aria-hidden="true" />
-                    <strong>{t.workVerifiedLabel}</strong>
-                  </span>
-                )}
               </div>
 
               {/* Action Panel — 100 % Chapter-by-Chapter */}

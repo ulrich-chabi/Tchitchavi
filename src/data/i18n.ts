@@ -196,7 +196,6 @@ export const uiCopy = {
   creatorFollow: 'Suivre',
   creatorFollowing: 'Suivi',
   creatorWorksHeading: 'Séries publiées',
-  workVerifiedLabel: 'Vérifié par Web Label',
   footerTagline: 'Plateforme éditoriale dédiée aux récits illustrés et créations vérifiées, vendus chapitre par chapitre.',
   footerExplore: 'Navigation',
   footerInfo: 'Informations',

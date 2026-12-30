@@ -7,7 +7,6 @@ import {
   Eye,
   Layers,
   Lock,
-  ShieldCheck,
   ShoppingBag,
 } from 'lucide-react'
 import { useState, type CSSProperties } from 'react'
@@ -164,12 +163,6 @@ export function ChapterSalesPage({
                   <Layers size={14} aria-hidden="true" />
                   <strong>{priceLabel}</strong>
                 </span>
-                {work.verifiedByWebLabel && (
-                  <span className="detail-stat-item detail-stat-item--verified">
-                    <ShieldCheck size={14} aria-hidden="true" />
-                    <strong>{t.workVerifiedLabel}</strong>
-                  </span>
-                )}
               </div>
 
               <div className="detail-action-panel">
