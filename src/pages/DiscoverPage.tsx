@@ -19,7 +19,7 @@ type PriceFilter = 'all' | 'free' | 'paid-asc' | 'paid-desc'
 type SortMode = 'popular' | 'newest' | 'alpha'
 
 function readDiscoverInitial(fallbackGenre: string) {
-  const params = new URLSearchParams(window.location.search)
+  const params = new URLSearchParams(typeof window !== 'undefined' ? window.location.search : '')
   const rawPrice = params.get('prix')
   const rawSort = params.get('tri')
   return {
@@ -202,10 +202,10 @@ export function DiscoverPage({
 
         {works.length === 0 ? (
           <div className="empty-card">
-            <h2>Le catalogue s’ouvre bientôt</h2>
+            <h2>Les premières séries arrivent bientôt</h2>
             <p>
-              Les premières séries créateurs sont en préparation. Vous êtes auteur ou illustrateur ? Publiez votre
-              Chapitre 1 dès maintenant sur Afrocomics.
+              Le catalogue public accueille ses premiers auteurs. Vous dessinez une bande dessinée ? Importez votre
+              Chapitre 1 et partagez votre premier lien de vente dès aujourd’hui.
             </p>
             <a
               href={STUDIO_HOME_PATH}
@@ -213,7 +213,7 @@ export function DiscoverPage({
               onClick={(e) => followInternalLink(e, onOpenPublish)}
             >
               <Sparkles size={16} aria-hidden="true" />
-              {t.navPublish}
+              Créer ma première série
             </a>
           </div>
         ) : filtered.length === 0 ? (

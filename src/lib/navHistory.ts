@@ -9,6 +9,7 @@ type NavSnapshot = {
   cursor: number
 }
 
+const SERVER_SNAPSHOT: NavSnapshot = { stack: [], cursor: 0 }
 let snapshot: NavSnapshot = { stack: [], cursor: 0 }
 const listeners = new Set<() => void>()
 
@@ -17,6 +18,7 @@ function emit() {
 }
 
 export function currentLocationUrl(): string {
+  if (typeof window === 'undefined') return '/'
   return (window.location.pathname || '/') + window.location.search
 }
 
@@ -40,6 +42,10 @@ export function subscribeNavHistory(listener: () => void): () => void {
 
 export function getNavHistorySnapshot(): NavSnapshot {
   return snapshot
+}
+
+export function getNavHistoryServerSnapshot(): NavSnapshot {
+  return SERVER_SNAPSHOT
 }
 
 export function pushNavHistory(nextUrl: string, nextLabel: string): boolean {

@@ -82,7 +82,7 @@ export function StudioReadinessBar({
                 : project.status === 'rejected'
                   ? 'Corrections demandées'
                   : isApproved
-                    ? 'Approuvée — prête à republier'
+                    ? 'Approuvée · prête à republier'
                     : 'Contrôle qualité unique'}
             </span>
           </span>

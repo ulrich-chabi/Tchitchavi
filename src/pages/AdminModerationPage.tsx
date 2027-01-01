@@ -784,7 +784,7 @@ export function AdminModerationPage({
                                 ref={noteInputRef}
                                 id={`review-note-${selectedItem.id}`}
                                 rows={3}
-                                placeholder="Ex. Planches nettes et cohérentes — validée pour publication."
+                                placeholder="Ex. Planches nettes et cohérentes, validée pour publication."
                                 value={selectedNote}
                                 onChange={(e) =>
                                   setNotes((prev) => ({ ...prev, [selectedItem.id]: e.target.value }))

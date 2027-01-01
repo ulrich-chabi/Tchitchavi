@@ -65,6 +65,7 @@ const defaultGuestState: GuestLibrary = {
 }
 
 function loadGuestState(): GuestLibrary {
+  if (typeof window === 'undefined') return defaultGuestState
   try {
     for (const key of OBSOLETE_KEYS) {
       window.localStorage.removeItem(key)
@@ -93,10 +94,14 @@ export function useLibraryState() {
 
   const [catalogWorks, setCatalogWorks] = useState<Work[]>([])
   const [catalogCreators, setCatalogCreators] = useState<Creator[]>([])
-  const [catalogLoading, setCatalogLoading] = useState<boolean>(isSupabaseConfigured)
+  const [catalogLoading, setCatalogLoading] = useState<boolean>(
+    typeof window !== 'undefined' && isSupabaseConfigured,
+  )
   const [catalogError, setCatalogError] = useState<string | null>(null)
 
-  const [authReady, setAuthReady] = useState<boolean>(!isSupabaseConfigured)
+  const [authReady, setAuthReady] = useState<boolean>(
+    typeof window === 'undefined' || !isSupabaseConfigured,
+  )
   const [user, setUser] = useState<User | null>(null)
   const [profile, setProfile] = useState<UserProfile | null>(null)
 

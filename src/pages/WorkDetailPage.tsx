@@ -81,7 +81,7 @@ export function WorkDetailPage({
           return {
             id: `${work.id}-ch-${num}`,
             chapterNumber: num,
-            title: num === 1 ? 'Chapitre 1 — Ouverture' : `Chapitre ${num}`,
+            title: num === 1 ? 'Chapitre 1 : Ouverture' : `Chapitre ${num}`,
             isFree,
             priceAmount: isFree ? 0 : work.startingPriceAmount ?? work.price,
             priceCurrency: work.startingPriceCurrency ?? 'XOF',
@@ -312,7 +312,7 @@ export function WorkDetailPage({
                         <button
                           type="button"
                           className="btn-secondary chapter-action-btn"
-                          aria-label={`Lire le chapitre ${ch.chapterNumber} — ${ch.title}`}
+                          aria-label={`Lire le chapitre ${ch.chapterNumber} : ${ch.title}`}
                           onClick={() => onOpenReader(work, 1, idx)}
                         >
                           {t.readNow}

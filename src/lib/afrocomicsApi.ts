@@ -780,7 +780,7 @@ export async function createRemoteStudioProject(
     .insert({
       work_id: work.id,
       chapter_number: 1,
-      title: 'Chapitre 1 — Ouverture',
+      title: 'Chapitre 1 : Ouverture',
       summary: '',
       status: 'draft',
       is_free: true,
@@ -813,7 +813,7 @@ export async function createRemoteStudioProject(
       {
         id: ch.id,
         chapterNumber: 1,
-        title: 'Chapitre 1 — Ouverture',
+        title: 'Chapitre 1 : Ouverture',
         summary: '',
         status: 'draft',
         isFree: true,

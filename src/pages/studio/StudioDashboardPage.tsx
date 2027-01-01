@@ -94,8 +94,8 @@ export function StudioDashboardPage({
               <span className="section-kicker">ESPACE CRÉATEUR · VENTE PAR CHAPITRE</span>
               <h1>Mes séries</h1>
               <p>
-                Lancez dès votre Chapitre 1, fixez librement le prix de chaque épisode (F CFA, € ou $) et récupérez un
-                lien de vente partageable pour vos réseaux et publicités.
+                Importez vos images ou votre PDF, fixez le prix de chaque chapitre en F CFA, € ou $, puis partagez un
+                lien de vente direct lisible sur téléphone sans PDF téléchargeable.
               </p>
             </div>
 
@@ -106,7 +106,7 @@ export function StudioDashboardPage({
                 onClick={(e) => followInternalLink(e, onOpenRules)}
               >
                 <ShieldCheck size={16} aria-hidden="true" />
-                Comment ça marche
+                Guide créateurs
               </a>
               {(!isSupabaseConfigured || isSignedIn) && (
                 <button type="button" className="btn-primary" disabled={creating} onClick={() => void handleCreate()}>
@@ -137,10 +137,10 @@ export function StudioDashboardPage({
           {isSupabaseConfigured && !isSignedIn ? (
             <div className="panel-card studio-empty-card">
               <LogIn size={28} style={{ color: 'var(--accent)' }} aria-hidden="true" />
-              <h2>Connectez-vous pour ouvrir votre Espace Créateur</h2>
+              <h2>Connectez-vous pour ouvrir votre espace créateur</h2>
               <p>
-                Publiez vos chapitres (images ou PDF), fixez vos propres prix en F CFA, € ou $, et générez vos liens de
-                vente directs en temps réel.
+                Importez vos planches en images ou PDF, décidez du prix de chaque chapitre en F CFA, € ou $ et récupérez
+                vos liens de vente dès la première validation.
               </p>
               <a
                 href={ACCOUNT_PATH}

@@ -112,6 +112,8 @@ test('N3 HTTP security headers, CSP, robots.txt, and SPA rewrites are configured
     read('index.html'),
   ])
   assert.match(vercel, /"rewrites"/)
+  assert.match(vercel, /"cleanUrls":\s*true/)
+  assert.match(vercel, /"trailingSlash":\s*false/)
   assert.match(vercel, /Strict-Transport-Security/)
   assert.match(vercel, /Content-Security-Policy/)
   assert.match(vercel, /X-Frame-Options/)
@@ -121,8 +123,115 @@ test('N3 HTTP security headers, CSP, robots.txt, and SPA rewrites are configured
   assert.match(cloudflare, /^\/\*\s+\/index\.html\s+200/m)
   assert.match(robots, /Disallow:\s*\/admin/)
   assert.match(robots, /Disallow:\s*\/compte/)
-  assert.match(indexHtml, /application\/ld\+json/)
+  assert.match(robots, /Allow:\s*\/devenir-createur\/regles/)
+  assert.match(robots, /User-agent:\s*OAI-SearchBot/)
+  assert.match(robots, /User-agent:\s*PerplexityBot/)
+  assert.match(robots, /User-agent:\s*Claude-SearchBot/)
+  assert.match(robots, /User-agent:\s*GPTBot[\s\S]*?Disallow:\s*\//)
+  assert.match(robots, /User-agent:\s*Google-Extended[\s\S]*?Disallow:\s*\//)
+  assert.match(indexHtml, /<!--afrocomics-head-->/)
+  assert.match(indexHtml, /<!--afrocomics-ssr-->/)
   assert.doesNotMatch(indexHtml, /noindex/i)
+})
+
+test('v2.5 copywriting, CRO, SSG prerender, CWV, OWASP 2025 double rate limit, 12px floor, and consent-gated analytics hold', async () => {
+  const [
+    marketing,
+    home,
+    rules,
+    sales,
+    studioDash,
+    i18n,
+    seoRoutes,
+    prerender,
+    entryServer,
+    routeChunks,
+    analytics,
+    swJs,
+    css,
+    checkoutFn,
+    pagesFn,
+    adminFn,
+  ] = await Promise.all([
+    read('src/data/marketingContent.ts'),
+    read('src/pages/HomePage.tsx'),
+    read('src/pages/studio/StudioRulesPage.tsx'),
+    read('src/pages/ChapterSalesPage.tsx'),
+    read('src/pages/studio/StudioDashboardPage.tsx'),
+    read('src/data/i18n.ts'),
+    read('src/config/seoRoutes.ts'),
+    read('scripts/prerender.mjs'),
+    read('src/entry-server.ts'),
+    read('src/lib/routeChunks.ts'),
+    read('src/lib/analytics.ts'),
+    read('public/sw.js'),
+    read('src/App.css'),
+    read('supabase/functions/create-chapter-checkout/index.ts'),
+    read('supabase/functions/get-chapter-pages/index.ts'),
+    read('supabase/functions/admin-review-work/index.ts'),
+  ])
+
+  // 1. Copywriting & Anti-AI-Slop (07_)
+  const marketingCorpus = [marketing, home, rules, sales, studioDash, i18n, seoRoutes].join('\n')
+  assert.doesNotMatch(
+    marketingCorpus,
+    /\b(fluide|seamless|propulser|révolutionner|Comment ça marche|En savoir plus)\b/i,
+    'marketing & UI copy must stay free of blacklisted AI clichés and vague CTAs',
+  )
+  assert.doesNotMatch(marketing, /—/, 'marketingContent.ts must not use em-dashes in copy')
+  assert.doesNotMatch(seoRoutes, /—/, 'seoRoutes.ts titles/descriptions must not use em-dashes')
+  assert.match(marketing, /Vendez votre BD chapitre par chapitre, lue directement sur le site/)
+  assert.match(home, /HOME_FAQ_ITEMS/)
+  assert.match(home, /hero-reassurance/)
+  assert.match(sales, /CHAPTER_SALES_REASSURANCE/)
+  assert.match(rules, /CREATOR_RULES_FAQ/)
+
+  // 2. SSG Prerender & AEO/GEO (CAP_CONTENU_SEO_GEO_CMS)
+  assert.match(seoRoutes, /'@type': 'FAQPage'/)
+  assert.match(seoRoutes, /'@type': 'Organization'/)
+  assert.match(seoRoutes, /'@type': 'WebSite'/)
+  assert.match(seoRoutes, /'@type': 'BreadcrumbList'/)
+  assert.match(prerender, /sitemap\.xml/)
+  assert.match(prerender, /rel="canonical"/)
+  assert.match(prerender, /data-prerender-path=/)
+  assert.match(entryServer, /renderToString/)
+  for (const descMatch of seoRoutes.matchAll(/description:\s*\n?\s*'([^']+)'/g)) {
+    assert.ok(descMatch[1].length <= 158, `SEO meta description too long (${descMatch[1].length}c): ${descMatch[1]}`)
+  }
+
+  // 3. Performance CWV & 12px Typo Floor (09_ + 03_)
+  assert.match(routeChunks, /lazy\(/)
+  assert.match(routeChunks, /preloadPrerenderedRoute/)
+  assert.match(css, /\.tc-section--deferred\s*\{[^}]*content-visibility:\s*auto/)
+  assert.match(css, /contain-intrinsic-size:/)
+  assert.match(css, /max-width:\s*65ch/)
+  assert.match(swJs, /afrocomics-shell-v3/)
+  assert.match(swJs, /cache\.put\(request,\s*copy\)/)
+  const sub12Matches = [...css.matchAll(/font-size:\s*([0-9]+(?:\.[0-9]+)?)px/g)].filter(
+    (m) => Number(m[1]) < 12,
+  )
+  assert.deepEqual(sub12Matches.map((m) => m[0]), [], 'App.css must not contain any font-size below the 12px floor')
+
+  // 4. OWASP 2025 Double Rate Limiting & Strict UUID Validation (06_)
+  for (const [name, fnCode] of [
+    ['create-chapter-checkout', checkoutFn],
+    ['get-chapter-pages', pagesFn],
+    ['admin-review-work', adminFn],
+  ]) {
+    assert.match(fnCode, /UUID_PATTERN/, `${name} must enforce strict UUID regex`)
+    assert.match(fnCode, /extractClientIp/, `${name} must extract client IP for double rate limiting`)
+    assert.match(fnCode, /:ip:\$\{clientIp\}/, `${name} must rate-limit by hashed client IP`)
+    assert.match(fnCode, /:user:\$\{/, `${name} must rate-limit by hashed user ID`)
+  }
+
+  // 5. Privacy-First Analytics & AI Traffic (CAP_ANALYTICS_TRACKING_AB)
+  assert.match(analytics, /if \(!hasAnalyticsConsent\(\)\) return/)
+  assert.match(analytics, /EVENT_NAME_PATTERN/)
+  assert.match(analytics, /chatgpt\.com/)
+  assert.match(analytics, /perplexity\.ai/)
+  assert.match(analytics, /claude\.ai/)
+  assert.match(analytics, /ai_traffic/)
+  assert.match(analytics, /fetchLater/)
 })
 
 test('complete 8-page Web Label legal suite and primary navigation use addressable links', async () => {

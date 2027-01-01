@@ -30,8 +30,19 @@ function extractBearerToken(req: Request): string | null {
   return token
 }
 
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const VALID_CURRENCIES = new Set(['XOF', 'EUR', 'USD'])
 const VALID_METHODS = new Set(['card', 'paypal', 'apple', 'google'])
+
+function extractClientIp(req: Request): string {
+  const cfIp = req.headers.get('cf-connecting-ip')?.trim()
+  if (cfIp) return cfIp.slice(0, 128)
+  const realIp = req.headers.get('x-real-ip')?.trim()
+  if (realIp) return realIp.slice(0, 128)
+  const forwarded = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim()
+  if (forwarded) return forwarded.slice(0, 128)
+  return 'unknown'
+}
 
 function convertMinorAmount(amount: number, fromCurrency: string, toCurrency: string): number {
   if (amount <= 0) return 0
@@ -75,14 +86,25 @@ Deno.serve(async (req: Request) => {
     }
     const userId = userData.user.id
 
-    // Rate limit checkout attempts (20 req/min per user — P10)
-    const rateKey = await sha256Hex(`checkout:${userId}`)
-    const { data: withinLimit } = await admin.schema('private').rpc('consume_edge_rate_limit', {
-      p_key_hash: rateKey,
-      p_limit: 20,
-      p_window_seconds: 60,
-    })
-    if (withinLimit === false) {
+    // Double rate limit checkout attempts: User ID (20/min) + Client IP (30/min) — OWASP 2025 / P10
+    const clientIp = extractClientIp(req)
+    const [userRateKey, ipRateKey] = await Promise.all([
+      sha256Hex(`checkout:user:${userId}`),
+      sha256Hex(`checkout:ip:${clientIp}`),
+    ])
+    const [{ data: withinUserLimit }, { data: withinIpLimit }] = await Promise.all([
+      admin.schema('private').rpc('consume_edge_rate_limit', {
+        p_key_hash: userRateKey,
+        p_limit: 20,
+        p_window_seconds: 60,
+      }),
+      admin.schema('private').rpc('consume_edge_rate_limit', {
+        p_key_hash: ipRateKey,
+        p_limit: 30,
+        p_window_seconds: 60,
+      }),
+    ])
+    if (withinUserLimit === false || withinIpLimit === false) {
       return jsonResponse({ error: 'Trop de tentatives. Patientez quelques instants.' }, 429)
     }
 
@@ -98,8 +120,8 @@ Deno.serve(async (req: Request) => {
     const workId = typeof body?.work_id === 'string' ? body.work_id.trim() : ''
     const chapterId = typeof body?.chapter_id === 'string' ? body.chapter_id.trim() : ''
 
-    if (!workId || !chapterId) {
-      return jsonResponse({ error: 'Série ou chapitre non spécifié.' }, 400)
+    if (!UUID_PATTERN.test(workId) || !UUID_PATTERN.test(chapterId)) {
+      return jsonResponse({ error: 'Identifiant de série ou de chapitre invalide.' }, 400)
     }
 
     if (body?.waive_withdrawal !== true) {
@@ -198,7 +220,12 @@ Deno.serve(async (req: Request) => {
     if (provider === 'stripe') {
       const origin = (Deno.env.get('PUBLIC_SITE_URL') ?? 'https://tchitchavi.vercel.app').replace(/\/+$/, '')
       const safeReturn =
-        typeof body?.return_url === 'string' && body.return_url.startsWith('/') ? body.return_url : `/lire/${workId}`
+        typeof body?.return_url === 'string' &&
+        body.return_url.startsWith('/') &&
+        !body.return_url.startsWith('//') &&
+        body.return_url.length <= 240
+          ? body.return_url
+          : `/lire/${workId}`
 
       const form = new URLSearchParams()
       form.set('mode', 'payment')

@@ -90,7 +90,11 @@ export function StudioWorkHeader({
                   </a>
                 </li>
                 <li>
-                  <a href={window.location.pathname} aria-current="page" onClick={(e) => e.preventDefault()}>
+                  <a
+                    href={typeof window !== 'undefined' ? window.location.pathname : '#'}
+                    aria-current="page"
+                    onClick={(e) => e.preventDefault()}
+                  >
                     {chapterTitle}
                   </a>
                 </li>

@@ -1,8 +1,10 @@
-import { ArrowRight, BookOpen, ShieldCheck, Sparkles } from 'lucide-react'
+import { ArrowRight, BookOpen, ChevronRight, Link2, ShieldCheck, Sparkles } from 'lucide-react'
 import { useState, type CSSProperties } from 'react'
 import { WorkCard } from '../components/WorkCard'
 import type { Creator, Work } from '../data/catalogTypes'
 import { formatChapterPrice, uiCopy, type Currency } from '../data/i18n'
+import { HOME_FAQ_ITEMS, HOME_LAUNCH_COPY } from '../data/marketingContent'
+import { trackEvent } from '../lib/analytics'
 import {
   chapterSalesPath,
   creatorPath,
@@ -230,12 +232,9 @@ export function HomePage({
           <div className="tc-container">
             <div className="home-launch-grid">
               <div className="home-launch-copy">
-                <span className="section-kicker">AFROCOMICS · PAR WEB LABEL</span>
-                <h1 className="hero-title">Des récits illustrés originaux, chapitre par chapitre</h1>
-                <p className="hero-synopsis">
-                  Afrocomics ouvre son catalogue aux auteurs et studios indépendants. Publiez dès votre Chapitre 1,
-                  fixez librement votre tarif et partagez votre page de lecture directe auprès de votre audience.
-                </p>
+                <span className="section-kicker">{HOME_LAUNCH_COPY.eyebrow}</span>
+                <h1 className="hero-title">{HOME_LAUNCH_COPY.headline}</h1>
+                <p className="hero-synopsis">{HOME_LAUNCH_COPY.subheadline}</p>
                 <div className="hero-ctas">
                   <a
                     href={STUDIO_HOME_PATH}
@@ -243,39 +242,40 @@ export function HomePage({
                     onClick={(e) => followInternalLink(e, onOpenPublish)}
                   >
                     <Sparkles size={17} aria-hidden="true" />
-                    Publier ma première série
+                    {HOME_LAUNCH_COPY.primaryCta}
                   </a>
                   <a
                     href={STUDIO_RULES_PATH}
                     className="btn-secondary"
                     onClick={(e) => followInternalLink(e, onOpenStudioRules)}
                   >
-                    Comment ça marche
+                    {HOME_LAUNCH_COPY.secondaryCta}
                     <ArrowRight size={16} aria-hidden="true" />
                   </a>
                 </div>
+                <p className="hero-reassurance">{HOME_LAUNCH_COPY.reassurance}</p>
               </div>
 
-              <div className="home-launch-pillars" aria-label="Engagements de la plateforme">
+              <div className="home-launch-pillars" aria-label="Fonctionnement de la vente par chapitre">
                 <div className="home-launch-pillar">
-                  <BookOpen size={18} aria-hidden="true" />
+                  <Link2 size={18} aria-hidden="true" />
                   <div>
-                    <strong>Lecture fluide sur mobile &amp; ordinateur</strong>
-                    <span>Modes défilement continu ou page par page, planches servies dans un lecteur sécurisé.</span>
+                    <strong>{HOME_LAUNCH_COPY.pillars[0].title}</strong>
+                    <span>{HOME_LAUNCH_COPY.pillars[0].body}</span>
                   </div>
                 </div>
                 <div className="home-launch-pillar">
-                  <Sparkles size={18} aria-hidden="true" />
+                  <BookOpen size={18} aria-hidden="true" />
                   <div>
-                    <strong>Vente directe chapitre par chapitre</strong>
-                    <span>Chaque épisode possède son propre prix libre (F CFA, €, $) et son lien de vente partageable.</span>
+                    <strong>{HOME_LAUNCH_COPY.pillars[1].title}</strong>
+                    <span>{HOME_LAUNCH_COPY.pillars[1].body}</span>
                   </div>
                 </div>
                 <div className="home-launch-pillar">
                   <ShieldCheck size={18} aria-hidden="true" />
                   <div>
-                    <strong>Catalogue éditorial contrôlé par Web Label</strong>
-                    <span>Chaque nouvelle série est examinée avant sa première parution pour protéger lecteurs et auteurs.</span>
+                    <strong>{HOME_LAUNCH_COPY.pillars[2].title}</strong>
+                    <span>{HOME_LAUNCH_COPY.pillars[2].body}</span>
                   </div>
                 </div>
               </div>
@@ -445,8 +445,43 @@ export function HomePage({
         </section>
       )}
 
-      {/* 6. CREATOR CALLOUT */}
-      <section className="tc-section tc-section--bottom-callout">
+      {/* 6. BLUF FAQ (COLD-TRAFFIC OBJECTIONS & AEO/GEO) */}
+      <section className="tc-section tc-section--alt tc-section--deferred" aria-labelledby="home-faq-heading">
+        <div className="tc-container">
+          <div className="section-header" style={{ marginBottom: 24 }}>
+            <div>
+              <span className="section-kicker">{HOME_LAUNCH_COPY.faqKicker}</span>
+              <h2 id="home-faq-heading">{HOME_LAUNCH_COPY.faqTitle}</h2>
+              <p>{HOME_LAUNCH_COPY.faqSub}</p>
+            </div>
+          </div>
+
+          <div className="faq-accordion">
+            {HOME_FAQ_ITEMS.map((item) => (
+              <details
+                key={item.id}
+                className="faq-item"
+                onToggle={(e) => {
+                  if (e.currentTarget.open) {
+                    trackEvent('faq_toggle', { faq_id: item.id, page: 'home' })
+                  }
+                }}
+              >
+                <summary className="faq-summary">
+                  <ChevronRight size={17} className="faq-chevron" aria-hidden="true" />
+                  <span>{item.question}</span>
+                </summary>
+                <div className="faq-answer">
+                  <p>{item.answer}</p>
+                </div>
+              </details>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* 7. CREATOR CALLOUT */}
+      <section className="tc-section tc-section--bottom-callout tc-section--deferred">
         <div className="tc-container">
           <div className="publish-callout">
             <div className="publish-callout-top">
@@ -469,7 +504,7 @@ export function HomePage({
                   className="btn-secondary"
                   onClick={(e) => followInternalLink(e, onOpenStudioRules)}
                 >
-                  Comment ça marche
+                  Lire le guide créateurs
                   <ArrowRight size={15} aria-hidden="true" />
                 </a>
               </div>

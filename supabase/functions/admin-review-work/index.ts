@@ -14,6 +14,26 @@ function jsonResponse(payload: unknown, status = 200) {
   })
 }
 
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+async function sha256Hex(value: string): Promise<string> {
+  const bytes = new TextEncoder().encode(value)
+  const digest = await crypto.subtle.digest('SHA-256', bytes)
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('')
+}
+
+function extractClientIp(req: Request): string {
+  const cfIp = req.headers.get('cf-connecting-ip')?.trim()
+  if (cfIp) return cfIp.slice(0, 128)
+  const realIp = req.headers.get('x-real-ip')?.trim()
+  if (realIp) return realIp.slice(0, 128)
+  const forwarded = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim()
+  if (forwarded) return forwarded.slice(0, 128)
+  return 'unknown'
+}
+
 function extractBearerToken(req: Request): string | null {
   const auth = req.headers.get('Authorization') ?? ''
   if (!auth.toLowerCase().startsWith('bearer ')) return null
@@ -62,6 +82,28 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ error: 'Accès réservé à l’équipe de validation Web Label.' }, 403)
     }
 
+    // Double rate limit admin moderation decisions: User ID (30/min) + Client IP (40/min) — OWASP 2025 / P10
+    const clientIp = extractClientIp(req)
+    const [userRateKey, ipRateKey] = await Promise.all([
+      sha256Hex(`admin-review:user:${userData.user.id}`),
+      sha256Hex(`admin-review:ip:${clientIp}`),
+    ])
+    const [{ data: withinUserLimit }, { data: withinIpLimit }] = await Promise.all([
+      admin.schema('private').rpc('consume_edge_rate_limit', {
+        p_key_hash: userRateKey,
+        p_limit: 30,
+        p_window_seconds: 60,
+      }),
+      admin.schema('private').rpc('consume_edge_rate_limit', {
+        p_key_hash: ipRateKey,
+        p_limit: 40,
+        p_window_seconds: 60,
+      }),
+    ])
+    if (withinUserLimit === false || withinIpLimit === false) {
+      return jsonResponse({ error: 'Trop de requêtes de modération. Patientez quelques instants.' }, 429)
+    }
+
     const body = (await req.json().catch(() => null)) as {
       work_id?: string
       decision?: 'approve' | 'reject'
@@ -72,7 +114,7 @@ Deno.serve(async (req: Request) => {
     const decision = body?.decision
     const reviewNote = typeof body?.review_note === 'string' ? body.review_note.trim().slice(0, 1000) : ''
 
-    if (!workId || (decision !== 'approve' && decision !== 'reject')) {
+    if (!UUID_PATTERN.test(workId) || (decision !== 'approve' && decision !== 'reject')) {
       return jsonResponse({ error: 'Paramètres de validation invalides.' }, 400)
     }
 

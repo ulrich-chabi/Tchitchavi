@@ -163,10 +163,10 @@ export function CheckoutModal({
           <div className="tc-dialog-summary">
             <div style={{ minWidth: 0 }}>
               <strong style={{ display: 'block', fontSize: 16 }}>
-                CH.{String(target.chapter.chapterNumber).padStart(2, '0')} — {target.chapter.title}
+                CH.{String(target.chapter.chapterNumber).padStart(2, '0')} · {target.chapter.title}
               </strong>
               <span style={{ fontSize: 13, color: 'var(--ink-soft)' }}>
-                {target.work.title} · {target.work.creator} · Accès personnel permanent
+                {target.work.title} · {target.work.creator} · Accès permanent dans votre navigateur
               </span>
             </div>
             <span className="tc-dialog-price">
@@ -246,6 +246,11 @@ export function CheckoutModal({
               </span>
             </label>
           )}
+
+          <p className="checkout-security-note">
+            Aucune coordonnée bancaire n’est enregistrée par Afrocomics. Règlement unique pour ce chapitre, sans
+            abonnement.
+          </p>
 
           <div className="tc-dialog-actions">
             <form method="dialog">

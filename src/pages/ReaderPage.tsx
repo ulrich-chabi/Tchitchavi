@@ -340,7 +340,8 @@ export function ReaderPage({
             <span className="section-kicker">CHAPITRE PAYANT</span>
             <h2>Achetez ce chapitre pour le lire immédiatement</h2>
             <p>
-              {activeChapterForCheckout.title} ({remoteState.totalPages || '?'} planches) — accès définitif après achat.
+              {activeChapterForCheckout.title} ({remoteState.totalPages || '?'} planches), accessible à vie dans votre
+              compte après règlement.
             </p>
             <div className="hero-ctas" style={{ justifyContent: 'center' }}>
               <button
@@ -371,7 +372,7 @@ export function ReaderPage({
             >
               <img
                 src={plate.imageSrc}
-                alt={`${work.title} — Page ${plate.pageNumber}`}
+                alt={`${work.title}, page ${plate.pageNumber}`}
                 width={720}
                 height={1080}
                 fetchPriority={plate.pageNumber === 1 ? 'high' : undefined}

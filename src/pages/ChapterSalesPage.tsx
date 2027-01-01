@@ -13,6 +13,8 @@ import { useState, type CSSProperties } from 'react'
 import { WorkCoverVisual } from '../components/WorkCard'
 import type { CustomChapterData, Work } from '../data/catalogTypes'
 import { formatChapterPrice, uiCopy, type Currency } from '../data/i18n'
+import { CHAPTER_SALES_REASSURANCE } from '../data/marketingContent'
+import { trackEvent } from '../lib/analytics'
 import {
   chapterSalesPath,
   chapterShareUrl,
@@ -88,6 +90,7 @@ export function ChapterSalesPage({
     try {
       await navigator.clipboard.writeText(url)
       setCopied(true)
+      trackEvent('share_chapter_link', { work_id: work.id, chapter_number: chapter.chapterNumber, surface: 'chapter_sales' })
       onNotify?.(`Lien de vente du chapitre ${chapter.chapterNumber} copié.`, 'success')
       window.setTimeout(() => setCopied(false), 2200)
     } catch {
@@ -208,6 +211,19 @@ export function ChapterSalesPage({
                     {copied ? 'Lien copié' : 'Partager'}
                   </button>
                 </div>
+                <p className="sales-reassurance-line">
+                  {isFree || isOwned ? CHAPTER_SALES_REASSURANCE.inlineFree : CHAPTER_SALES_REASSURANCE.inlinePaid}
+                </p>
+                {!isOwned && !isFree && (
+                  <ul className="sales-guarantee-list" aria-label="Conditions de lecture de ce chapitre">
+                    {CHAPTER_SALES_REASSURANCE.guarantees.map((point) => (
+                      <li key={point}>
+                        <CheckCircle2 size={14} aria-hidden="true" />
+                        <span>{point}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
             </div>
           </div>

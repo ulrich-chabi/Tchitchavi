@@ -62,7 +62,7 @@ export function SiteHeader({
           <a
             className="brand"
             href="/"
-            aria-label="Afrocomics — accueil"
+            aria-label="Afrocomics, accueil"
             onClick={(event) => followInternalLink(event, onGoHome)}
           >
             <BrandLogo size="md" />

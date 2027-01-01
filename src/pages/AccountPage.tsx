@@ -135,8 +135,8 @@ export function AccountPage({
           <h1>{profile ? `Compte · ${profile.displayName}` : 'Connexion & Compte'}</h1>
           <p>
             {profile
-              ? 'Votre bibliothèque, vos chapitres achetés et vos séries créateur sont synchronisés sur tous vos appareils.'
-              : 'Connectez-vous ou créez un compte pour retrouver vos chapitres achetés, synchroniser votre bibliothèque et publier vos BD chapitre par chapitre.'}
+              ? 'Vos chapitres achetés, vos favoris et vos séries créateur restent synchronisés sur téléphone et ordinateur.'
+              : 'Connectez-vous ou créez un compte gratuit pour garder vos chapitres achetés et publier votre BD chapitre par chapitre.'}
           </p>
         </div>
       </section>
@@ -381,7 +381,7 @@ export function AccountPage({
                                       followInternalLink(e, () => onOpenChapterSales(work, ch.chapterNumber))
                                     }
                                   >
-                                    {work.title} — CH.{String(ch.chapterNumber).padStart(2, '0')} ({ch.title})
+                                    {work.title} · CH.{String(ch.chapterNumber).padStart(2, '0')} ({ch.title})
                                   </a>
                                 ) : work ? (
                                   <a
@@ -392,7 +392,7 @@ export function AccountPage({
                                     {work.title}
                                   </a>
                                 ) : (
-                                  `${fallbackTitle} — CH.${String(fallbackChNum).padStart(2, '0')} (${fallbackChTitle})`
+                                  `${fallbackTitle} · CH.${String(fallbackChNum).padStart(2, '0')} (${fallbackChTitle})`
                                 )}
                               </strong>
                               <span className="studio-pricing-mini">

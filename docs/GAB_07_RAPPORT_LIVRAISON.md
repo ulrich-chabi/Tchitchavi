@@ -1,9 +1,10 @@
 # Rapport de Livraison N3 — Afrocomics *(by Web Label)*
 
-- **Date :** 2026-12-30
+- **Date :** 2027-01-01
 - **Version / Tag jalon N2 préalable :** `v4.1-n2-final` (`5474385`) · Archive Drive `Afrocomics_N2_v4.1_final_5474385.zip` (`1DGtJEq92PLaESbWvo8ujnSR0zPXzmkQ9`)
+- **Version N3 initiale :** `v5.0-n3-launch` (`5c70f3c`)
 - **Environnement :** Production N3 (`afrocomics-n2` / `hghyxwtknvvmvlnittwk` Paris `eu-west-3` + déploiement Vercel `main`)
-- **Niveau atteint :** **`N3 — Produit Final Commercialisable (v5.0)`**
+- **Niveau atteint :** **`N3 — Produit Final Commercialisable (v5.1 — Workflow HBI v2.5)`**
 
 ---
 
@@ -24,20 +25,27 @@
   - `robots.txt` excluant `/admin`, `/compte`, `/devenir-createur`, `/lire/` ; balises Open Graph / Twitter + JSON-LD (`Organization` Web Label & `WebSite` Afrocomics) dans `index.html`.
   - Unification source de vérité du thème Clair/Sombre (`:root` / `:root[data-theme="dark"]`) + nettoyage automatique des anciennes clés `localStorage` N1/N2.
 
+- **Rebuild N3 Workflow Digital HBI v2.5 (`v5.1-n3-v25`, 2027-01-01) :**
+  - **Copywriting & Conversion trafic froid (`07_` + `08_`) :** réécriture complète sur l’ADN validé **Option A (Direct Créateur & Anti-PDF WhatsApp)** au **vouvoiement** (`src/data/marketingContent.ts`, `i18n.ts`, `HomePage.tsx`, `ChapterSalesPage.tsx`, `StudioRulesPage.tsx` et tous les écrans secondaires), levée d’objections `CLOSER` près des CTA, accordéons FAQ `BLUF` natifs (`<details>`), purge totale des clichés IA et tirets cadratins décoratifs.
+  - **SEO + AEO/GEO & Pré-rendu statique SSG (`CAP_CONTENU_SEO_GEO_CMS`) :** pré-rendu au build (`src/entry-server.ts` + `scripts/prerender.mjs` + `src/config/seoRoutes.ts`) des **12 routes publiques et légales** (`dist/<route>/index.html`) avec HTML sémantique complet dès le premier octet, `<title>` / `<meta description>` / `<link rel="canonical">` / Open Graph dédiés, JSON-LD `Organization` + `WebSite` + `WebPage`/`CollectionPage` + `BreadcrumbList` + `FAQPage`, génération systématique de `dist/sitemap.xml`, `vercel.json` (`cleanUrls: true`, `trailingSlash: false`) et `robots.txt` différenciant bots de recherche/citation IA (`OAI-SearchBot`, `PerplexityBot`, `Claude-SearchBot`, `Claude-User` autorisés, dont `/devenir-createur/regles`) et bots d’entraînement IA (`GPTBot`, `ClaudeBot`, `Google-Extended`, `CCBot` bloqués).
+  - **Performance Web, CWV & Plancher typo `12 px` (`09_` + `03_`) :** découpage `React.lazy` + préchargement d’hydratation sans flash (`src/lib/routeChunks.ts`, `main.tsx` avec garde `data-prerender-path`), chunk applicatif initial ramené de `691 KB` à **`117 KB` (`35,7 KB` gzippé)** avec séparation `vendor-react` / `vendor-supabase`, `content-visibility: auto` + `contain-intrinsic-size` sous la ligne de flottaison, `sw.js` `v3` par route, plancher `>= 12 px` sur 100 % de `App.css`, mesure `65ch`, et correction du contraste tiroir mobile Clair↔Sombre (source unique `:root` / `:root[data-theme="dark"]` sans `backdrop-filter` bloquant sur `.site-header`).
+  - **Durcissement Backend OWASP 2025 (`06_`) :** redéploiement des 3 Edge Functions (`create-chapter-checkout` v2, `get-chapter-pages` v4, `admin-review-work` v3) avec **double rate limiting (User ID + IP SHA-256)** et validation UUID stricte (`A10:2025`) vérifiée en live (`HTTP 400`).
+  - **Analytics orienté vie privée (`CAP_ANALYTICS_TRACKING_AB`) :** adaptateur `src/lib/analytics.ts` strictement bloqué à `0` requête avant consentement explicite, événements `lowercase_with_underscores`, classification `AI traffic`, exécution différée hors chemin INP + `fetchLater()`.
+
 ---
 
 ## 2. Vérifié avec preuves observables (Plancher P01 & `90_RECETTE_SITE.md`)
 
 | Critère / Scénario | Environnement & Jeu de données | Résultat observé | Statut | Preuve |
 |---|---|---|---|---|
-| **Lint, Build & TypeScript** | Build prod Vite 8 (`tsc -b && vite build`) | `oxlint` `0` err / `0` warn (46 fichiers) · build `1,57 s` | **PASS** | Commande CLI vérifiée |
-| **Invariants Sécurité & N3** | `node --test` (`project-invariants.test.mjs`) | `8 / 8` suites vertes (RLS, Edge Functions, anti-sandbox, CSP/HSTS, 8 routes légales, mobile `16px`) | **PASS** | Sortie `npm test` |
+| **Lint, Build SSG & TypeScript** | Build prod Vite 8 (`tsc -b && vite build && vite build --ssr && prerender.mjs`) | `oxlint` `0` err / `0` warn (51 fichiers) · 12 routes SSG + `sitemap.xml` · `index-*.js` = `117,3 KB` (`35,7 KB` gzip) | **PASS** | Commande CLI vérifiée |
+| **Invariants Sécurité, N3 & v2.5** | `node --test` (`project-invariants.test.mjs`) | `9 / 9` suites vertes (RLS, OWASP 2025 double rate limit + UUID, SSG/AEO, anti-copy-slop, `>= 12px`, `65ch`, analytics consent-gated) | **PASS** | Sortie `npm test` |
 | **Vulnérabilités prod** | `npm audit --omit=dev` | `0 vulnerabilities` | **PASS** | Sortie CLI |
 | **Scan Anti-Fake `--strict`** | `scan_antifake.py` sur `src/` & `supabase/functions/` | `P0=0 · P1=0 · P2=0` (`VERDICT PROPRE`) | **PASS** | `GAB_05` clôturé |
-| **Purge BDD live** | Supabase `hghyxwtknvvmvlnittwk` | `demo_works=0`, `total_purchases=0`, `total_profiles=1` (propriétaire admin intact) | **PASS** | Requête SQL post-purge |
-| **Pureté N3 & zéro fuite brouillon** | Navigateur anonyme sur 16 routes (`127.0.0.1:4173`) | `0` mention N2/test/sandbox/démo/vérifié, `0` fuite du brouillon privé propriétaire, `0` domaine pub/traceur | **PASS** | Audit navigateur live |
-| **Responsive multi-états `360 / 768 / 1440 px` (Clair + Sombre)** | 11 routes × 3 viewports × 2 thèmes (66 passages) + tiroir mobile + bascule Clair↔Sombre sans reload | `0` overflow horizontal, `0` rognage, `0` image cassée, `0` erreur console, `0` HTTP `>= 400`, repeinture instantanée | **PASS** | Audit live + capture `final_step_71.png` |
-| **Suite juridique 8 pages** | Navigation footer + `.trust-topic-nav` (`360px` & `1440px`) | 8/8 documents complets, fiche éditeur Web Label sans données inventées | **PASS** | Audit navigateur live |
+| **Edge Functions OWASP 2025 live** | Supabase `hghyxwtknvvmvlnittwk` (`create-chapter-checkout` v2, `get-chapter-pages` v4, `admin-review-work` v3) | `ACTIVE`, double rate limit User + IP, test fuzzing UUID `not-a-uuid` → `HTTP 400` | **PASS** | Déploiement MCP + requête live |
+| **Hydratation SSG & SEO/AEO live** | Navigateur sur 6 routes pré-rendues directes (`1440px`) + navigation SPA | `HTTP 200`, `0` erreur console, `0` erreur React `#418`, `FAQPage`/`Organization`/`WebSite` JSON-LD valides, `0` cliché IA, `0` traceur tiers | **PASS** | Audit navigateur live |
+| **Responsive `360 / 768 / 1440 px` (Clair ↔ Sombre)** | 9 routes × 3 viewports × 2 thèmes + tiroir mobile Clair→Sombre→Clair + accordéon FAQ | `0` overflow horizontal, tiroir mobile contrasté dans les 2 thèmes, chevron FAQ pivoté `90°` à l’ouverture | **PASS** | Captures `final_step_155.png`, `final_step_184.png` |
+| **Suite juridique 8 pages** | Navigation footer + `.trust-topic-nav` (`360px` & `1440px`) | 8/8 documents complets pré-rendus, fiche éditeur Web Label sans données inventées | **PASS** | Audit navigateur live |
 
 ---
 

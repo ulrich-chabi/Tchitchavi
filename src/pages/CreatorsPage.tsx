@@ -28,7 +28,7 @@ type DirectoryCreator = {
 const PAGE_SIZE = 12
 
 function readCreatorsInitial() {
-  const params = new URLSearchParams(window.location.search)
+  const params = new URLSearchParams(typeof window !== 'undefined' ? window.location.search : '')
   const rawSort = params.get('tri')
   return {
     query: params.get('q') ?? '',
@@ -235,9 +235,10 @@ export function CreatorsPage({
 
         {allCreators.length === 0 ? (
           <div className="empty-card">
-            <h2>Les premiers créateurs rejoignent Afrocomics</h2>
+            <h2>Aucun créateur publié pour le moment</h2>
             <p>
-              Les auteurs et studios apparaîtront automatiquement ici dès la validation de leur première série.
+              Votre profil d’auteur ou de studio apparaît automatiquement ici dès la première validation Web Label de
+              votre série.
             </p>
             <a
               href={STUDIO_HOME_PATH}
@@ -245,7 +246,7 @@ export function CreatorsPage({
               onClick={(e) => followInternalLink(e, onOpenStudio)}
             >
               <Sparkles size={16} aria-hidden="true" />
-              {t.navPublish}
+              Ouvrir mon espace créateur
             </a>
           </div>
         ) : visibleCreators.length === 0 ? (

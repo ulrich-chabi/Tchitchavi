@@ -1,9 +1,9 @@
-# Fiche Direction Artistique — Afrocomics *(by Web Label)* — v4.0
+# Fiche Direction Artistique & Voix Produit — Afrocomics *(by Web Label)* — v5.1
 
-- **Date :** 2026-12-29
+- **Date :** 2027-01-01
 - **Marque mère / Plateforme :** **Web Label** (entreprise mère) · **Afrocomics** (plateforme commerciale)
-- **Type de produit & Niveau :** `SITE` (Plateforme éditoriale & vente chapitre par chapitre) · **`N2 — Produit Test`** · **Statut : Commercialisable**
-- **Standard appliqué :** Workflow Digital HBI v2.4 (60/30/10, test des yeux plissés, échelle fermée 4/8 px, rayons concentriques, rigueur typographique, micro-interactions tactiles, Modern Web Guidance, Unslop)
+- **Type de produit & Niveau :** `SITE` (Plateforme éditoriale & vente chapitre par chapitre) · **`N3 — Produit Final Commercialisable (v5.1)`** · **Statut : Commercialisable**
+- **Standard appliqué :** Workflow Digital HBI v2.5 (60/30/10, plancher typo `12 px`, mesure `65ch`, Copywriting `07_` + CRO `08_` + CWV `09_` + SEO/AEO/GEO)
 
 ---
 
@@ -27,4 +27,14 @@
 | **5** | **Matière & Profondeur** | Zéro radial-gradient blob, zéro halo coloré, zéro ombre néon : bordures hairlines nettes, ombres neutres subtiles en clair, élévation par luminance + filet supérieur discret en sombre. |
 | **6** | **Motion & Rythme** | **Fluide & sobre (3 gestes calibrés)** : `<dialog>` top-layer animé via `@starting-style` + `transition-behavior: allow-discrete` (`220 ms` entrée / `150 ms` sortie), tiroir mobile symétrique droite→gauche (`260 ms` / `180 ms`), micro-pulsation de confirmation sur copie/validation réelle (`180 ms`). Respect total de `prefers-reduced-motion`. |
 | **7** | **Imagerie & Visuels** | Couvertures illustrées originales pleine netteté (`aspect-ratio: 2 / 3`), lecteur 100 % pur-images, zéro IA sur la plateforme, logo `AC` vectoriel sans cadre extérieur. |
-| **8** | **Voix & Ton éditorial** | Direct, sobre, 100 % français (`<html lang="fr">`), sans points d’exclamation superflus ni promesses creuses, sobriété géographique absolue. |
+| **8** | **Voix & Ton éditorial (`07_`)** | **ADN Option A — Direct Créateur & Anti-PDF WhatsApp** · **Vouvoiement (« vous »)** tenu partout · 100 % français (`<html lang="fr">`) · ratio `80/20` centré utilisateur · zéro cliché IA (*fluide*, *propulser*, *Comment ça marche*, tirets cadratins décoratifs `—`) · zéro promesse ou chiffre inventé (`P04`). |
+
+---
+
+## 3. Voix & Copywriting verrouillés (`07_COPYWRITING_ET_VOIX.md`)
+- **Adresse éditoriale :** Vouvoiement (« vous ») cohérent sur l’accueil, les pages de vente, l’espace créateur, les messages d’erreur et le centre légal Web Label.
+- **Conflit central (`ABC`) :** Remplacer la vente de fichiers PDF statiques envoyés sur WhatsApp (faciles à pirater, pénibles à lire sur téléphone) ainsi que les plateformes à abonnements imposés / packs de pièces par une **vente directe chapitre par chapitre lue dans le navigateur**.
+- **Promesse validée au Test des 3 filtres (*visualisable · falsifiable · exclusif*) :**
+  - **H1 :** *« Vendez votre BD chapitre par chapitre, lue directement sur le site »*
+  - **Sous-titre :** *« Importez vos images ou votre PDF, fixez votre prix en F CFA, € ou $, puis partagez un lien de vente prêt pour vos réseaux. Vos lecteurs lisent dans le navigateur, sans fichier PDF qui tourne sur WhatsApp. »*
+- **Preuves & levées d’objection (`CLOSER O` + FAQ `BLUF`) :** Inscription gratuite, 100 % des droits d’auteur conservés, prix modifiable à tout moment sans repasser en modération, lecture mobile sans téléchargement PDF, découpe automatique des doubles pages PDF.

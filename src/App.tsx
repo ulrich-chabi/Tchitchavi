@@ -1,21 +1,42 @@
 import { ArrowLeft } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { Suspense, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { CheckoutModal, type CheckoutTarget } from './components/CheckoutModal'
 import { SiteFooter } from './components/SiteFooter'
 import { SiteHeader } from './components/SiteHeader'
 import { ToastBanner, type ToastMessage } from './components/ToastBanner'
-import { TrustCenter, type TrustTopic } from './components/TrustCenter'
+import type { TrustTopic } from './components/TrustCenter'
+import { DEFAULT_PUBLIC_ORIGIN, findStaticSeoRoute } from './config/seoRoutes'
 import { DEFAULT_COVER_SRC, type CustomChapterData, type Work } from './data/catalogTypes'
 import { uiCopy } from './data/i18n'
 import { studioProjectToWork, type StudioProject } from './data/studioTypes'
 import type { PurchasedChapterRecord } from './lib/afrocomicsApi'
+import { trackEvent } from './lib/analytics'
 import {
+  getNavHistoryServerSnapshot,
   getNavHistorySnapshot,
   initNavHistory,
   pushNavHistory,
   subscribeNavHistory,
   syncNavHistoryOnPopState,
 } from './lib/navHistory'
+import {
+  getSyncRouteModules,
+  LazyAccountPage,
+  LazyAdminModerationPage,
+  LazyChapterSalesPage,
+  LazyCreatorProfilePage,
+  LazyCreatorsPage,
+  LazyDiscoverPage,
+  LazyLibraryPage,
+  LazyReaderPage,
+  LazyStudioChapterEditorPage,
+  LazyStudioChaptersListPage,
+  LazyStudioDashboardPage,
+  LazyStudioRulesPage,
+  LazyStudioWorkDetailsPage,
+  LazyTrustCenter,
+  LazyWorkDetailPage,
+} from './lib/routeChunks'
 import {
   ACCOUNT_PATH,
   ADMIN_PATH,
@@ -35,21 +56,7 @@ import {
   workPath,
   type BackTarget,
 } from './lib/routing'
-import { AccountPage } from './pages/AccountPage'
-import { AdminModerationPage } from './pages/AdminModerationPage'
-import { ChapterSalesPage } from './pages/ChapterSalesPage'
-import { CreatorProfilePage } from './pages/CreatorProfilePage'
-import { CreatorsPage } from './pages/CreatorsPage'
-import { DiscoverPage } from './pages/DiscoverPage'
 import { HomePage } from './pages/HomePage'
-import { LibraryPage } from './pages/LibraryPage'
-import { ReaderPage } from './pages/ReaderPage'
-import { StudioChapterEditorPage } from './pages/studio/StudioChapterEditorPage'
-import { StudioChaptersListPage } from './pages/studio/StudioChaptersListPage'
-import { StudioDashboardPage } from './pages/studio/StudioDashboardPage'
-import { StudioRulesPage } from './pages/studio/StudioRulesPage'
-import { StudioWorkDetailsPage } from './pages/studio/StudioWorkDetailsPage'
-import { WorkDetailPage } from './pages/WorkDetailPage'
 import { useLibraryState } from './state/useLibraryState'
 import './App.css'
 
@@ -89,6 +96,7 @@ type ParsedRoute = {
 }
 
 function readInitialTheme(): 'dark' | 'light' {
+  if (typeof window === 'undefined') return 'light'
   try {
     const saved = window.localStorage.getItem('afrocomics:theme:v2')
     if (saved === 'light' || saved === 'dark') return saved
@@ -98,9 +106,19 @@ function readInitialTheme(): 'dark' | 'light' {
   return 'light'
 }
 
-function parseRoute(): ParsedRoute {
-  const path = window.location.pathname.replace(/\/+$/, '') || '/'
-  const params = new URLSearchParams(window.location.search)
+function parseRoute(overridePath?: string): ParsedRoute {
+  let rawPath = '/'
+  let rawSearch = ''
+  if (typeof overridePath === 'string') {
+    const qIdx = overridePath.indexOf('?')
+    rawPath = qIdx >= 0 ? overridePath.slice(0, qIdx) : overridePath
+    rawSearch = qIdx >= 0 ? overridePath.slice(qIdx) : ''
+  } else if (typeof window !== 'undefined') {
+    rawPath = window.location.pathname
+    rawSearch = window.location.search
+  }
+  const path = rawPath.replace(/\/+$/, '') || '/'
+  const params = new URLSearchParams(rawSearch)
 
   const creatorParam = params.get('createur')
   if (creatorParam) {
@@ -232,14 +250,18 @@ function getRouteLabel(route: ParsedRoute, works: Work[], studioProjects: Studio
   }
 }
 
-export default function App() {
+type AppProps = {
+  initialPath?: string
+}
+
+export default function App({ initialPath }: AppProps) {
   const library = useLibraryState()
   const allWorks = library.allWorks
 
   const [theme, setTheme] = useState<'dark' | 'light'>(readInitialTheme)
   const [menuOpen, setMenuOpen] = useState(false)
 
-  const initialRoute = useMemo(() => parseRoute(), [])
+  const initialRoute = useMemo(() => parseRoute(initialPath), [initialPath])
   const [page, setPage] = useState<Page>(initialRoute.page)
   const [selectedWorkId, setSelectedWorkId] = useState<string>(initialRoute.workId ?? '')
   const [salesChapterNumber, setSalesChapterNumber] = useState<number>(initialRoute.chapterNumber ?? 1)
@@ -262,7 +284,11 @@ export default function App() {
     setToast({ id: Date.now() + Math.random(), text, kind })
   }, [])
 
-  const navHistory = useSyncExternalStore(subscribeNavHistory, getNavHistorySnapshot)
+  const navHistory = useSyncExternalStore(
+    subscribeNavHistory,
+    getNavHistorySnapshot,
+    getNavHistoryServerSnapshot,
+  )
   useEffect(() => {
     initNavHistory(getRouteLabel(initialRoute, allWorks, library.studioProjects))
   }, [initialRoute, allWorks, library.studioProjects])
@@ -308,53 +334,66 @@ export default function App() {
   }, [theme])
 
   useEffect(() => {
-    const suffix = ' — Afrocomics'
-    if (page === 'home') {
-      document.title = 'Afrocomics — Récits illustrés chapitre par chapitre'
-    } else if (page === 'discover') {
-      document.title = uiCopy.navSearch + suffix
-    } else if (page === 'creators') {
-      document.title = uiCopy.navCreators + suffix
-    } else if (page === 'work' && selectedWork) {
-      document.title = selectedWork.title + suffix
-    } else if (page === 'chapter-sales' && selectedWork) {
-      document.title = `Chapitre ${salesChapterNumber} · ${selectedWork.title}${suffix}`
-    } else if (page === 'reader' && selectedWork) {
-      document.title = `Lecture · ${selectedWork.title}${suffix}`
-    } else if (page === 'creator' && creatorName) {
-      document.title = creatorName + suffix
-    } else if (page === 'library') {
-      document.title = uiCopy.libraryTitle + suffix
-    } else if (page === 'account') {
-      document.title = 'Compte' + suffix
-    } else if (page === 'admin') {
-      document.title = 'Validation Web Label' + suffix
-    } else if (page === 'studio-home') {
-      document.title = `Mes séries · Espace créateur${suffix}`
-    } else if (page === 'studio-rules') {
-      document.title = `Guide créateurs${suffix}`
-    } else if (page === 'studio-work' && activeStudioProject) {
-      document.title = `Fiche · ${activeStudioProject.title || 'Nouvelle série'}${suffix}`
-    } else if (page === 'studio-chapters' && activeStudioProject) {
-      document.title = `Chapitres & Ventes · ${activeStudioProject.title || 'Nouvelle série'}${suffix}`
-    } else if (page === 'studio-chapter-editor' && activeStudioChapter) {
-      document.title = `${activeStudioChapter.title || 'Chapitre'} · Éditeur${suffix}`
-    } else if (page === 'trust') {
-      const trustTitles: Record<TrustTopic, string> = {
-        legal: 'Mentions légales',
-        terms: 'Conditions d’utilisation',
-        refunds: 'Conditions de vente & remboursements',
-        privacy: 'Confidentialité & données',
-        cookies: 'Cookies & stockage local',
-        content: 'Règles de contenu',
-        copyright: 'Droits d’auteur',
-        creator: 'Conditions créateurs',
+    const suffix = ' | Afrocomics'
+    const currentPath = window.location.pathname.replace(/\/+$/, '') || '/'
+    const staticSeo = findStaticSeoRoute(currentPath)
+    let nextTitle = staticSeo?.title ?? 'Afrocomics | Vendez et lisez des BD chapitre par chapitre'
+    let nextDesc =
+      staticSeo?.description ??
+      'Importez vos images ou PDF, fixez votre prix en F CFA, € ou $ et partagez un lien de vente direct. Lecture dans le navigateur sans PDF piratable.'
+
+    if (!staticSeo) {
+      if (page === 'work' && selectedWork) {
+        nextTitle = `${selectedWork.title}${suffix}`
+        nextDesc = (selectedWork.description || selectedWork.longDescription || nextDesc).slice(0, 155)
+      } else if (page === 'chapter-sales' && selectedWork) {
+        const ch = selectedWork.customChapters?.find((c) => c.chapterNumber === salesChapterNumber)
+        nextTitle = `Chapitre ${salesChapterNumber} · ${selectedWork.title}${suffix}`
+        nextDesc = (ch?.summary?.trim() || selectedWork.description || nextDesc).slice(0, 155)
+      } else if (page === 'reader' && selectedWork) {
+        nextTitle = `Lecture · ${selectedWork.title}${suffix}`
+      } else if (page === 'creator' && creatorName) {
+        nextTitle = `${creatorName}${suffix}`
+        nextDesc = `Découvrez les séries et chapitres publiés par ${creatorName} sur Afrocomics.`
+      } else if (page === 'library') {
+        nextTitle = uiCopy.libraryTitle + suffix
+      } else if (page === 'account') {
+        nextTitle = 'Compte' + suffix
+      } else if (page === 'admin') {
+        nextTitle = 'Validation Web Label' + suffix
+      } else if (page === 'studio-home') {
+        nextTitle = `Mes séries · Espace créateur${suffix}`
+      } else if (page === 'studio-work' && activeStudioProject) {
+        nextTitle = `Fiche · ${activeStudioProject.title || 'Nouvelle série'}${suffix}`
+      } else if (page === 'studio-chapters' && activeStudioProject) {
+        nextTitle = `Chapitres & Ventes · ${activeStudioProject.title || 'Nouvelle série'}${suffix}`
+      } else if (page === 'studio-chapter-editor' && activeStudioChapter) {
+        nextTitle = `${activeStudioChapter.title || 'Chapitre'} · Éditeur${suffix}`
+      } else {
+        nextTitle = '404' + suffix
       }
-      document.title = (trustTitles[trustTopic] ?? uiCopy.footerInfo) + suffix
-    } else {
-      document.title = '404' + suffix
     }
-  }, [page, selectedWork, salesChapterNumber, creatorName, activeStudioProject, activeStudioChapter, trustTopic])
+
+    document.title = nextTitle
+    const descMeta = document.querySelector<HTMLMetaElement>('meta[name="description"]')
+    if (descMeta) descMeta.content = nextDesc
+    const ogTitle = document.querySelector<HTMLMetaElement>('meta[property="og:title"]')
+    if (ogTitle) ogTitle.content = nextTitle
+    const ogDesc = document.querySelector<HTMLMetaElement>('meta[property="og:description"]')
+    if (ogDesc) ogDesc.content = nextDesc
+
+    const origin = (import.meta.env.VITE_PUBLIC_SITE_URL?.trim() || DEFAULT_PUBLIC_ORIGIN).replace(/\/+$/, '')
+    const canonicalHref = currentPath === '/' ? `${origin}/` : `${origin}${currentPath}`
+    let canonicalLink = document.querySelector<HTMLLinkElement>('link[rel="canonical"]')
+    if (!canonicalLink) {
+      canonicalLink = document.createElement('link')
+      canonicalLink.rel = 'canonical'
+      document.head.appendChild(canonicalLink)
+    }
+    canonicalLink.href = canonicalHref
+
+    trackEvent('page_view', { page_kind: page })
+  }, [page, selectedWork, salesChapterNumber, creatorName, activeStudioProject, activeStudioChapter, trustTopic, routeEpoch])
 
   useEffect(() => {
     const onPopState = (event: PopStateEvent) => {
@@ -423,6 +462,7 @@ export default function App() {
       setSelectedWorkId(work.id)
       setPage('work')
       pushNavigation(workPath(work), work.title)
+      trackEvent('view_item', { item_type: 'work', work_id: work.id, genre: work.genre })
     },
     [pushNavigation],
   )
@@ -435,6 +475,7 @@ export default function App() {
       setSalesChapterNumber(chapterNum)
       setPage('chapter-sales')
       pushNavigation(chapterSalesPath(work, chapterNum), `${work.title} · Ch. ${chapterNum}`)
+      trackEvent('view_item', { item_type: 'chapter', work_id: work.id, chapter_number: chapterNum })
     },
     [pushNavigation],
   )
@@ -555,6 +596,12 @@ export default function App() {
 
   const openChapterCheckout = useCallback((work: Work, chapter: CustomChapterData) => {
     setCheckoutTarget({ work, chapter })
+    trackEvent('begin_checkout', {
+      work_id: work.id,
+      chapter_id: chapter.id,
+      chapter_number: chapter.chapterNumber,
+      currency: chapter.priceCurrency,
+    })
   }, [])
 
   const handleToggleFavorite = useCallback(
@@ -614,14 +661,14 @@ export default function App() {
       if (res.ok && !res.redirectUrl) {
         setCheckoutTarget(null)
         if (page === 'reader' && selectedWorkId === workId) {
-          notify('Chapitre débloqué — lecture complète activée.', 'success')
+          notify('Chapitre débloqué : lecture complète activée.', 'success')
         } else if (activeTarget) {
           const chList = activeTarget.work.customChapters ?? []
           const idx = chList.findIndex(
             (c) => c.id === activeTarget.chapter.id || c.chapterNumber === activeTarget.chapter.chapterNumber,
           )
           openReader(activeTarget.work, 1, idx >= 0 ? idx : Math.max(0, activeTarget.chapter.chapterNumber - 1))
-          notify(`Chapitre ${activeTarget.chapter.chapterNumber} débloqué — bonne lecture !`, 'success')
+          notify(`Chapitre ${activeTarget.chapter.chapterNumber} débloqué. Bonne lecture !`, 'success')
         }
       }
       return res
@@ -638,7 +685,7 @@ export default function App() {
 
       if (intent.kind === 'studio') {
         goStudioHome()
-        notify('Connecté — bienvenue dans votre Espace Créateur.', 'success')
+        notify('Vous êtes connecté. Bienvenue dans votre espace créateur.', 'success')
         return
       }
       if (intent.kind === 'admin') {
@@ -668,7 +715,7 @@ export default function App() {
         } else {
           openChapterSales(liveWork, intent.chapter.chapterNumber)
           setCheckoutTarget({ work: liveWork, chapter: intent.chapter })
-          notify('Connecté — finalisez votre achat en un clic.', 'success')
+          notify('Vous êtes connecté. Vous pouvez finaliser votre achat.', 'success')
         }
       }
     }, 0)
@@ -766,10 +813,10 @@ export default function App() {
   const postAuthNotice = useMemo(() => {
     if (!postAuthIntent) return null
     if (postAuthIntent.kind === 'checkout') {
-      return `Connectez-vous pour finaliser l’achat de CH.${String(postAuthIntent.chapter.chapterNumber).padStart(2, '0')} — ${postAuthIntent.work.title}.`
+      return `Connectez-vous pour finaliser l’achat de CH.${String(postAuthIntent.chapter.chapterNumber).padStart(2, '0')} · ${postAuthIntent.work.title}.`
     }
     if (postAuthIntent.kind === 'studio') {
-      return 'Connectez-vous pour ouvrir votre Espace Créateur et gérer vos séries.'
+      return 'Connectez-vous pour ouvrir votre espace créateur et gérer vos séries.'
     }
     return 'Connectez-vous avec votre compte administrateur Web Label pour accéder au bureau de modération.'
   }, [postAuthIntent])
@@ -778,9 +825,34 @@ export default function App() {
 
   const isWaitingForData =
     (library.catalogLoading &&
-      ((page === 'home' && allWorks.length === 0) ||
-        ((page === 'work' || page === 'chapter-sales' || page === 'reader') && !selectedWork))) ||
+      (page === 'work' || page === 'chapter-sales' || page === 'reader') &&
+      !selectedWork) ||
     (isStudioSubpage && !activeStudioProject && (!library.authReady || library.studioLoading))
+
+  const syncPages = getSyncRouteModules()
+  const DiscoverView = syncPages.DiscoverPage ?? LazyDiscoverPage
+  const CreatorsView = syncPages.CreatorsPage ?? LazyCreatorsPage
+  const StudioRulesView = syncPages.StudioRulesPage ?? LazyStudioRulesPage
+  const TrustView = syncPages.TrustCenter ?? LazyTrustCenter
+
+  const handleToggleTheme = useCallback(() => {
+    setTheme((prev) => {
+      const next = prev === 'dark' ? 'light' : 'dark'
+      if (typeof document !== 'undefined') {
+        document.documentElement.dataset.theme = next
+        const metaScheme = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]')
+        if (metaScheme) metaScheme.content = next
+        const metaThemeColor = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
+        if (metaThemeColor) metaThemeColor.content = next === 'dark' ? '#0E1015' : '#F7F4EC'
+      }
+      try {
+        window.localStorage.setItem('afrocomics:theme:v2', next)
+      } catch {
+        // Ignore storage errors
+      }
+      return next
+    })
+  }, [])
 
   return (
     <div className={`site-shell ${theme === 'light' ? 'theme-light' : ''}`}>
@@ -797,7 +869,7 @@ export default function App() {
           profile={library.profile}
           onToggleMenu={() => setMenuOpen((prev) => !prev)}
           onCloseMenu={() => setMenuOpen(false)}
-          onToggleTheme={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
+          onToggleTheme={handleToggleTheme}
           onGoHome={goHome}
           onGoDiscover={() => goDiscover('all')}
           onGoCreators={goCreators}
@@ -816,7 +888,14 @@ export default function App() {
             <p>Récupération du catalogue en cours.</p>
           </section>
         ) : (
-          <>
+          <Suspense
+            fallback={
+              <section className="not-found-page">
+                <span className="section-kicker">AFROCOMICS</span>
+                <p>Chargement de la page…</p>
+              </section>
+            }
+          >
             {page === 'home' && (
               <HomePage
                 works={allWorks}
@@ -836,7 +915,7 @@ export default function App() {
             )}
 
             {page === 'discover' && (
-              <DiscoverPage
+              <DiscoverView
                 key={`discover-${routeEpoch}`}
                 works={allWorks}
                 unlockedIds={library.unlockedIds}
@@ -849,7 +928,7 @@ export default function App() {
             )}
 
             {page === 'creators' && (
-              <CreatorsPage
+              <CreatorsView
                 key={`creators-${routeEpoch}`}
                 works={allWorks}
                 creators={library.catalogCreators}
@@ -861,7 +940,7 @@ export default function App() {
             )}
 
             {page === 'work' && selectedWork && (
-              <WorkDetailPage
+              <LazyWorkDetailPage
                 work={selectedWork}
                 allWorks={allWorks}
                 creators={library.catalogCreators}
@@ -888,7 +967,7 @@ export default function App() {
             )}
 
             {page === 'chapter-sales' && selectedWork && (
-              <ChapterSalesPage
+              <LazyChapterSalesPage
                 work={selectedWork}
                 chapterNumber={salesChapterNumber}
                 unlockedChapterIds={library.unlockedChapterIds}
@@ -912,7 +991,7 @@ export default function App() {
             )}
 
             {page === 'reader' && selectedWork && (
-              <ReaderPage
+              <LazyReaderPage
                 key={`${selectedWork.id}-${resolvedReaderChapterIndex}-${readerStartPage}`}
                 work={selectedWork}
                 chapterIndex={resolvedReaderChapterIndex}
@@ -931,7 +1010,7 @@ export default function App() {
             )}
 
             {page === 'creator' && (
-              <CreatorProfilePage
+              <LazyCreatorProfilePage
                 creatorName={creatorName}
                 works={allWorks}
                 creators={library.catalogCreators}
@@ -946,7 +1025,7 @@ export default function App() {
             )}
 
             {page === 'library' && (
-              <LibraryPage
+              <LazyLibraryPage
                 key={`library-${routeEpoch}`}
                 works={allWorks}
                 creators={library.catalogCreators}
@@ -967,7 +1046,7 @@ export default function App() {
             )}
 
             {page === 'account' && (
-              <AccountPage
+              <LazyAccountPage
                 key={library.profile?.id ?? 'guest'}
                 isSupabaseConfigured={library.isSupabaseConfigured}
                 authReady={library.authReady}
@@ -990,7 +1069,7 @@ export default function App() {
             )}
 
             {page === 'admin' && (
-              <AdminModerationPage
+              <LazyAdminModerationPage
                 authReady={library.authReady}
                 profile={library.profile}
                 back={makeBackTarget(ACCOUNT_PATH, 'Compte', 'Retour · Compte', goAccount)}
@@ -1009,14 +1088,17 @@ export default function App() {
 
             {/* DEDICATED CREATOR STUDIO PAGES (1 page = 1 function, Chariow chapter model) */}
             {page === 'studio-home' && (
-              <StudioDashboardPage
+              <LazyStudioDashboardPage
                 isSupabaseConfigured={library.isSupabaseConfigured}
                 isSignedIn={library.isSignedIn}
                 studioLoading={library.studioLoading}
                 projects={library.studioProjects}
                 storageWarning={library.storageWarning}
                 onGoAccount={handleRequireStudioAuth}
-                onCreateProject={library.createStudioProject}
+                onCreateProject={async () => {
+                  trackEvent('creator_start_series', { surface: 'studio_dashboard' })
+                  return library.createStudioProject()
+                }}
                 onOpenWorkEditor={goStudioWork}
                 onOpenWorkChapters={goStudioChapters}
                 onOpenRules={goStudioRules}
@@ -1025,9 +1107,10 @@ export default function App() {
             )}
 
             {page === 'studio-rules' && (
-              <StudioRulesPage
+              <StudioRulesView
                 back={makeBackTarget(STUDIO_HOME_PATH, 'Mes séries', 'Retour à mes séries', goStudioHome)}
                 onCreateProjectAndOpen={() => {
+                  trackEvent('creator_start_series', { surface: 'studio_rules' })
                   if (library.isSupabaseConfigured && !library.isSignedIn) {
                     handleRequireStudioAuth()
                     return
@@ -1038,7 +1121,7 @@ export default function App() {
             )}
 
             {page === 'studio-work' && activeStudioProject && (
-              <StudioWorkDetailsPage
+              <LazyStudioWorkDetailsPage
                 key={activeStudioProject.id}
                 project={activeStudioProject}
                 canDelete={library.isSignedIn || library.studioProjects.length > 1}
@@ -1054,7 +1137,7 @@ export default function App() {
             )}
 
             {page === 'studio-chapters' && activeStudioProject && (
-              <StudioChaptersListPage
+              <LazyStudioChaptersListPage
                 key={activeStudioProject.id}
                 project={activeStudioProject}
                 onUpdateProject={library.updateStudioProject}
@@ -1074,7 +1157,7 @@ export default function App() {
             )}
 
             {page === 'studio-chapter-editor' && activeStudioProject && activeStudioChapter && (
-              <StudioChapterEditorPage
+              <LazyStudioChapterEditorPage
                 key={`${activeStudioProject.id}-${activeStudioChapter.id}`}
                 project={activeStudioProject}
                 chapter={activeStudioChapter}
@@ -1097,7 +1180,7 @@ export default function App() {
             )}
 
             {page === 'trust' && (
-              <TrustCenter
+              <TrustView
                 topic={trustTopic}
                 back={makeBackTarget('/', t.navHome, t.notFoundHome, goHome)}
                 onSelectTopic={openTrust}
@@ -1118,7 +1201,7 @@ export default function App() {
                 </a>
               </section>
             )}
-          </>
+          </Suspense>
         )}
       </main>
 

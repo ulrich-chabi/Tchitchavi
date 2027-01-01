@@ -141,46 +141,6 @@
 }
 
 .site-shell.theme-light {
-  --bg-canvas: #f7f4ec;
-  --bg-surface: #fffdf9;
-  --bg-card: #efece2;
-  --bg-elevated: #e6e1d4;
-  --bg-glass: #f7f4ec;
-  --border: rgba(23, 22, 20, 0.1);
-  --border-strong: rgba(23, 22, 20, 0.2);
-
-  --ink: #171614;
-  --ink-soft: #4b4944;
-  --ink-muted: #6b6760;
-
-  --accent: #cc361b;
-  --accent-solid: #cc361b;
-  --accent-hover: #b22d15;
-  --gold: #c68600;
-  --ink-on-gold: #11100e;
-  --ink-on-lime: #11100e;
-
-  --logo-gold: #c68600;
-  --logo-a: #171614;
-  --logo-c: #cc361b;
-
-  --status-success: #0f7659;
-  --status-success-bg: rgba(15, 118, 89, 0.09);
-  --status-success-border: rgba(15, 118, 89, 0.28);
-  --status-warning: #8f5c04;
-  --status-warning-bg: rgba(198, 134, 0, 0.1);
-  --status-warning-border: rgba(198, 134, 0, 0.3);
-  --status-danger: #b42318;
-  --status-danger-bg: rgba(180, 35, 24, 0.08);
-  --status-danger-border: rgba(180, 35, 24, 0.3);
-
-  --notice-bg: var(--status-success-bg);
-  --notice-border: var(--status-success-border);
-  --notice-ink: var(--status-success);
-
-  --shadow-card: 0 2px 8px rgba(23, 22, 20, 0.06), 0 1px 2px rgba(23, 22, 20, 0.04);
-  --shadow-cover: 0 18px 38px rgba(23, 22, 20, 0.14), 0 2px 6px rgba(23, 22, 20, 0.06);
-  --surface-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.65);
   color: var(--ink);
 }
 
@@ -317,9 +277,9 @@
 
 .tc-brand-parent {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.14em;
   color: var(--gold);
   line-height: 1;
   white-space: nowrap;
@@ -336,8 +296,6 @@
   z-index: 60;
   border-bottom: 1px solid var(--border);
   background: var(--bg-glass);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
 }
 
 .site-header-inner {
@@ -1383,7 +1341,7 @@
 
 .creator-dir-count {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink-muted);
 }
 
@@ -2021,7 +1979,7 @@
 .reader-top-title span {
   display: block;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   color: #a8b0c0;
   white-space: nowrap;
   overflow: hidden;
@@ -2448,7 +2406,7 @@ dialog.tc-dialog[open]::backdrop {
 }
 
 .channel-option-badge {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink-muted);
   font-family: var(--font-mono);
   white-space: nowrap;
@@ -3043,9 +3001,9 @@ dialog.tc-dialog[open]::backdrop {
   padding: 2px 8px;
   border-radius: 4px;
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.03em;
   text-transform: uppercase;
 }
 
@@ -3144,7 +3102,7 @@ dialog.tc-dialog[open]::backdrop {
   padding: 2px 7px;
   border-radius: 4px;
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
   color: var(--gold);
   border: 1px solid rgba(245, 184, 46, 0.35);
@@ -3163,7 +3121,7 @@ dialog.tc-dialog[open]::backdrop {
 
 .studio-autosave {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink-muted);
 }
 
@@ -3649,7 +3607,7 @@ dialog.tc-dialog[open]::backdrop {
   background: rgba(9, 11, 16, 0.86);
   color: #f7f6f2;
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
 }
 
@@ -3662,7 +3620,7 @@ dialog.tc-dialog[open]::backdrop {
   background: var(--gold);
   color: var(--ink-on-gold);
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 800;
 }
 
@@ -4314,11 +4272,6 @@ dialog.tc-dialog[open]::backdrop {
     font-size: 18px;
   }
 
-  .tc-demo-ribbon {
-    font-size: 10px;
-    padding: 5px 12px;
-  }
-
   .main-nav {
     padding: 14px 16px 18px;
   }
@@ -4452,10 +4405,9 @@ dialog.tc-dialog[open]::backdrop {
   }
 
   .genre-pill,
-  .demo-stamp,
   .work-card-unlocked-badge {
-    font-size: 9px;
-    padding: 2px 5px;
+    font-size: 12px;
+    padding: 2px 6px;
     max-width: 100%;
   }
 
@@ -4734,7 +4686,7 @@ dialog.tc-dialog[open]::backdrop {
   }
 
   .reader-top-title span {
-    font-size: 10px;
+    font-size: 12px;
     line-height: 1.2;
   }
 
@@ -4748,7 +4700,7 @@ dialog.tc-dialog[open]::backdrop {
 
   .reader-segmented button {
     padding: 0 8px;
-    font-size: 11px;
+    font-size: 12px;
   }
 
   .reader-canvas--scroll {
@@ -4985,7 +4937,7 @@ button.studio-readiness-step:hover {
   border: 1px solid var(--border-strong);
   background: var(--bg-surface);
   color: var(--ink-soft);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   display: grid;
@@ -5018,7 +4970,7 @@ button.studio-readiness-step:hover {
 }
 
 .studio-readiness-copy span {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--ink-soft);
   line-height: 1.35;
 }
@@ -5265,7 +5217,7 @@ button.studio-readiness-step:hover {
 }
 
 .admin-queue-stats {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--ink-muted);
   font-variant-numeric: tabular-nums;
 }
@@ -5638,7 +5590,7 @@ button.studio-readiness-step:hover {
 }
 
 .trust-operator-grid dt {
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -5801,6 +5753,152 @@ button.studio-readiness-step:hover {
   }
 }
 
+/* ===== V2.5 CWV DEFERRED RENDERING, PROSE MEASURE, CRO REASSURANCE & BLUF FAQ ===== */
+
+.tc-section--deferred {
+  content-visibility: auto;
+  contain-intrinsic-size: auto none auto 360px;
+}
+
+.hero-synopsis,
+.detail-synopsis,
+.publish-callout-sub,
+.bento-perk-card p,
+.trust-section p {
+  max-width: 65ch;
+}
+
+.hero-reassurance {
+  margin: 14px 0 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--ink-soft);
+  max-width: 65ch;
+}
+
+.sales-reassurance-line {
+  margin: 12px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ink-soft);
+}
+
+.sales-guarantee-list {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 12px 0 0;
+  border-top: 1px solid var(--border);
+  display: grid;
+  gap: 8px;
+}
+
+.sales-guarantee-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--ink-soft);
+}
+
+.sales-guarantee-list svg {
+  color: var(--status-success);
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.checkout-security-note {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--ink-muted);
+}
+
+.faq-accordion {
+  display: grid;
+  gap: 10px;
+  max-width: 820px;
+}
+
+.faq-item {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+  overflow: hidden;
+  transition: border-color var(--t-fast);
+}
+
+.faq-item[open] {
+  border-color: var(--border-strong);
+}
+
+.faq-summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 18px;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.faq-summary::-webkit-details-marker {
+  display: none;
+}
+
+.faq-chevron {
+  flex: 0 0 auto;
+  color: var(--accent);
+  transition: rotate 0.2s ease;
+}
+
+.faq-item[open] > .faq-summary .faq-chevron {
+  rotate: 90deg;
+}
+
+.faq-item::details-content {
+  interpolate-size: allow-keywords;
+  overflow: clip;
+  contain: layout;
+}
+
+.faq-item:not([open])::details-content {
+  block-size: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .faq-item::details-content {
+    transition: block-size 0.24s ease, content-visibility 0.24s ease allow-discrete;
+    transition-behavior: allow-discrete;
+  }
+}
+
+.faq-answer {
+  padding: 0 18px 18px 40px;
+}
+
+.faq-answer p {
+  margin: 0;
+  max-width: 65ch;
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--ink-soft);
+}
+
+@media (max-width: 640px) {
+  .faq-summary {
+    padding: 14px 14px;
+    font-size: 15.5px;
+  }
+
+  .faq-answer {
+    padding: 0 14px 16px 36px;
+  }
+}
+
 @media (forced-colors: active) {
   .btn-primary,
   .btn-secondary,
@@ -5814,6 +5912,7 @@ button.studio-readiness-step:hover {
   .admin-queue,
   .admin-dossier,
   .studio-readiness,
+  .faq-item,
   dialog.tc-dialog {
     border: 1px solid ButtonText;
     box-shadow: none;

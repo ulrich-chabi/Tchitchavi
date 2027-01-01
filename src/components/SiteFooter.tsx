@@ -83,7 +83,7 @@ export function SiteFooter({
           <span>
             © {CURRENT_YEAR} {LEGAL_CONFIG.brandName} · {LEGAL_CONFIG.operatorName}
           </span>
-          <span>Récits illustrés chapitre par chapitre</span>
+          <span>BD en ligne chapitre par chapitre</span>
         </div>
       </div>
     </footer>

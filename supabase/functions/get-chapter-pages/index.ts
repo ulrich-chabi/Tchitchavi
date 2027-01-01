@@ -30,6 +30,18 @@ function extractBearerToken(req: Request): string | null {
   return token
 }
 
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+function extractClientIp(req: Request): string {
+  const cfIp = req.headers.get('cf-connecting-ip')?.trim()
+  if (cfIp) return cfIp.slice(0, 128)
+  const realIp = req.headers.get('x-real-ip')?.trim()
+  if (realIp) return realIp.slice(0, 128)
+  const forwarded = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim()
+  if (forwarded) return forwarded.slice(0, 128)
+  return 'unknown'
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: CORS_HEADERS })
@@ -57,12 +69,18 @@ Deno.serve(async (req: Request) => {
     const workId = typeof body?.work_id === 'string' ? body.work_id.trim() : ''
     const requestedChapterId = typeof body?.chapter_id === 'string' ? body.chapter_id.trim() : ''
     const chapterNumber =
-      typeof body?.chapter_number === 'number' && Number.isInteger(body.chapter_number) && body.chapter_number > 0
+      typeof body?.chapter_number === 'number' &&
+      Number.isInteger(body.chapter_number) &&
+      body.chapter_number > 0 &&
+      body.chapter_number <= 5000
         ? body.chapter_number
         : 1
 
-    if (!workId) {
-      return jsonResponse({ error: 'Identifiant œuvre manquant.' }, 400)
+    if (!UUID_PATTERN.test(workId)) {
+      return jsonResponse({ error: 'Identifiant de série invalide.' }, 400)
+    }
+    if (requestedChapterId && !UUID_PATTERN.test(requestedChapterId)) {
+      return jsonResponse({ error: 'Identifiant de chapitre invalide.' }, 400)
     }
 
     // Optional user JWT verification
@@ -82,15 +100,28 @@ Deno.serve(async (req: Request) => {
       }
     }
 
-    // Rate limit (90 req/min per user or IP)
-    const clientIp = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'anon'
-    const rateKey = await sha256Hex(`chapter-pages:${userId ?? clientIp}`)
-    const { data: withinLimit } = await admin.schema('private').rpc('consume_edge_rate_limit', {
-      p_key_hash: rateKey,
-      p_limit: 90,
-      p_window_seconds: 60,
-    })
-    if (withinLimit === false) {
+    // Double rate limit: Client IP (120/min) + authenticated User ID (90/min) — OWASP 2025 / P10
+    const clientIp = extractClientIp(req)
+    const ipRateKey = await sha256Hex(`chapter-pages:ip:${clientIp}`)
+    const rateChecks: Array<PromiseLike<{ data: unknown }>> = [
+      admin.schema('private').rpc('consume_edge_rate_limit', {
+        p_key_hash: ipRateKey,
+        p_limit: 120,
+        p_window_seconds: 60,
+      }),
+    ]
+    if (userId) {
+      const userRateKey = await sha256Hex(`chapter-pages:user:${userId}`)
+      rateChecks.push(
+        admin.schema('private').rpc('consume_edge_rate_limit', {
+          p_key_hash: userRateKey,
+          p_limit: 90,
+          p_window_seconds: 60,
+        }),
+      )
+    }
+    const rateResults = await Promise.all(rateChecks)
+    if (rateResults.some((res) => res.data === false)) {
       return jsonResponse({ error: 'Trop de requêtes. Patientez quelques instants.' }, 429)
     }
 

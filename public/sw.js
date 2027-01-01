@@ -1,5 +1,6 @@
-const CACHE = 'afrocomics-shell-v2'
+const CACHE = 'afrocomics-shell-v3'
 const SHELL = ['/', '/index.html', '/manifest.webmanifest', '/icon.svg', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png']
+const PRIVATE_PREFIXES = ['/admin', '/compte', '/devenir-createur/oeuvre', '/lire/']
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -9,8 +10,21 @@ self.addEventListener('install', (event) => {
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys()
-      .then((keys) => Promise.all(keys.filter((key) => (key.startsWith('tchitchavi-shell-') || key.startsWith('afrocomics-shell-') || key.startsWith('weblabel-shell-')) && key !== CACHE).map((key) => caches.delete(key))))
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(
+          keys
+            .filter(
+              (key) =>
+                (key.startsWith('tchitchavi-shell-') ||
+                  key.startsWith('afrocomics-shell-') ||
+                  key.startsWith('weblabel-shell-')) &&
+                key !== CACHE,
+            )
+            .map((key) => caches.delete(key)),
+        ),
+      )
       .then(() => self.clients.claim()),
   )
 })
@@ -21,27 +35,34 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET' || url.origin !== self.location.origin) return
 
   if (request.mode === 'navigate') {
+    const isPrivate = PRIVATE_PREFIXES.some((prefix) => url.pathname.startsWith(prefix))
     event.respondWith(
       fetch(request)
         .then((response) => {
-          const copy = response.clone()
-          void caches.open(CACHE).then((cache) => cache.put('/index.html', copy))
+          if (response.ok && !isPrivate && !url.search) {
+            const copy = response.clone()
+            void caches.open(CACHE).then((cache) => cache.put(request, copy))
+          }
           return response
         })
-        .catch(async () => (await caches.match('/index.html')) ?? Response.error()),
+        .catch(async () => (await caches.match(request)) ?? (await caches.match('/index.html')) ?? Response.error()),
     )
     return
   }
 
   if (url.pathname.startsWith('/assets/')) {
     event.respondWith(
-      caches.match(request).then((cached) => cached ?? fetch(request).then((response) => {
-        if (response.ok) {
-          const copy = response.clone()
-          void caches.open(CACHE).then((cache) => cache.put(request, copy))
-        }
-        return response
-      })),
+      caches.match(request).then(
+        (cached) =>
+          cached ??
+          fetch(request).then((response) => {
+            if (response.ok) {
+              const copy = response.clone()
+              void caches.open(CACHE).then((cache) => cache.put(request, copy))
+            }
+            return response
+          }),
+      ),
     )
   }
 })

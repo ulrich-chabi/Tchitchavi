@@ -1,7 +1,55 @@
 User-agent: *
 Allow: /
+Allow: /devenir-createur/regles
 Disallow: /admin
 Disallow: /compte
-Disallow: /devenir-createur
+Disallow: /devenir-createur/oeuvre/
+Disallow: /devenir-createur$
 Disallow: /lire/
 Disallow: /*?*
+
+# Moteurs de recherche & citation IA (autorisés sur les pages publiques et le guide créateurs)
+User-agent: OAI-SearchBot
+Allow: /
+Allow: /devenir-createur/regles
+Disallow: /admin
+Disallow: /compte
+Disallow: /devenir-createur/oeuvre/
+Disallow: /lire/
+
+User-agent: PerplexityBot
+Allow: /
+Allow: /devenir-createur/regles
+Disallow: /admin
+Disallow: /compte
+Disallow: /devenir-createur/oeuvre/
+Disallow: /lire/
+
+User-agent: Claude-SearchBot
+Allow: /
+Allow: /devenir-createur/regles
+Disallow: /admin
+Disallow: /compte
+Disallow: /devenir-createur/oeuvre/
+Disallow: /lire/
+
+User-agent: Claude-User
+Allow: /
+Allow: /devenir-createur/regles
+Disallow: /admin
+Disallow: /compte
+Disallow: /devenir-createur/oeuvre/
+Disallow: /lire/
+
+# Crawlers d'entraînement IA (bloqués par défaut pour protéger les droits d'auteur des créateurs)
+User-agent: GPTBot
+Disallow: /
+
+User-agent: ClaudeBot
+Disallow: /
+
+User-agent: Google-Extended
+Disallow: /
+
+User-agent: CCBot
+Disallow: /

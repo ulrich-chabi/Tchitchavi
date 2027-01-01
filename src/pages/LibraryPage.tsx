@@ -17,7 +17,7 @@ const TAB_TO_SLUG: Record<LibraryTab, string> = {
 }
 
 function readInitialLibraryTab(): LibraryTab {
-  const raw = new URLSearchParams(window.location.search).get('onglet')
+  const raw = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('onglet') : null
   if (raw === 'en-cours') return 'continue'
   if (raw === 'debloques') return 'unlocked'
   if (raw === 'suivis') return 'following'
@@ -229,7 +229,7 @@ export function LibraryPage({
                     <div className="chapter-row-left">
                       <span className="chapter-num">CH.{String(chNum).padStart(2, '0')}</span>
                       <div className="chapter-title-wrap">
-                        <strong>{workTitle} — {chTitle}</strong>
+                        <strong>{workTitle} · {chTitle}</strong>
                         <span className="progress-card-meta">
                           Acheté le {new Intl.DateTimeFormat('fr-FR').format(new Date(item.paidAt))} ·{' '}
                           {formatChapterPrice(item.amountMinor, item.currency)} · Accès permanent

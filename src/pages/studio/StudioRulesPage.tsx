@@ -1,4 +1,6 @@
-import { ArrowLeft, CheckCircle2, FileUp, Link2, Plus, ShieldCheck } from 'lucide-react'
+import { ArrowLeft, CheckCircle2, ChevronRight, FileUp, Link2, Plus, ShieldCheck } from 'lucide-react'
+import { CREATOR_RULES_COPY, CREATOR_RULES_FAQ } from '../../data/marketingContent'
+import { trackEvent } from '../../lib/analytics'
 import { followInternalLink, STUDIO_RULES_PATH, type BackTarget } from '../../lib/routing'
 
 type StudioRulesPageProps = {
@@ -26,12 +28,9 @@ export function StudioRulesPage({ back, onCreateProjectAndOpen }: StudioRulesPag
             </ol>
           </nav>
 
-          <span className="section-kicker">VENTE CHAPITRE PAR CHAPITRE · WEB LABEL</span>
-          <h1>Comment publier et vendre sur Afrocomics</h1>
-          <p>
-            Lancez votre Chapitre 1 comme un vrai produit, fixez votre propre prix en F CFA, € ou $, partagez votre
-            lien de vente sur vos réseaux/pubs, puis fidélisez vos lecteurs avec la suite de votre série.
-          </p>
+          <span className="section-kicker">{CREATOR_RULES_COPY.kicker}</span>
+          <h1>{CREATOR_RULES_COPY.title}</h1>
+          <p>{CREATOR_RULES_COPY.subtitle}</p>
         </div>
       </section>
 
@@ -42,48 +41,32 @@ export function StudioRulesPage({ back, onCreateProjectAndOpen }: StudioRulesPag
               <span className="bento-perk-icon">
                 <Link2 size={20} aria-hidden="true" />
               </span>
-              <h2>1. Prix libre &amp; lien de vente par chapitre</h2>
-              <p>
-                Zéro système de pièces compliqué : chaque chapitre a son propre prix (gratuit d’appel ou payant en F
-                CFA, € ou $, sans plafond) et génère immédiatement une page de vente dédiée partageable sur TikTok,
-                Facebook Ads, Instagram ou WhatsApp.
-              </p>
+              <h2>{CREATOR_RULES_COPY.cards[0].title}</h2>
+              <p>{CREATOR_RULES_COPY.cards[0].body}</p>
             </article>
 
             <article className="bento-perk-card">
               <span className="bento-perk-icon">
                 <FileUp size={20} aria-hidden="true" />
               </span>
-              <h2>2. Import Images &amp; PDF sans casse</h2>
-              <p>
-                Importez vos planches en JPG, PNG ou WebP, ou chargez directement un PDF (jusqu’à 30 Mo / 40 pages par
-                chapitre). Les doubles pages paysage sont découpées automatiquement pour une lecture fluide sur mobile,
-                avec option d’aperçu gratuit des 2 premières planches.
-              </p>
+              <h2>{CREATOR_RULES_COPY.cards[1].title}</h2>
+              <p>{CREATOR_RULES_COPY.cards[1].body}</p>
             </article>
 
             <article className="bento-perk-card">
               <span className="bento-perk-icon">
                 <CheckCircle2 size={20} aria-hidden="true" />
               </span>
-              <h2>3. Continuité de série &amp; liberté totale</h2>
-              <p>
-                Commencez par publier votre Chapitre 1, testez votre marché, puis ajoutez les Chapitres 2, 3, etc. à
-                votre rythme. Vos lecteurs enchaînent naturellement d’un épisode au suivant et vous pouvez réviser vos
-                prix à tout moment (inflation, promo) tout en gardant 100 % de vos droits d’auteur.
-              </p>
+              <h2>{CREATOR_RULES_COPY.cards[2].title}</h2>
+              <p>{CREATOR_RULES_COPY.cards[2].body}</p>
             </article>
 
             <article className="bento-perk-card">
               <span className="bento-perk-icon">
                 <ShieldCheck size={20} aria-hidden="true" />
               </span>
-              <h2>4. Validation unique Web Label à la 1re mise en ligne</h2>
-              <p>
-                Lorsqu’une nouvelle série est publiée pour la première fois, Web Label vérifie la qualité technique des
-                planches et l’authenticité de l’offre. Une fois validée, tous vos prochains chapitres et ajustements de
-                tarifs paraissent directement.
-              </p>
+              <h2>{CREATOR_RULES_COPY.cards[3].title}</h2>
+              <p>{CREATOR_RULES_COPY.cards[3].body}</p>
             </article>
           </div>
 
@@ -98,8 +81,44 @@ export function StudioRulesPage({ back, onCreateProjectAndOpen }: StudioRulesPag
             </a>
             <button type="button" className="btn-primary" onClick={onCreateProjectAndOpen}>
               <Plus size={16} aria-hidden="true" />
-              Créer ma première série
+              {CREATOR_RULES_COPY.primaryCta}
             </button>
+          </div>
+          <p className="hero-reassurance" style={{ marginTop: 14 }}>
+            {CREATOR_RULES_COPY.reassurance}
+          </p>
+        </div>
+      </section>
+
+      <section className="tc-section tc-section--alt tc-section--deferred" aria-labelledby="creator-faq-heading">
+        <div className="tc-container">
+          <div className="section-header" style={{ marginBottom: 22 }}>
+            <div>
+              <span className="section-kicker">QUESTIONS FRÉQUENTES</span>
+              <h2 id="creator-faq-heading">{CREATOR_RULES_COPY.faqTitle}</h2>
+            </div>
+          </div>
+
+          <div className="faq-accordion">
+            {CREATOR_RULES_FAQ.map((item) => (
+              <details
+                key={item.id}
+                className="faq-item"
+                onToggle={(e) => {
+                  if (e.currentTarget.open) {
+                    trackEvent('faq_toggle', { faq_id: item.id, page: 'studio_rules' })
+                  }
+                }}
+              >
+                <summary className="faq-summary">
+                  <ChevronRight size={17} className="faq-chevron" aria-hidden="true" />
+                  <span>{item.question}</span>
+                </summary>
+                <div className="faq-answer">
+                  <p>{item.answer}</p>
+                </div>
+              </details>
+            ))}
           </div>
         </div>
       </section>

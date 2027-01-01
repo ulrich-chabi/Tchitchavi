@@ -8,6 +8,7 @@
       try {
         var s = localStorage.getItem('afrocomics:theme:v2');
         if (s === 'light' || s === 'dark') {
+          document.documentElement.dataset.theme = s;
           document.querySelector('meta[name="color-scheme"]').content = s;
         }
       } catch (e) {}
@@ -15,46 +16,25 @@
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
-    <meta name="theme-color" content="#F7F4EC" />
+    <meta name="theme-color" content="#F7F5EF" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Afrocomics" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="description" content="Afrocomics par Web Label — Plateforme de lecture et de vente de récits illustrés chapitre par chapitre. Découvrez des auteurs originaux et publiez vos séries." />
+    <meta name="description" content="Importez vos images ou PDF, fixez votre prix en F CFA, € ou $ et partagez un lien de vente direct. Lecture dans le navigateur sans PDF piratable." />
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="fr_FR" />
     <meta property="og:site_name" content="Afrocomics" />
-    <meta property="og:title" content="Afrocomics — Récits illustrés chapitre par chapitre" />
-    <meta property="og:description" content="Découvrez et achetez des récits illustrés chapitre par chapitre sur Afrocomics, édité par Web Label." />
+    <meta property="og:title" content="Afrocomics | Vendez et lisez des BD chapitre par chapitre" />
+    <meta property="og:description" content="Vente directe chapitre par chapitre en F CFA, € ou $, lecture dans le navigateur sur téléphone et ordinateur, sans fichier PDF piratable." />
     <meta property="og:image" content="/icon-512.png" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Afrocomics — Récits illustrés chapitre par chapitre" />
-    <meta name="twitter:description" content="Plateforme de lecture et de publication de récits illustrés chapitre par chapitre, éditée par Web Label." />
-    <title>Afrocomics — Récits illustrés chapitre par chapitre</title>
-    <script type="application/ld+json">
-      {
-        "@context": "https://schema.org",
-        "@graph": [
-          {
-            "@type": "Organization",
-            "name": "Web Label",
-            "brand": {
-              "@type": "Brand",
-              "name": "Afrocomics"
-            },
-            "logo": "/icon-512.png"
-          },
-          {
-            "@type": "WebSite",
-            "name": "Afrocomics",
-            "inLanguage": "fr",
-            "description": "Plateforme de lecture numérique et de publication de récits illustrés chapitre par chapitre, éditée par Web Label."
-          }
-        ]
-      }
-    </script>
+    <meta name="twitter:title" content="Afrocomics | Vendez et lisez des BD chapitre par chapitre" />
+    <meta name="twitter:description" content="Vente directe chapitre par chapitre en F CFA, € ou $, lecture dans le navigateur sur téléphone et ordinateur, sans fichier PDF piratable." />
+    <title>Afrocomics | Vendez et lisez des BD chapitre par chapitre</title>
+    <!--afrocomics-head-->
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><!--afrocomics-ssr--></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
