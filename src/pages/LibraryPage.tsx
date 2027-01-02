@@ -220,14 +220,19 @@ export function LibraryPage({
             <div className="chapters-list">
               {purchasedChapters.map((item) => {
                 const publicWork = works.find((w) => w.id === item.workId)
+                const isBundle = item.purchaseKind === 'bundle' || item.chapterId === null
                 const ch = publicWork?.customChapters?.find((c) => c.id === item.chapterId)
                 const workTitle = publicWork?.title ?? item.workTitle ?? 'Série Afrocomics'
                 const chNum = ch?.chapterNumber ?? item.chapterNumber ?? 1
-                const chTitle = ch?.title ?? item.chapterTitle ?? `Chapitre ${chNum}`
+                const chTitle = isBundle
+                  ? 'Pack Intégral (tous les chapitres)'
+                  : ch?.title ?? item.chapterTitle ?? `Chapitre ${chNum}`
                 return (
                   <div key={item.id} className="chapter-row">
                     <div className="chapter-row-left">
-                      <span className="chapter-num">CH.{String(chNum).padStart(2, '0')}</span>
+                      <span className="chapter-num">
+                        {isBundle ? 'PACK' : `CH.${String(chNum).padStart(2, '0')}`}
+                      </span>
                       <div className="chapter-title-wrap">
                         <strong>{workTitle} · {chTitle}</strong>
                         <span className="progress-card-meta">

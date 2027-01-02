@@ -3,7 +3,7 @@ import { useState, type CSSProperties } from 'react'
 import { WorkCard } from '../components/WorkCard'
 import type { Creator, Work } from '../data/catalogTypes'
 import { formatChapterPrice, uiCopy, type Currency } from '../data/i18n'
-import { HOME_FAQ_ITEMS, HOME_LAUNCH_COPY } from '../data/marketingContent'
+import { CREATOR_PRICING_GRID, HOME_FAQ_ITEMS, HOME_LAUNCH_COPY } from '../data/marketingContent'
 import { trackEvent } from '../lib/analytics'
 import {
   chapterSalesPath,
@@ -444,6 +444,37 @@ export function HomePage({
           </div>
         </section>
       )}
+
+      {/* 5b. CREATOR COMMISSION & PAYOUT TRANSPARENCY */}
+      <section className="tc-section tc-section--compact tc-section--deferred" aria-labelledby="home-pricing-heading">
+        <div className="tc-container">
+          <div className="section-header" style={{ marginBottom: 20 }}>
+            <div>
+              <span className="section-kicker">{CREATOR_PRICING_GRID.kicker}</span>
+              <h2 id="home-pricing-heading">{CREATOR_PRICING_GRID.title}</h2>
+              <p>{CREATOR_PRICING_GRID.subtitle}</p>
+            </div>
+            <a
+              className="section-link"
+              href={STUDIO_RULES_PATH}
+              onClick={(e) => followInternalLink(e, onOpenStudioRules)}
+            >
+              Voir toutes les conditions
+              <ArrowRight size={16} aria-hidden="true" />
+            </a>
+          </div>
+
+          <div className="pricing-transparency-strip">
+            {CREATOR_PRICING_GRID.cards.map((card) => (
+              <article key={card.label} className="pricing-transparency-card">
+                <strong className="pricing-transparency-value">{card.value}</strong>
+                <span className="pricing-transparency-label">{card.label}</span>
+                <p>{card.detail}</p>
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
 
       {/* 6. BLUF FAQ (COLD-TRAFFIC OBJECTIONS & AEO/GEO) */}
       <section className="tc-section tc-section--alt tc-section--deferred" aria-labelledby="home-faq-heading">

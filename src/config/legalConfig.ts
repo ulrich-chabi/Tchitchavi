@@ -35,13 +35,13 @@ export const LEGAL_CONFIG = {
     'Formalités déclaratives auprès de l’APDP (Autorité de Protection des Données à caractère Personnel du Bénin) prévues avant traitement commercial à grande échelle.',
   commissionDisclosure:
     readEnv('VITE_LEGAL_COMMISSION_NOTE') ||
-    'Le taux de commission de service Web Label et les frais du prestataire de paiement agréé sont communiqués clairement dans l’Espace Créateur avant toute activation commerciale d’un chapitre payant.',
+    'Afrocomics ne facture aucun abonnement fixe (0 F CFA par mois). Une commission unique de 10 % du montant payé par l’acheteur est prélevée uniquement lors d’une vente effective (90 % revenant au créateur). Les gains validés sont virés sous 72 heures ouvrées après demande de retrait, sous réserve des vérifications KYC et anti-fraude du prestataire de paiement agréé.',
   hostingFrontend:
     'Vercel Inc., 440 N Barranca Ave #4133, Covina, CA 91723, États-Unis — diffusion HTTPS mondiale.',
   hostingBackend:
     'Supabase Inc. (infrastructure AWS région Union Européenne — Paris, eu-west-3) — base de données PostgreSQL chiffrée, authentification sécurisée et stockage privé des planches.',
-  effectiveDate: '30 décembre 2026',
-  documentVersion: '1.0',
+  effectiveDate: '2 janvier 2027',
+  documentVersion: '1.1',
 } as const
 
 export function formatContactChannel(email: string, roleLabel: string): string {

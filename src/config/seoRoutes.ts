@@ -52,7 +52,7 @@ export const STATIC_SEO_ROUTES: readonly StaticSeoRoute[] = [
     path: '/devenir-createur/regles',
     title: 'Publier et vendre sa BD par chapitre | Afrocomics',
     description:
-      'Importez images ou PDF (doubles pages coupées pour mobile), fixez votre prix libre en F CFA, € ou $ et gardez 100 % de vos droits d’auteur.',
+      '0 F CFA d’abonnement, 10 % fixe par vente, reversement sous 72 h ouvrées. Importez images ou PDF, créez packs, codes promo et Pixels Ads.',
     ogType: 'website',
     includeInSitemap: true,
     changefreq: 'weekly',
@@ -104,7 +104,7 @@ export const STATIC_SEO_ROUTES: readonly StaticSeoRoute[] = [
     path: '/cookies',
     title: 'Cookies et stockage local | Afrocomics',
     description:
-      'Afrocomics fonctionne sans cookie publicitaire ni traceur tiers. Consultez l’inventaire exact du stockage local technique utilisé.',
+      'Zéro traceur publicitaire propre sur Afrocomics. Les pixels Meta et TikTok des créateurs ne chargent qu’après accord explicite du visiteur.',
     includeInSitemap: true,
     changefreq: 'monthly',
     priority: '0.4',

@@ -1,6 +1,7 @@
 import { ArrowLeft } from 'lucide-react'
 import { Suspense, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { CheckoutModal, type CheckoutTarget } from './components/CheckoutModal'
+import { CreatorPixelConsentBar } from './components/CreatorPixelConsentBar'
 import { SiteFooter } from './components/SiteFooter'
 import { SiteHeader } from './components/SiteHeader'
 import { ToastBanner, type ToastMessage } from './components/ToastBanner'
@@ -11,6 +12,12 @@ import { uiCopy } from './data/i18n'
 import { studioProjectToWork, type StudioProject } from './data/studioTypes'
 import type { PurchasedChapterRecord } from './lib/afrocomicsApi'
 import { trackEvent } from './lib/analytics'
+import {
+  getCreatorPixelConsent,
+  setCreatorPixelConsent,
+  trackCreatorPixelEvent,
+  type CreatorPixelConsentState,
+} from './lib/creatorPixels'
 import {
   getNavHistoryServerSnapshot,
   getNavHistorySnapshot,
@@ -81,6 +88,7 @@ type Page =
 
 type PostAuthIntent =
   | { kind: 'checkout'; work: Work; chapter: CustomChapterData }
+  | { kind: 'checkout-bundle'; work: Work; chapterCount: number }
   | { kind: 'studio' }
   | { kind: 'admin' }
 
@@ -279,6 +287,7 @@ export default function App({ initialPath }: AppProps) {
   const [postAuthIntent, setPostAuthIntent] = useState<PostAuthIntent | null>(null)
   const [toast, setToast] = useState<ToastMessage | null>(null)
   const [routeEpoch, setRouteEpoch] = useState(0)
+  const [pixelConsent, setPixelConsent] = useState<CreatorPixelConsentState>(() => getCreatorPixelConsent())
 
   const notify = useCallback((text: string, kind: 'info' | 'success' | 'warn' = 'success') => {
     setToast({ id: Date.now() + Math.random(), text, kind })
@@ -321,11 +330,14 @@ export default function App({ initialPath }: AppProps) {
   }, [selectedWork, readerChapterNumber])
 
   useEffect(() => {
-    document.documentElement.dataset.theme = theme
+    if (document.documentElement.dataset.theme !== theme) {
+      document.documentElement.dataset.theme = theme
+    }
     const metaScheme = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]')
-    if (metaScheme) metaScheme.content = theme
+    if (metaScheme && metaScheme.content !== theme) metaScheme.content = theme
     const metaThemeColor = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
-    if (metaThemeColor) metaThemeColor.content = theme === 'dark' ? '#090B10' : '#F7F5EF'
+    const nextColor = theme === 'dark' ? '#0E1015' : '#F7F4EC'
+    if (metaThemeColor && metaThemeColor.content !== nextColor) metaThemeColor.content = nextColor
     try {
       window.localStorage.setItem('afrocomics:theme:v2', theme)
     } catch {
@@ -595,14 +607,75 @@ export default function App({ initialPath }: AppProps) {
   )
 
   const openChapterCheckout = useCallback((work: Work, chapter: CustomChapterData) => {
-    setCheckoutTarget({ work, chapter })
+    setCheckoutTarget({ kind: 'chapter', work, chapter })
     trackEvent('begin_checkout', {
       work_id: work.id,
       chapter_id: chapter.id,
       chapter_number: chapter.chapterNumber,
       currency: chapter.priceCurrency,
     })
+    trackCreatorPixelEvent(
+      'InitiateCheckout',
+      {
+        contentId: chapter.id,
+        contentName: `${work.title} · Ch. ${chapter.chapterNumber}`,
+        value: chapter.priceAmount,
+        currency: chapter.priceCurrency,
+      },
+      work.metaPixelId,
+      work.tiktokPixelId,
+    )
   }, [])
+
+  const openBundleCheckout = useCallback((work: Work, chapterCount: number) => {
+    if (!work.bundleEnabled || !work.bundlePriceAmount || work.bundlePriceAmount <= 0) return
+    const bundleCurrency = work.bundlePriceCurrency ?? 'XOF'
+    setCheckoutTarget({
+      kind: 'bundle',
+      work,
+      chapterCount,
+      bundlePriceAmount: work.bundlePriceAmount,
+      bundlePriceCurrency: bundleCurrency,
+    })
+    trackEvent('begin_checkout', {
+      work_id: work.id,
+      purchase_kind: 'bundle',
+      currency: bundleCurrency,
+    })
+    trackCreatorPixelEvent(
+      'InitiateCheckout',
+      {
+        contentId: `bundle:${work.id}`,
+        contentName: `Pack Intégral · ${work.title}`,
+        value: work.bundlePriceAmount,
+        currency: bundleCurrency,
+      },
+      work.metaPixelId,
+      work.tiktokPixelId,
+    )
+  }, [])
+
+  useEffect(() => {
+    if (pixelConsent !== 'granted') return
+    if ((page !== 'work' && page !== 'chapter-sales') || !selectedWork) return
+    if (!selectedWork.metaPixelId && !selectedWork.tiktokPixelId) return
+
+    const ch =
+      page === 'chapter-sales'
+        ? selectedWork.customChapters?.find((c) => c.chapterNumber === salesChapterNumber)
+        : undefined
+    trackCreatorPixelEvent(
+      'ViewContent',
+      {
+        contentId: ch ? ch.id : selectedWork.id,
+        contentName: ch ? `${selectedWork.title} · Ch. ${ch.chapterNumber}` : selectedWork.title,
+        value: ch ? ch.priceAmount : selectedWork.startingPriceAmount ?? selectedWork.price,
+        currency: ch ? ch.priceCurrency : selectedWork.startingPriceCurrency ?? 'XOF',
+      },
+      selectedWork.metaPixelId,
+      selectedWork.tiktokPixelId,
+    )
+  }, [pixelConsent, page, selectedWork, salesChapterNumber])
 
   const handleToggleFavorite = useCallback(
     (workId: string) => {
@@ -624,7 +697,15 @@ export default function App({ initialPath }: AppProps) {
 
   const handleRequireCheckoutAuth = useCallback(() => {
     if (checkoutTarget) {
-      setPostAuthIntent({ kind: 'checkout', work: checkoutTarget.work, chapter: checkoutTarget.chapter })
+      if (checkoutTarget.kind === 'bundle') {
+        setPostAuthIntent({
+          kind: 'checkout-bundle',
+          work: checkoutTarget.work,
+          chapterCount: checkoutTarget.chapterCount,
+        })
+      } else {
+        setPostAuthIntent({ kind: 'checkout', work: checkoutTarget.work, chapter: checkoutTarget.chapter })
+      }
     }
     setCheckoutTarget(null)
     goAccount()
@@ -642,25 +723,55 @@ export default function App({ initialPath }: AppProps) {
 
   const handleConfirmChapterCheckout = useCallback(
     async (
+      purchaseKind: 'chapter' | 'bundle',
       workId: string,
-      chapterId: string,
+      chapterId: string | undefined,
       currency: 'XOF' | 'EUR' | 'USD',
       paymentMethod: 'card' | 'paypal' | 'apple' | 'google',
       waiveWithdrawal: boolean,
+      promoCode?: string,
     ) => {
       const activeTarget = checkoutTarget
-      const returnUrl = activeTarget ? readerPath(activeTarget.work.id, activeTarget.chapter.chapterNumber) : '/'
+      const returnUrl =
+        activeTarget?.kind === 'bundle'
+          ? workPath(activeTarget.work)
+          : activeTarget
+            ? readerPath(activeTarget.work.id, activeTarget.chapter.chapterNumber)
+            : '/'
       const res = await library.startChapterCheckout(
+        purchaseKind,
         workId,
         chapterId,
         currency,
         paymentMethod,
         waiveWithdrawal,
         returnUrl,
+        promoCode,
       )
       if (res.ok && !res.redirectUrl) {
+        if (activeTarget) {
+          trackCreatorPixelEvent(
+            'Purchase',
+            {
+              contentId: activeTarget.kind === 'bundle' ? `bundle:${activeTarget.work.id}` : activeTarget.chapter.id,
+              contentName:
+                activeTarget.kind === 'bundle'
+                  ? `Pack Intégral · ${activeTarget.work.title}`
+                  : `${activeTarget.work.title} · Ch. ${activeTarget.chapter.chapterNumber}`,
+              value:
+                activeTarget.kind === 'bundle'
+                  ? activeTarget.bundlePriceAmount
+                  : activeTarget.chapter.priceAmount,
+              currency,
+            },
+            activeTarget.work.metaPixelId,
+            activeTarget.work.tiktokPixelId,
+          )
+        }
         setCheckoutTarget(null)
-        if (page === 'reader' && selectedWorkId === workId) {
+        if (activeTarget?.kind === 'bundle') {
+          notify(`Pack Intégral « ${activeTarget.work.title} » débloqué. Bonne lecture !`, 'success')
+        } else if (page === 'reader' && selectedWorkId === workId) {
           notify('Chapitre débloqué : lecture complète activée.', 'success')
         } else if (activeTarget) {
           const chList = activeTarget.work.customChapters ?? []
@@ -692,6 +803,26 @@ export default function App({ initialPath }: AppProps) {
         goAdmin()
         return
       }
+      if (intent.kind === 'checkout-bundle') {
+        const liveWork = allWorks.find((w) => w.id === intent.work.id) ?? intent.work
+        openWork(liveWork)
+        if (
+          liveWork.bundleEnabled &&
+          liveWork.bundlePriceAmount &&
+          liveWork.bundlePriceAmount > 0 &&
+          !library.bundleUnlockedWorkIds.includes(liveWork.id)
+        ) {
+          setCheckoutTarget({
+            kind: 'bundle',
+            work: liveWork,
+            chapterCount: intent.chapterCount,
+            bundlePriceAmount: liveWork.bundlePriceAmount,
+            bundlePriceCurrency: liveWork.bundlePriceCurrency ?? 'XOF',
+          })
+          notify('Vous êtes connecté. Vous pouvez finaliser l’achat du Pack Intégral.', 'success')
+        }
+        return
+      }
       if (intent.kind === 'checkout') {
         const liveWork = allWorks.find((w) => w.id === intent.work.id) ?? intent.work
         const isCreatorOwner = Boolean(
@@ -701,6 +832,7 @@ export default function App({ initialPath }: AppProps) {
         const alreadyOwned =
           isCreatorOwner ||
           isAdminUser ||
+          library.bundleUnlockedWorkIds.includes(liveWork.id) ||
           intent.chapter.isFree ||
           intent.chapter.priceAmount <= 0 ||
           library.unlockedChapterIds.includes(intent.chapter.id)
@@ -714,7 +846,7 @@ export default function App({ initialPath }: AppProps) {
           notify('Ce chapitre est déjà accessible dans votre compte.', 'info')
         } else {
           openChapterSales(liveWork, intent.chapter.chapterNumber)
-          setCheckoutTarget({ work: liveWork, chapter: intent.chapter })
+          setCheckoutTarget({ kind: 'chapter', work: liveWork, chapter: intent.chapter })
           notify('Vous êtes connecté. Vous pouvez finaliser votre achat.', 'success')
         }
       }
@@ -725,10 +857,12 @@ export default function App({ initialPath }: AppProps) {
     library.isSignedIn,
     library.profile,
     library.studioLoading,
+    library.bundleUnlockedWorkIds,
     library.unlockedChapterIds,
     allWorks,
     goStudioHome,
     goAdmin,
+    openWork,
     openChapterSales,
     openReader,
     notify,
@@ -815,6 +949,9 @@ export default function App({ initialPath }: AppProps) {
     if (postAuthIntent.kind === 'checkout') {
       return `Connectez-vous pour finaliser l’achat de CH.${String(postAuthIntent.chapter.chapterNumber).padStart(2, '0')} · ${postAuthIntent.work.title}.`
     }
+    if (postAuthIntent.kind === 'checkout-bundle') {
+      return `Connectez-vous pour finaliser l’achat du Pack Intégral · ${postAuthIntent.work.title}.`
+    }
     if (postAuthIntent.kind === 'studio') {
       return 'Connectez-vous pour ouvrir votre espace créateur et gérer vos séries.'
     }
@@ -836,26 +973,32 @@ export default function App({ initialPath }: AppProps) {
   const TrustView = syncPages.TrustCenter ?? LazyTrustCenter
 
   const handleToggleTheme = useCallback(() => {
-    setTheme((prev) => {
-      const next = prev === 'dark' ? 'light' : 'dark'
-      if (typeof document !== 'undefined') {
-        document.documentElement.dataset.theme = next
-        const metaScheme = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]')
-        if (metaScheme) metaScheme.content = next
-        const metaThemeColor = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
-        if (metaThemeColor) metaThemeColor.content = next === 'dark' ? '#0E1015' : '#F7F4EC'
-      }
-      try {
-        window.localStorage.setItem('afrocomics:theme:v2', next)
-      } catch {
-        // Ignore storage errors
-      }
-      return next
-    })
-  }, [])
+    const next: 'dark' | 'light' = theme === 'dark' ? 'light' : 'dark'
+    if (typeof document !== 'undefined') {
+      const root = document.documentElement
+      root.classList.add('is-theme-switching')
+      root.dataset.theme = next
+      const metaScheme = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]')
+      if (metaScheme) metaScheme.content = next
+      const metaThemeColor = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
+      if (metaThemeColor) metaThemeColor.content = next === 'dark' ? '#0E1015' : '#F7F4EC'
+      void root.offsetHeight
+      window.requestAnimationFrame(() => {
+        window.requestAnimationFrame(() => {
+          root.classList.remove('is-theme-switching')
+        })
+      })
+    }
+    try {
+      window.localStorage.setItem('afrocomics:theme:v2', next)
+    } catch {
+      // Ignore storage errors
+    }
+    setTheme(next)
+  }, [theme])
 
   return (
-    <div className={`site-shell ${theme === 'light' ? 'theme-light' : ''}`}>
+    <div className={`site-shell ${theme === 'light' ? 'theme-light' : 'theme-dark'}`}>
       <a className="skip-link" href="#main-content">
         {t.skipToContent}
       </a>
@@ -952,12 +1095,14 @@ export default function App({ initialPath }: AppProps) {
                 )}
                 isAdmin={library.profile?.role === 'admin'}
                 unlockedIds={library.unlockedIds}
+                bundleUnlockedWorkIds={library.bundleUnlockedWorkIds}
                 unlockedChapterIds={library.unlockedChapterIds}
                 displayCurrency={library.profile?.preferredCurrency}
                 progress={library.progressByWork[selectedWork.id]}
                 back={makeBackTarget('/decouvrir', t.navSearch, t.backCatalog, () => goDiscover('all'))}
                 onOpenReader={openReader}
                 onOpenChapterCheckout={openChapterCheckout}
+                onOpenBundleCheckout={openBundleCheckout}
                 onOpenChapterSales={openChapterSales}
                 onToggleFavorite={handleToggleFavorite}
                 onOpenCreator={openCreator}
@@ -970,6 +1115,7 @@ export default function App({ initialPath }: AppProps) {
               <LazyChapterSalesPage
                 work={selectedWork}
                 chapterNumber={salesChapterNumber}
+                bundleUnlockedWorkIds={library.bundleUnlockedWorkIds}
                 unlockedChapterIds={library.unlockedChapterIds}
                 isCreatorOwner={Boolean(
                   library.profile?.creatorId &&
@@ -983,6 +1129,7 @@ export default function App({ initialPath }: AppProps) {
                 )}
                 onOpenReader={openReader}
                 onOpenChapterCheckout={openChapterCheckout}
+                onOpenBundleCheckout={openBundleCheckout}
                 onOpenWork={openWork}
                 onOpenChapterSales={openChapterSales}
                 onOpenCreator={openCreator}
@@ -996,6 +1143,7 @@ export default function App({ initialPath }: AppProps) {
                 work={selectedWork}
                 chapterIndex={resolvedReaderChapterIndex}
                 initialPage={readerStartPage}
+                bundleUnlockedWorkIds={library.bundleUnlockedWorkIds}
                 unlockedChapterIds={library.unlockedChapterIds}
                 displayCurrency={library.profile?.preferredCurrency}
                 prefs={library.readerPrefs}
@@ -1089,20 +1237,29 @@ export default function App({ initialPath }: AppProps) {
             {/* DEDICATED CREATOR STUDIO PAGES (1 page = 1 function, Chariow chapter model) */}
             {page === 'studio-home' && (
               <LazyStudioDashboardPage
+                key={`${library.profile?.id ?? 'guest'}-${library.profile?.metaPixelId ?? ''}-${library.profile?.tiktokPixelId ?? ''}`}
                 isSupabaseConfigured={library.isSupabaseConfigured}
                 isSignedIn={library.isSignedIn}
                 studioLoading={library.studioLoading}
                 projects={library.studioProjects}
+                metaPixelId={library.profile?.metaPixelId ?? ''}
+                tiktokPixelId={library.profile?.tiktokPixelId ?? ''}
+                promoCodes={library.promoCodes}
                 storageWarning={library.storageWarning}
                 onGoAccount={handleRequireStudioAuth}
                 onCreateProject={async () => {
                   trackEvent('creator_start_series', { surface: 'studio_dashboard' })
                   return library.createStudioProject()
                 }}
+                onSavePixels={library.saveCreatorPixels}
+                onCreatePromo={library.createPromoCode}
+                onTogglePromo={library.togglePromoCode}
+                onDeletePromo={library.deletePromoCode}
                 onOpenWorkEditor={goStudioWork}
                 onOpenWorkChapters={goStudioChapters}
                 onOpenRules={goStudioRules}
                 onOpenPublicWork={openWork}
+                onNotify={notify}
               />
             )}
 
@@ -1217,9 +1374,25 @@ export default function App({ initialPath }: AppProps) {
       )}
 
       <CheckoutModal
-        key={`${checkoutTarget?.chapter.id ?? 'none'}-${library.profile?.preferredCurrency ?? checkoutTarget?.chapter.priceCurrency ?? 'XOF'}`}
+        key={`${
+          checkoutTarget?.kind === 'bundle'
+            ? `bundle-${checkoutTarget.work.id}`
+            : checkoutTarget?.chapter.id ?? 'none'
+        }-${
+          library.profile?.preferredCurrency ??
+          (checkoutTarget?.kind === 'bundle'
+            ? checkoutTarget.bundlePriceCurrency
+            : checkoutTarget?.chapter.priceCurrency) ??
+          'XOF'
+        }`}
         target={checkoutTarget}
-        defaultCurrency={library.profile?.preferredCurrency ?? checkoutTarget?.chapter.priceCurrency ?? 'XOF'}
+        defaultCurrency={
+          library.profile?.preferredCurrency ??
+          (checkoutTarget?.kind === 'bundle'
+            ? checkoutTarget.bundlePriceCurrency
+            : checkoutTarget?.chapter.priceCurrency) ??
+          'XOF'
+        }
         isSignedIn={library.isSignedIn}
         isSupabaseConfigured={library.isSupabaseConfigured}
         onClose={() => setCheckoutTarget(null)}
@@ -1228,8 +1401,29 @@ export default function App({ initialPath }: AppProps) {
           setCheckoutTarget(null)
           openTrust('refunds')
         }}
+        onValidatePromo={library.validatePromoCode}
         onConfirmCheckout={handleConfirmChapterCheckout}
       />
+
+      {(page === 'work' || page === 'chapter-sales') &&
+        selectedWork &&
+        (selectedWork.metaPixelId || selectedWork.tiktokPixelId) &&
+        pixelConsent === null && (
+          <CreatorPixelConsentBar
+            creatorName={selectedWork.creator}
+            hasMeta={Boolean(selectedWork.metaPixelId)}
+            hasTikTok={Boolean(selectedWork.tiktokPixelId)}
+            onAccept={() => {
+              setCreatorPixelConsent('granted')
+              setPixelConsent('granted')
+            }}
+            onDecline={() => {
+              setCreatorPixelConsent('denied')
+              setPixelConsent('denied')
+            }}
+            onOpenCookiesPolicy={() => openTrust('cookies')}
+          />
+        )}
 
       <ToastBanner
         toast={toast}

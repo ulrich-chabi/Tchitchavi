@@ -10,6 +10,8 @@ export type Creator = {
   bio: string
   avatarArt: string
   accentHex: string
+  metaPixelId?: string
+  tiktokPixelId?: string
 }
 
 export type ReaderPlate = {
@@ -57,6 +59,11 @@ export type Work = {
   popularityRank?: number
   featured?: boolean
   reader_effect?: 'fade' | 'rise' | 'zoom'
+  bundleEnabled?: boolean
+  bundlePriceAmount?: number
+  bundlePriceCurrency?: Currency
+  metaPixelId?: string
+  tiktokPixelId?: string
   customChapters?: CustomChapterData[]
 }
 

@@ -1,6 +1,8 @@
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts'
 import { createClient } from 'npm:@supabase/supabase-js@2'
 
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
 function jsonResponse(payload: unknown, status = 200) {
   return new Response(JSON.stringify(payload), {
     status,
@@ -90,6 +92,8 @@ Deno.serve(async (req: Request) => {
             user_id?: string
             work_id?: string
             chapter_id?: string
+            purchase_kind?: string
+            promo_code_id?: string
             payment_method?: string
           }
         }
@@ -102,12 +106,18 @@ Deno.serve(async (req: Request) => {
 
     const session = event.data?.object
     const meta = session?.metadata
+    const purchaseKind = meta?.purchase_kind === 'bundle' ? 'bundle' : 'chapter'
+    const chapterId = meta?.chapter_id && UUID_PATTERN.test(meta.chapter_id) ? meta.chapter_id : null
+    const promoCodeId = meta?.promo_code_id && UUID_PATTERN.test(meta.promo_code_id) ? meta.promo_code_id : null
+
     if (
       session?.payment_status !== 'paid' ||
       !session.id ||
       !meta?.user_id ||
+      !UUID_PATTERN.test(meta.user_id) ||
       !meta.work_id ||
-      !meta.chapter_id
+      !UUID_PATTERN.test(meta.work_id) ||
+      (purchaseKind === 'chapter' && !chapterId)
     ) {
       return jsonResponse({ error: 'Métadonnées de paiement incomplètes.' }, 400)
     }
@@ -116,16 +126,31 @@ Deno.serve(async (req: Request) => {
       auth: { persistSession: false, autoRefreshToken: false },
     })
 
-    // Idempotent insert keyed on provider_reference or existing paid purchase
-    const { data: existing } = await admin
+    // Idempotent check keyed on provider_reference or existing paid entitlement
+    const { data: existingRef } = await admin
+      .from('purchases')
+      .select('id')
+      .eq('provider', provider)
+      .eq('provider_reference', session.id)
+      .maybeSingle()
+
+    if (existingRef) {
+      return jsonResponse({ received: true, duplicate: true })
+    }
+
+    const existingQuery = admin
       .from('purchases')
       .select('id')
       .eq('user_id', meta.user_id)
-      .eq('chapter_id', meta.chapter_id)
+      .eq('work_id', meta.work_id)
       .eq('status', 'paid')
-      .maybeSingle()
 
-    if (existing) {
+    const { data: existingItem } =
+      purchaseKind === 'bundle'
+        ? await existingQuery.is('chapter_id', null).maybeSingle()
+        : await existingQuery.eq('chapter_id', chapterId!).maybeSingle()
+
+    if (existingItem) {
       return jsonResponse({ received: true, duplicate: true })
     }
 
@@ -133,7 +158,9 @@ Deno.serve(async (req: Request) => {
     const { error: insErr } = await admin.from('purchases').insert({
       user_id: meta.user_id,
       work_id: meta.work_id,
-      chapter_id: meta.chapter_id,
+      chapter_id: purchaseKind === 'bundle' ? null : chapterId,
+      purchase_kind: purchaseKind,
+      promo_code_id: promoCodeId,
       status: 'paid',
       amount_cents: Math.max(0, Math.round(session.amount_total ?? 0)),
       currency: currency === 'EUR' || currency === 'USD' ? currency : 'XOF',
@@ -148,7 +175,11 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ error: 'Échec enregistrement achat.' }, 500)
     }
 
-    return jsonResponse({ received: true, unlocked: true })
+    if (promoCodeId) {
+      await admin.schema('private').rpc('increment_promo_code_use', { p_promo_code_id: promoCodeId })
+    }
+
+    return jsonResponse({ received: true, unlocked: true, purchase_kind: purchaseKind })
   } catch (err) {
     console.error('payment-webhook error:', err)
     return jsonResponse({ error: 'Erreur traitement webhook.' }, 500)

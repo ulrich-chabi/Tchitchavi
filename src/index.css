@@ -3,7 +3,7 @@
 @layer base {
   :root {
     color-scheme: light;
-    font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+    font-family: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
     font-synthesis: none;
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
@@ -11,13 +11,11 @@
     font-optical-sizing: auto;
   }
 
-  :root[data-theme='dark'],
-  :root:has(> head > meta[name="color-scheme"][content="dark"]) {
+  :root[data-theme='dark'] {
     color-scheme: dark;
   }
 
-  :root[data-theme='light'],
-  :root:has(> head > meta[name="color-scheme"][content="light"]) {
+  :root[data-theme='light'] {
     color-scheme: light;
   }
 
@@ -33,8 +31,7 @@
     color: #171614;
   }
 
-  :root[data-theme='dark'] body,
-  :root:has(> head > meta[name="color-scheme"][content="dark"]) body {
+  :root[data-theme='dark'] body {
     background: #0e1015;
     color: #f2efe9;
   }

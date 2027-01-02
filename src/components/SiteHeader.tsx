@@ -79,6 +79,7 @@ export function SiteHeader({
           <nav
             id="primary-navigation"
             className={`main-nav ${menuOpen ? 'is-open' : ''}`}
+            data-theme={theme}
             aria-label="Navigation principale"
           >
             <div className="mobile-drawer-header">

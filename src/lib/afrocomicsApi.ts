@@ -2,11 +2,13 @@ import { DEFAULT_COVER_SRC, type Creator, type Work } from '../data/catalogTypes
 import { amountToXof, type Currency } from '../data/i18n'
 import type {
   PriceRevision,
+  PromoCodeRecord,
   StudioChapter,
   StudioPlate,
   StudioProject,
   StudioWorkStatus,
 } from '../data/studioTypes'
+import { isValidMetaPixelId, isValidTikTokPixelId, normalizeMetaPixelId, normalizeTikTokPixelId } from './creatorPixels'
 import { slugify } from './routing'
 import { getSupabaseEnv, supabase } from './supabaseClient'
 
@@ -20,12 +22,15 @@ export type UserProfile = {
   preferredCurrency: Currency
   creatorId: string | null
   creatorDisplayName: string | null
+  metaPixelId: string
+  tiktokPixelId: string
 }
 
 export type PurchasedChapterRecord = {
   id: string
   workId: string
   chapterId: string | null
+  purchaseKind?: 'chapter' | 'bundle'
   amountMinor: number
   currency: Currency
   paidAt: string
@@ -35,6 +40,17 @@ export type PurchasedChapterRecord = {
   workCreator?: string
   chapterNumber?: number
   chapterTitle?: string
+}
+
+export type PromoPreviewResult = {
+  valid: boolean
+  code?: string
+  discountLabel?: string
+  originalAmount?: number
+  discountAmount?: number
+  finalAmount?: number
+  currency?: Currency
+  error: string | null
 }
 
 export type AdminReviewItem = {
@@ -92,6 +108,9 @@ type DbWorkRow = {
   accent_hex: string
   pricing_model: 'free' | 'purchase'
   price_cents: number
+  bundle_enabled?: boolean | null
+  bundle_price_amount?: number | null
+  bundle_price_currency?: Currency | null
   status: StudioWorkStatus
   first_approved_at: string | null
   review_note: string
@@ -103,7 +122,7 @@ type DbWorkRow = {
   work_chapters?: DbChapterRow[]
 }
 
-function mapDbWorkToPublicWork(row: DbWorkRow): Work {
+function mapDbWorkToPublicWork(row: DbWorkRow, creatorPixelsById: Map<string, { metaPixelId: string; tiktokPixelId: string }>): Work {
   const publishedChapters = (row.work_chapters ?? [])
     .filter((ch) => ch.status === 'published' && (ch.plate_count ?? 0) > 0)
     .sort((a, b) => a.chapter_number - b.chapter_number)
@@ -138,6 +157,10 @@ function mapDbWorkToPublicWork(row: DbWorkRow): Work {
   const chaptersCount = Math.max(mappedChapters.length, 1)
   const publishedPagesCount = mappedChapters.reduce((sum, ch) => sum + (ch.plateCount || 0), 0)
 
+  const bundleAmount = Math.max(0, Math.round(row.bundle_price_amount ?? 0))
+  const bundleEnabled = Boolean(row.bundle_enabled) && bundleAmount > 0 && paidChapters.length >= 2
+  const pixels = creatorPixelsById.get(row.creator_id)
+
   return {
     id: row.id,
     slug: row.slug,
@@ -166,6 +189,11 @@ function mapDbWorkToPublicWork(row: DbWorkRow): Work {
     popularityRank: row.popularity_rank,
     featured: row.is_featured,
     reader_effect: 'fade',
+    bundleEnabled,
+    bundlePriceAmount: bundleEnabled ? bundleAmount : 0,
+    bundlePriceCurrency: (row.bundle_price_currency ?? 'XOF') as Currency,
+    metaPixelId: pixels?.metaPixelId || undefined,
+    tiktokPixelId: pixels?.tiktokPixelId || undefined,
     customChapters: mappedChapters,
   }
 }
@@ -225,7 +253,7 @@ export async function fetchPublicCatalog(): Promise<{ works: Work[]; creators: C
   const [{ data: creatorRows, error: cErr }, { data: workRows, error: wErr }] = await Promise.all([
     supabase
       .from('creators')
-      .select('id, display_name, bio, city, country, avatar_url, accent_hex')
+      .select('id, display_name, bio, city, country, avatar_url, accent_hex, meta_pixel_id, tiktok_pixel_id')
       .eq('status', 'published')
       .order('display_name', { ascending: true }),
     supabase
@@ -233,7 +261,8 @@ export async function fetchPublicCatalog(): Promise<{ works: Work[]; creators: C
       .select(
         `
         id, slug, creator_id, title, creator_name, genre, summary, cover_url, accent_hex,
-        pricing_model, price_cents, status, first_approved_at, review_note,
+        pricing_model, price_cents, bundle_enabled, bundle_price_amount, bundle_price_currency,
+        status, first_approved_at, review_note,
         chapter_count, page_count, popularity_rank, is_featured, updated_at,
         work_chapters (id, chapter_number, title, summary, status, is_free, price_amount, price_currency, free_preview_pages, author_note, plate_count, updated_at)
       `,
@@ -246,18 +275,28 @@ export async function fetchPublicCatalog(): Promise<{ works: Work[]; creators: C
   if (cErr) throw cErr
   if (wErr) throw wErr
 
-  const creators: Creator[] = (creatorRows ?? []).map((c) => ({
-    id: c.id,
-    name: c.display_name,
-    bio: c.bio,
-    city: c.city,
-    country: c.country,
-    avatarArt: c.avatar_url || DEFAULT_COVER_SRC,
-    accentHex: c.accent_hex || '#CC361B',
-  }))
+  const creatorPixelsById = new Map<string, { metaPixelId: string; tiktokPixelId: string }>()
+  const creators: Creator[] = (creatorRows ?? []).map((c) => {
+    const metaPixelId = (c.meta_pixel_id ?? '').trim()
+    const tiktokPixelId = (c.tiktok_pixel_id ?? '').trim()
+    if (metaPixelId || tiktokPixelId) {
+      creatorPixelsById.set(c.id, { metaPixelId, tiktokPixelId })
+    }
+    return {
+      id: c.id,
+      name: c.display_name,
+      bio: c.bio,
+      city: c.city,
+      country: c.country,
+      avatarArt: c.avatar_url || DEFAULT_COVER_SRC,
+      accentHex: c.accent_hex || '#CC361B',
+      metaPixelId: metaPixelId || undefined,
+      tiktokPixelId: tiktokPixelId || undefined,
+    }
+  })
 
   const works: Work[] = ((workRows ?? []) as unknown as DbWorkRow[])
-    .map(mapDbWorkToPublicWork)
+    .map((row) => mapDbWorkToPublicWork(row, creatorPixelsById))
     .filter((w) => (w.customChapters?.length ?? 0) > 0)
 
   return { works, creators }
@@ -276,6 +315,8 @@ export async function fetchUserProfile(userId: string, email: string): Promise<U
       preferredCurrency: 'XOF',
       creatorId: null,
       creatorDisplayName: null,
+      metaPixelId: '',
+      tiktokPixelId: '',
     }
   }
 
@@ -287,7 +328,7 @@ export async function fetchUserProfile(userId: string, email: string): Promise<U
       .maybeSingle(),
     supabase
       .from('creators')
-      .select('id, display_name')
+      .select('id, display_name, meta_pixel_id, tiktok_pixel_id')
       .eq('profile_id', userId)
       .maybeSingle(),
   ])
@@ -300,6 +341,8 @@ export async function fetchUserProfile(userId: string, email: string): Promise<U
     preferredCurrency: (profile?.preferred_currency as Currency) ?? 'XOF',
     creatorId: creator?.id ?? null,
     creatorDisplayName: creator?.display_name ?? null,
+    metaPixelId: creator?.meta_pixel_id ?? '',
+    tiktokPixelId: creator?.tiktok_pixel_id ?? '',
   }
 }
 
@@ -315,12 +358,42 @@ export async function updateUserProfile(
   return { error: error ? error.message : null }
 }
 
+export async function updateCreatorPixelsRemote(
+  userId: string,
+  displayName: string,
+  input: { metaPixelId: string; tiktokPixelId: string },
+): Promise<{ creatorId?: string; metaPixelId?: string; tiktokPixelId?: string; error: string | null }> {
+  if (!supabase) return { error: 'Service indisponible.' }
+  const metaPixelId = normalizeMetaPixelId(input.metaPixelId)
+  const tiktokPixelId = normalizeTikTokPixelId(input.tiktokPixelId)
+  if (!isValidMetaPixelId(metaPixelId)) {
+    return { error: 'ID Meta Pixel invalide : saisissez entre 10 et 20 chiffres (ou laissez vide).' }
+  }
+  if (!isValidTikTokPixelId(tiktokPixelId)) {
+    return { error: 'ID TikTok Pixel invalide : saisissez 10 à 30 caractères alphanumériques (ou laissez vide).' }
+  }
+
+  const creator = await ensureCreatorRecord(userId, displayName)
+  const { error } = await supabase
+    .from('creators')
+    .update({
+      meta_pixel_id: metaPixelId,
+      tiktok_pixel_id: tiktokPixelId,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', creator.creatorId)
+
+  if (error) return { error: error.message }
+  return { creatorId: creator.creatorId, metaPixelId, tiktokPixelId, error: null }
+}
+
 // ============================================================================
 // 3. USER LIBRARY (Favorites, Follows, Reading Progress, Purchased Chapters)
 // ============================================================================
 export type RemoteLibraryData = {
   favoriteIds: string[]
   unlockedIds: string[]
+  bundleUnlockedWorkIds: string[]
   unlockedChapterIds: string[]
   purchasedChapters: PurchasedChapterRecord[]
   followedCreators: string[]
@@ -340,7 +413,7 @@ export async function fetchUserLibraryData(userId: string): Promise<RemoteLibrar
     supabase
       .from('purchases')
       .select(
-        'id, work_id, chapter_id, amount_cents, currency, status, paid_at, works (title, slug, cover_url, creator_name), work_chapters (chapter_number, title)',
+        'id, work_id, chapter_id, purchase_kind, amount_cents, currency, status, paid_at, works (title, slug, cover_url, creator_name), work_chapters (chapter_number, title)',
       )
       .eq('user_id', userId)
       .eq('status', 'paid')
@@ -361,6 +434,7 @@ export async function fetchUserLibraryData(userId: string): Promise<RemoteLibrar
       id: r.id,
       workId: r.work_id,
       chapterId: r.chapter_id ?? null,
+      purchaseKind: (r.purchase_kind as 'chapter' | 'bundle' | undefined) ?? (r.chapter_id ? 'chapter' : 'bundle'),
       amountMinor: r.amount_cents,
       currency: (r.currency as Currency) ?? 'XOF',
       paidAt: r.paid_at,
@@ -374,10 +448,15 @@ export async function fetchUserLibraryData(userId: string): Promise<RemoteLibrar
   })
 
   const unlockedSet = new Set<string>()
+  const bundleUnlockedSet = new Set<string>()
   const unlockedChapterSet = new Set<string>()
   for (const p of purchasedChapters) {
     unlockedSet.add(p.workId)
-    if (p.chapterId) unlockedChapterSet.add(p.chapterId)
+    if (p.chapterId === null || p.purchaseKind === 'bundle') {
+      bundleUnlockedSet.add(p.workId)
+    } else {
+      unlockedChapterSet.add(p.chapterId)
+    }
   }
 
   const followedCreators: string[] = []
@@ -400,6 +479,7 @@ export async function fetchUserLibraryData(userId: string): Promise<RemoteLibrar
   return {
     favoriteIds,
     unlockedIds: [...unlockedSet],
+    bundleUnlockedWorkIds: [...bundleUnlockedSet],
     unlockedChapterIds: [...unlockedChapterSet],
     purchasedChapters,
     followedCreators,
@@ -511,13 +591,63 @@ export async function fetchSecureChapterPages(
 }
 
 // ============================================================================
-// 5. LIVE CHAPTER CHECKOUT (Server Edge Function — Zero Sandbox)
+// 5. LIVE CHECKOUT (CHAPTER OR SERIES BUNDLE + PROMO CODES — ZERO SANDBOX)
 // ============================================================================
-export async function initiateChapterCheckout(params: {
+export async function previewCheckoutPromo(params: {
+  purchaseKind: 'chapter' | 'bundle'
   workId: string
-  chapterId: string
+  chapterId?: string
+  currency: Currency
+  promoCode: string
+}): Promise<PromoPreviewResult> {
+  const { data, error } = await invokeEdgeFunction<{
+    ok: boolean
+    valid?: boolean
+    code?: string
+    discount_label?: string
+    original_amount?: number
+    discount_amount?: number
+    final_amount?: number
+    currency?: Currency
+    error?: string
+  }>(
+    'create-chapter-checkout',
+    {
+      action: 'preview_promo',
+      purchase_kind: params.purchaseKind,
+      work_id: params.workId,
+      ...(params.chapterId ? { chapter_id: params.chapterId } : {}),
+      currency: params.currency,
+      promo_code: params.promoCode.trim().toUpperCase(),
+    },
+    false,
+  )
+
+  if (error || !data) {
+    return { valid: false, error: error ?? 'Impossible de vérifier ce code promo.' }
+  }
+  if (!data.valid) {
+    return { valid: false, error: data.error ?? 'Code promo invalide ou expiré.' }
+  }
+  return {
+    valid: true,
+    code: data.code,
+    discountLabel: data.discount_label,
+    originalAmount: data.original_amount,
+    discountAmount: data.discount_amount,
+    finalAmount: data.final_amount,
+    currency: data.currency,
+    error: null,
+  }
+}
+
+export async function initiateChapterCheckout(params: {
+  purchaseKind?: 'chapter' | 'bundle'
+  workId: string
+  chapterId?: string
   currency: Currency
   paymentMethod: 'card' | 'paypal' | 'apple' | 'google'
+  promoCode?: string
   waiveWithdrawal: boolean
   returnUrl: string
 }): Promise<{
@@ -528,6 +658,7 @@ export async function initiateChapterCheckout(params: {
   error: string | null
   code?: string
 }> {
+  const purchaseKind = params.purchaseKind ?? 'chapter'
   const { data, error, code } = await invokeEdgeFunction<{
     ok: boolean
     mode?: 'free' | 'redirect' | 'chapter_purchase'
@@ -536,10 +667,13 @@ export async function initiateChapterCheckout(params: {
   }>(
     'create-chapter-checkout',
     {
+      action: 'checkout',
+      purchase_kind: purchaseKind,
       work_id: params.workId,
-      chapter_id: params.chapterId,
+      ...(purchaseKind === 'chapter' && params.chapterId ? { chapter_id: params.chapterId } : {}),
       currency: params.currency,
       payment_method: params.paymentMethod,
+      ...(params.promoCode?.trim() ? { promo_code: params.promoCode.trim().toUpperCase() } : {}),
       waive_withdrawal: params.waiveWithdrawal,
       return_url: params.returnUrl,
     },
@@ -633,6 +767,7 @@ export async function fetchMyStudioProjects(userId: string): Promise<StudioProje
     .select(
       `
       id, slug, creator_id, title, creator_name, genre, summary, cover_url, accent_hex,
+      bundle_enabled, bundle_price_amount, bundle_price_currency,
       status, first_approved_at, review_note, chapter_count, page_count, updated_at,
       work_chapters (id, chapter_number, title, summary, status, is_free, price_amount, price_currency, free_preview_pages, author_note, plate_count, updated_at),
       price_revisions (id, chapter_id, previous_price_cents, previous_currency, next_price_cents, next_currency, reason, created_at)
@@ -741,6 +876,9 @@ export async function fetchMyStudioProjects(userId: string): Promise<StudioProje
       status: w.status as StudioWorkStatus,
       firstApprovedAt: w.first_approved_at,
       reviewNote: w.review_note,
+      bundleEnabled: Boolean(w.bundle_enabled),
+      bundlePriceAmount: Math.max(0, Math.round(w.bundle_price_amount ?? 0)),
+      bundlePriceCurrency: (w.bundle_price_currency ?? 'XOF') as Currency,
       chapters,
       updatedAt: new Date(w.updated_at).getTime(),
     }
@@ -849,6 +987,9 @@ export async function updateRemoteStudioProject(
   if (patch.coverImage !== undefined) dbPatch.cover_url = patch.coverImage
   if (patch.accentHex !== undefined) dbPatch.accent_hex = patch.accentHex
   if (patch.status !== undefined) dbPatch.status = patch.status
+  if (patch.bundleEnabled !== undefined) dbPatch.bundle_enabled = patch.bundleEnabled
+  if (patch.bundlePriceAmount !== undefined) dbPatch.bundle_price_amount = Math.max(0, Math.round(patch.bundlePriceAmount))
+  if (patch.bundlePriceCurrency !== undefined) dbPatch.bundle_price_currency = patch.bundlePriceCurrency
 
   if (Object.keys(dbPatch).length === 0) return { error: null }
 
@@ -1066,6 +1207,144 @@ export async function persistPlateOrder(plates: StudioPlate[]) {
   await Promise.all(
     plates.map((pl, idx) => supabase!.from('work_pages').update({ page_number: idx + 1 }).eq('id', pl.id)),
   )
+}
+
+// ============================================================================
+// 6b. CREATOR PROMO CODES (Private owner CRUD — verified server-side at checkout)
+// ============================================================================
+const PROMO_CODE_REGEX = /^[A-Z0-9_-]{3,24}$/
+
+type DbPromoRow = {
+  id: string
+  creator_id: string
+  work_id: string | null
+  code: string
+  discount_type: 'percent' | 'fixed'
+  discount_value: number
+  discount_currency: Currency
+  max_uses: number | null
+  uses_count: number
+  expires_at: string | null
+  active: boolean
+  created_at: string
+}
+
+function mapPromoRow(row: DbPromoRow): PromoCodeRecord {
+  return {
+    id: row.id,
+    creatorId: row.creator_id,
+    workId: row.work_id ?? null,
+    code: row.code,
+    discountType: row.discount_type === 'fixed' ? 'fixed' : 'percent',
+    discountValue: row.discount_value,
+    discountCurrency: (row.discount_currency ?? 'XOF') as Currency,
+    maxUses: row.max_uses ?? null,
+    usesCount: row.uses_count ?? 0,
+    expiresAt: row.expires_at ?? null,
+    active: Boolean(row.active),
+    createdAt: new Date(row.created_at).getTime(),
+  }
+}
+
+export async function fetchMyPromoCodes(userId: string): Promise<PromoCodeRecord[]> {
+  if (!supabase) return []
+  const { data: creator } = await supabase
+    .from('creators')
+    .select('id')
+    .eq('profile_id', userId)
+    .maybeSingle()
+
+  if (!creator) return []
+
+  const { data, error } = await supabase
+    .from('promo_codes')
+    .select('id, creator_id, work_id, code, discount_type, discount_value, discount_currency, max_uses, uses_count, expires_at, active, created_at')
+    .eq('creator_id', creator.id)
+    .order('created_at', { ascending: false })
+
+  if (error || !data) return []
+  return (data as DbPromoRow[]).map(mapPromoRow)
+}
+
+export async function createCreatorPromoCodeRemote(
+  userId: string,
+  displayName: string,
+  input: {
+    code: string
+    workId: string | null
+    discountType: 'percent' | 'fixed'
+    discountValue: number
+    discountCurrency: Currency
+    maxUses: number | null
+    expiresAt: string | null
+  },
+): Promise<{ promo: PromoCodeRecord | null; error: string | null }> {
+  if (!supabase) return { promo: null, error: 'Service indisponible.' }
+  const normalizedCode = input.code.trim().toUpperCase()
+  if (!PROMO_CODE_REGEX.test(normalizedCode)) {
+    return {
+      promo: null,
+      error: 'Code promo invalide : utilisez 3 à 24 caractères (lettres majuscules, chiffres, - ou _).',
+    }
+  }
+  const cleanValue = Math.round(input.discountValue)
+  if (input.discountType === 'percent' && (cleanValue < 5 || cleanValue > 90)) {
+    return { promo: null, error: 'Une remise en pourcentage doit être comprise entre 5 % et 90 %.' }
+  }
+  if (input.discountType === 'fixed' && cleanValue <= 0) {
+    return { promo: null, error: 'Le montant de réduction fixe doit être supérieur à 0.' }
+  }
+  if (input.maxUses !== null && (!Number.isInteger(input.maxUses) || input.maxUses < 1)) {
+    return { promo: null, error: 'La limite d’utilisations doit être au moins égale à 1.' }
+  }
+
+  let creatorId: string
+  try {
+    const rec = await ensureCreatorRecord(userId, displayName)
+    creatorId = rec.creatorId
+  } catch (err) {
+    return { promo: null, error: err instanceof Error ? err.message : 'Profil créateur introuvable.' }
+  }
+
+  const { data, error } = await supabase
+    .from('promo_codes')
+    .insert({
+      creator_id: creatorId,
+      work_id: input.workId || null,
+      code: normalizedCode,
+      discount_type: input.discountType,
+      discount_value: cleanValue,
+      discount_currency: input.discountCurrency,
+      max_uses: input.maxUses,
+      expires_at: input.expiresAt ? new Date(input.expiresAt).toISOString() : null,
+      active: true,
+    })
+    .select('id, creator_id, work_id, code, discount_type, discount_value, discount_currency, max_uses, uses_count, expires_at, active, created_at')
+    .single()
+
+  if (error || !data) {
+    if (error?.code === '23505') {
+      return { promo: null, error: 'Vous utilisez déjà ce code promo. Choisissez un autre nom.' }
+    }
+    return { promo: null, error: error?.message ?? 'Impossible de créer ce code promo.' }
+  }
+
+  return { promo: mapPromoRow(data as DbPromoRow), error: null }
+}
+
+export async function toggleCreatorPromoCodeRemote(
+  promoId: string,
+  active: boolean,
+): Promise<{ error: string | null }> {
+  if (!supabase) return { error: 'Service indisponible.' }
+  const { error } = await supabase.from('promo_codes').update({ active }).eq('id', promoId)
+  return { error: error ? error.message : null }
+}
+
+export async function deleteCreatorPromoCodeRemote(promoId: string): Promise<{ error: string | null }> {
+  if (!supabase) return { error: 'Service indisponible.' }
+  const { error } = await supabase.from('promo_codes').delete().eq('id', promoId)
+  return { error: error ? error.message : null }
 }
 
 // ============================================================================

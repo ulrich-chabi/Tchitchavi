@@ -7,12 +7,13 @@ import {
   Eye,
   Layers,
   Lock,
+  Package,
   ShoppingBag,
 } from 'lucide-react'
 import { useState, type CSSProperties } from 'react'
 import { WorkCoverVisual } from '../components/WorkCard'
 import type { CustomChapterData, Work } from '../data/catalogTypes'
-import { formatChapterPrice, uiCopy, type Currency } from '../data/i18n'
+import { amountToXof, formatChapterPrice, uiCopy, type Currency } from '../data/i18n'
 import { CHAPTER_SALES_REASSURANCE } from '../data/marketingContent'
 import { trackEvent } from '../lib/analytics'
 import {
@@ -28,6 +29,7 @@ import {
 type ChapterSalesPageProps = {
   work: Work
   chapterNumber: number
+  bundleUnlockedWorkIds?: string[]
   unlockedChapterIds: string[]
   isCreatorOwner?: boolean
   isAdmin?: boolean
@@ -35,6 +37,7 @@ type ChapterSalesPageProps = {
   back: BackTarget
   onOpenReader: (work: Work, startPage?: number, chapterIndex?: number) => void
   onOpenChapterCheckout: (work: Work, chapter: CustomChapterData) => void
+  onOpenBundleCheckout?: (work: Work, chapterCount: number) => void
   onOpenWork: (work: Work) => void
   onOpenChapterSales: (work: Work, chapterNumber: number) => void
   onOpenCreator: (name: string) => void
@@ -44,6 +47,7 @@ type ChapterSalesPageProps = {
 export function ChapterSalesPage({
   work,
   chapterNumber,
+  bundleUnlockedWorkIds = [],
   unlockedChapterIds,
   isCreatorOwner = false,
   isAdmin = false,
@@ -51,6 +55,7 @@ export function ChapterSalesPage({
   back,
   onOpenReader,
   onOpenChapterCheckout,
+  onOpenBundleCheckout,
   onOpenWork,
   onOpenChapterSales,
   onOpenCreator,
@@ -78,8 +83,29 @@ export function ChapterSalesPage({
   }
 
   const isFree = chapter.isFree || chapter.priceAmount <= 0
-  const hasFullOwnerAccess = isCreatorOwner || isAdmin
+  const isBundleOwned = bundleUnlockedWorkIds.includes(work.id)
+  const hasFullOwnerAccess = isCreatorOwner || isAdmin || isBundleOwned
   const isOwned = hasFullOwnerAccess || isFree || unlockedChapterIds.includes(chapter.id)
+  const paidChapters = chapters.filter((c) => !c.isFree && c.priceAmount > 0)
+  const allPaidOwned =
+    hasFullOwnerAccess || (paidChapters.length > 0 && paidChapters.every((c) => unlockedChapterIds.includes(c.id)))
+  const bundleAvailable = Boolean(
+    work.bundleEnabled &&
+      work.bundlePriceAmount &&
+      work.bundlePriceAmount > 0 &&
+      paidChapters.length >= 2 &&
+      !allPaidOwned &&
+      onOpenBundleCheckout,
+  )
+  const totalPaidXof = paidChapters.reduce((sum, ch) => sum + amountToXof(ch.priceAmount, ch.priceCurrency), 0)
+  const bundleXof =
+    work.bundlePriceAmount && work.bundlePriceCurrency
+      ? amountToXof(work.bundlePriceAmount, work.bundlePriceCurrency)
+      : 0
+  const bundleSavingsPct =
+    totalPaidXof > 0 && bundleXof > 0 && bundleXof < totalPaidXof
+      ? Math.round(((totalPaidXof - bundleXof) / totalPaidXof) * 100)
+      : 0
   const priceLabel = isFree
     ? 'Gratuit'
     : formatChapterPrice(chapter.priceAmount, chapter.priceCurrency, displayCurrency)
@@ -247,6 +273,28 @@ export function ChapterSalesPage({
                 Voir la fiche série
               </a>
             </div>
+
+            {bundleAvailable && work.bundlePriceAmount && work.bundlePriceCurrency && (
+              <div className="bundle-offer-card">
+                <div className="bundle-offer-copy">
+                  <span className="section-kicker" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                    <Package size={13} aria-hidden="true" />
+                    PACK INTÉGRAL DE LA SÉRIE
+                    {bundleSavingsPct > 0 && <span className="bundle-savings-pill">-{bundleSavingsPct} %</span>}
+                  </span>
+                  <h3>Achetez les {chapters.length} chapitres en une seule fois</h3>
+                  <p>Débloquez toute la série disponible au tarif pack, sans abonnement.</p>
+                </div>
+                <button
+                  type="button"
+                  className="btn-primary"
+                  onClick={() => onOpenBundleCheckout?.(work, chapters.length)}
+                >
+                  <ShoppingBag size={16} aria-hidden="true" />
+                  Pack Intégral · {formatChapterPrice(work.bundlePriceAmount, work.bundlePriceCurrency, displayCurrency)}
+                </button>
+              </div>
+            )}
 
             <div className="chapters-list">
               {chapters.map((item, idx) => {

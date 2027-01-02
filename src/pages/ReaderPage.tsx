@@ -11,6 +11,7 @@ type ReaderPageProps = {
   work: Work
   chapterIndex?: number
   initialPage?: number
+  bundleUnlockedWorkIds?: string[]
   unlockedChapterIds: string[]
   displayCurrency?: Currency
   prefs: ReaderPrefs
@@ -29,6 +30,7 @@ export function ReaderPage({
   work,
   chapterIndex = 0,
   initialPage = 1,
+  bundleUnlockedWorkIds = [],
   unlockedChapterIds,
   displayCurrency,
   prefs,
@@ -43,10 +45,11 @@ export function ReaderPage({
   const currentCustomChapter = work.customChapters?.[chapterIndex]
   const targetChapterNumber = currentCustomChapter?.chapterNumber ?? chapterIndex + 1
   const currentChapterUnlocked = Boolean(
-    currentCustomChapter &&
-      (currentCustomChapter.isFree ||
-        currentCustomChapter.priceAmount <= 0 ||
-        unlockedChapterIds.includes(currentCustomChapter.id)),
+    bundleUnlockedWorkIds.includes(work.id) ||
+      (currentCustomChapter &&
+        (currentCustomChapter.isFree ||
+          currentCustomChapter.priceAmount <= 0 ||
+          unlockedChapterIds.includes(currentCustomChapter.id))),
   )
 
   const localFallbackPlates = useMemo(

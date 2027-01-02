@@ -1,8 +1,8 @@
-# Fiche Direction Artistique & Voix Produit — Afrocomics *(by Web Label)* — v5.1
+# Fiche Direction Artistique & Voix Produit — Afrocomics *(by Web Label)* — v5.2
 
-- **Date :** 2027-01-01
+- **Date :** 2027-01-02
 - **Marque mère / Plateforme :** **Web Label** (entreprise mère) · **Afrocomics** (plateforme commerciale)
-- **Type de produit & Niveau :** `SITE` (Plateforme éditoriale & vente chapitre par chapitre) · **`N3 — Produit Final Commercialisable (v5.1)`** · **Statut : Commercialisable**
+- **Type de produit & Niveau :** `SITE` (Plateforme éditoriale & vente chapitre par chapitre) · **`N3 — Produit Final Commercialisable (v5.2)`** · **Statut : Commercialisable**
 - **Standard appliqué :** Workflow Digital HBI v2.5 (60/30/10, plancher typo `12 px`, mesure `65ch`, Copywriting `07_` + CRO `08_` + CWV `09_` + SEO/AEO/GEO)
 
 ---
@@ -22,7 +22,7 @@
 |---|---|---|
 | **1** | **Densité d’information** | Équilibrée, aérée sur les pages vitrine et vente, dense et structurée dans le Studio Créateur (`1 page = 1 fonction`). |
 | **2** | **Température & Palette (60/30/10)** | **Mode Clair par défaut** : 60 % papier ivoire chaud (`#F7F4EC`), 30 % surfaces tonales (`#FFFDF9` / `#EFECE2`) et encre chaude (`#171614`), ≤ 10 % accent focal Vermillon d’édition (`#CC361B`). **Mode Sombre** : ardoise chaude (`#0E1015`), élévation par luminance croissante (`#151821` → `#1C202B` → `#242937`) + hairlines translucides, accent désaturé (`#E85D43`). Tokens sémantiques strictement séparés de la marque. |
-| **3** | **Typographie & Échelle** | `Georgia, 'Times New Roman', serif` (titres éditoriaux, poids `400`/`700`, `text-wrap: balance`, `line-height: 1.08–1.18`) + `system-ui, -apple-system, 'Segoe UI', sans-serif` (interface, corps borné à `65ch`, `text-wrap: pretty`) + `ui-monospace` (`tabular-nums` sur tous les prix, chapitres et compteurs). Sentence case généralisé (zéro uppercase hyper-tracké parasite). |
+| **3** | **Typographie & Échelle** | **100 % Sans-Serif auto-hébergé (`@fontsource-variable/inter`)** : `'Inter Variable', system-ui, -apple-system, 'Segoe UI', sans-serif` pour les titres (`700`/`800`, `letter-spacing: -0.02em` à `-0.035em`, `text-wrap: balance`, `line-height: 1.08–1.18`) et l’interface (`65ch` max, `text-wrap: pretty`, plancher `>= 12 px`) + `ui-monospace` (`tabular-nums` sur tous les prix, chapitres et compteurs). Zéro requête Google Fonts externe, zéro serif. |
 | **4** | **Géométrie & Rayons** | Rayons concentriques stricts sur échelle 4/8 px en `rem` : `--radius-lg: 16px`, `--radius-md: 12px`, `--radius-sm: 8px`, `--radius-xs: 4px`. |
 | **5** | **Matière & Profondeur** | Zéro radial-gradient blob, zéro halo coloré, zéro ombre néon : bordures hairlines nettes, ombres neutres subtiles en clair, élévation par luminance + filet supérieur discret en sombre. |
 | **6** | **Motion & Rythme** | **Fluide & sobre (3 gestes calibrés)** : `<dialog>` top-layer animé via `@starting-style` + `transition-behavior: allow-discrete` (`220 ms` entrée / `150 ms` sortie), tiroir mobile symétrique droite→gauche (`260 ms` / `180 ms`), micro-pulsation de confirmation sur copie/validation réelle (`180 ms`). Respect total de `prefers-reduced-motion`. |

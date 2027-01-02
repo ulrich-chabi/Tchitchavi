@@ -4,6 +4,30 @@ export type FaqItem = {
   answer: string
 }
 
+export const CREATOR_PRICING_GRID = {
+  kicker: 'TARIFICATION CRÉATEURS · SANS FRAIS CACHÉS',
+  title: '0 F CFA pour démarrer, 10 % uniquement quand vous vendez',
+  subtitle:
+    'Aucun abonnement mensuel. Vos lecteurs paient par carte bancaire, PayPal, Apple Pay ou Google Pay, et vous encaissez 90 % de chaque vente.',
+  cards: [
+    {
+      value: '0 F CFA',
+      label: 'Abonnement fixe',
+      detail: 'Compte créateur gratuit, séries, chapitres, packs intégraux et codes promo inclus.',
+    },
+    {
+      value: '10 % fixe',
+      label: 'Commission par vente',
+      detail: 'Vous conservez 90 % du montant vendu. Vous ne payez rien tant qu’aucune vente n’est conclue.',
+    },
+    {
+      value: '72 h ouvrées',
+      label: 'Délai de reversement',
+      detail: 'Vos gains validés sont virés sous 72 heures ouvrées après votre demande de retrait.',
+    },
+  ],
+} as const
+
 export const HOME_LAUNCH_COPY = {
   eyebrow: 'AFROCOMICS · ÉDITÉ PAR WEB LABEL',
   headline: 'Vendez votre BD chapitre par chapitre, lue directement sur le site',
@@ -37,6 +61,12 @@ export const HOME_FAQ_ITEMS: readonly FaqItem[] = [
     question: 'Comment vendre une BD chapitre par chapitre sur Afrocomics ?',
     answer:
       'Créez un compte gratuit, importez vos planches en images (JPG, PNG, WebP) ou en PDF, fixez votre prix en F CFA, € ou $, puis soumettez votre série. Après la première validation Web Label, chaque chapitre publié génère un lien de vente direct à partager sur vos réseaux et publicités.',
+  },
+  {
+    id: 'commission-delais-reversement',
+    question: 'Quels sont les frais et le délai de reversement sur Afrocomics ?',
+    answer:
+      'L’inscription et la publication coûtent 0 F CFA par mois. Afrocomics prélève une commission unique de 10 % sur chaque vente réalisée (vous gardez 90 %), avec virement sous 72 heures ouvrées après demande de retrait. Vos lecteurs paient par carte bancaire, PayPal, Apple Pay ou Google Pay.',
   },
   {
     id: 'difference-avec-pdf-whatsapp',
@@ -79,8 +109,8 @@ export const CREATOR_RULES_COPY = {
   primaryCta: 'Créer ma première série',
   cards: [
     {
-      title: '1. Prix libre et lien de vente dédié par chapitre',
-      body: 'Définissez un chapitre gratuit d’appel ou un prix libre en F CFA, € ou $, sans plafond ni pack de pièces. Chaque épisode publié possède sa propre page de vente prête pour vos campagnes Facebook, TikTok, Instagram ou WhatsApp.',
+      title: '1. Prix libre, Pack Intégral, codes promo et Pixels Ads',
+      body: 'Définissez un chapitre gratuit d’appel, un prix libre en F CFA, € ou $, un Pack Intégral pour toute la série et vos propres codes promo. Connectez vos Pixels Meta et TikTok pour mesurer vos campagnes Facebook, Instagram ou TikTok.',
     },
     {
       title: '2. Import d’images ou de PDF prêt pour mobile',
@@ -100,9 +130,10 @@ export const CREATOR_RULES_COPY = {
 
 export const CREATOR_RULES_FAQ: readonly FaqItem[] = [
   HOME_FAQ_ITEMS[0],
-  HOME_FAQ_ITEMS[3],
+  HOME_FAQ_ITEMS[1],
   HOME_FAQ_ITEMS[4],
   HOME_FAQ_ITEMS[5],
+  HOME_FAQ_ITEMS[6],
 ] as const
 
 export const CHAPTER_SALES_REASSURANCE = {

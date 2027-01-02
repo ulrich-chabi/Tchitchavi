@@ -7,6 +7,7 @@ import {
   Copy,
   ExternalLink,
   Lock,
+  Package,
   Plus,
   Trash2,
   Unlock,
@@ -16,7 +17,7 @@ import { useState } from 'react'
 import { StudioReadinessBar } from '../../components/StudioReadinessBar'
 import { StudioWorkHeader } from '../../components/StudioWorkHeader'
 import type { Work } from '../../data/catalogTypes'
-import { formatChapterPrice } from '../../data/i18n'
+import { amountToXof, formatChapterPrice, type Currency } from '../../data/i18n'
 import {
   isChapterReadyToSell,
   studioProjectToWork,
@@ -66,8 +67,52 @@ export function StudioChaptersListPage({
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
   const [addingChapter, setAddingChapter] = useState(false)
   const [copiedChapterId, setCopiedChapterId] = useState<string | null>(null)
+  const [bundleEnabled, setBundleEnabled] = useState<boolean>(Boolean(project.bundleEnabled))
+  const [bundleCurrency, setBundleCurrency] = useState<Currency>(project.bundlePriceCurrency ?? 'XOF')
+  const [bundleAmountStr, setBundleAmountStr] = useState<string>(
+    project.bundlePriceAmount && project.bundlePriceAmount > 0 ? String(project.bundlePriceAmount) : '',
+  )
+  const [savingBundle, setSavingBundle] = useState(false)
 
   const previewWork = studioProjectToWork(project)
+  const paidChapters = project.chapters.filter((ch) => !ch.isFree && ch.priceAmount > 0)
+  const publishedPaidChapters = paidChapters.filter((ch) => ch.status === 'published')
+  const totalPaidXof = paidChapters.reduce((sum, ch) => sum + amountToXof(ch.priceAmount, ch.priceCurrency), 0)
+  const parsedBundleAmount = Math.max(0, Math.round(Number(bundleAmountStr) || 0))
+  const bundleXof = amountToXof(parsedBundleAmount, bundleCurrency)
+  const bundleSavingsPct =
+    totalPaidXof > 0 && bundleXof > 0 && bundleXof < totalPaidXof
+      ? Math.round(((totalPaidXof - bundleXof) / totalPaidXof) * 100)
+      : 0
+
+  const handleSaveBundle = async () => {
+    if (bundleEnabled && parsedBundleAmount <= 0) {
+      setFeedback({
+        kind: 'warn',
+        text: 'Indiquez un prix supérieur à 0 pour activer le Pack Intégral de la série.',
+      })
+      return
+    }
+    setSavingBundle(true)
+    try {
+      const res = await onUpdateProject(project.id, {
+        bundleEnabled,
+        bundlePriceAmount: bundleEnabled ? parsedBundleAmount : 0,
+        bundlePriceCurrency: bundleCurrency,
+      })
+      if (res.error) {
+        setFeedback({ kind: 'warn', text: res.error })
+      } else {
+        const msg = bundleEnabled
+          ? `Pack Intégral enregistré (${formatChapterPrice(parsedBundleAmount, bundleCurrency)}).`
+          : 'Pack Intégral désactivé pour cette série.'
+        setFeedback({ kind: 'ok', text: msg })
+        onNotify?.(msg, 'success')
+      }
+    } finally {
+      setSavingBundle(false)
+    }
+  }
 
   const handleCopyLink = async (ch: StudioChapter, chapterNumber: number) => {
     const url = chapterShareUrl(previewWork, chapterNumber)
@@ -339,6 +384,94 @@ export function StudioChaptersListPage({
                   </article>
                 )
               })}
+            </div>
+          </div>
+
+          <div className="studio-page-card studio-bundle-card">
+            <div className="studio-chapters-page-head">
+              <div>
+                <span className="section-kicker" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                  <Package size={13} aria-hidden="true" />
+                  PACK INTÉGRAL DE LA SÉRIE
+                </span>
+                <h2>Vendre toute la série en un achat</h2>
+                <p>
+                  Proposez un tarif groupé aux lecteurs qui souhaitent débloquer tous les chapitres en une seule fois.
+                  Le pack apparaît automatiquement sur votre fiche série dès que 2 chapitres payants sont publiés.
+                </p>
+              </div>
+            </div>
+
+            <label className="studio-bundle-toggle">
+              <input
+                type="checkbox"
+                checked={bundleEnabled}
+                onChange={(e) => setBundleEnabled(e.target.checked)}
+              />
+              <span>Activer le Pack Intégral pour cette série</span>
+            </label>
+
+            {bundleEnabled && (
+              <div className="studio-bundle-fields">
+                <div className="tc-field">
+                  <label htmlFor="bundle-currency-select">Devise du pack</label>
+                  <select
+                    id="bundle-currency-select"
+                    value={bundleCurrency}
+                    onChange={(e) => setBundleCurrency(e.target.value as Currency)}
+                  >
+                    <option value="XOF">F CFA (XOF)</option>
+                    <option value="EUR">Euro (€)</option>
+                    <option value="USD">Dollar ($)</option>
+                  </select>
+                </div>
+
+                <div className="tc-field">
+                  <label htmlFor="bundle-amount-input">Prix du Pack Intégral</label>
+                  <input
+                    id="bundle-amount-input"
+                    type="number"
+                    min={1}
+                    step={bundleCurrency === 'XOF' ? 100 : 1}
+                    value={bundleAmountStr}
+                    placeholder={bundleCurrency === 'XOF' ? 'Ex. 4000' : 'Ex. 6'}
+                    onChange={(e) => setBundleAmountStr(e.target.value)}
+                  />
+                </div>
+              </div>
+            )}
+
+            {bundleEnabled && (
+              <p className="studio-bundle-hint">
+                {paidChapters.length > 0 ? (
+                  <>
+                    Somme actuelle de vos {paidChapters.length} chapitre{paidChapters.length > 1 ? 's' : ''} payant
+                    {paidChapters.length > 1 ? 's' : ''} :{' '}
+                    <strong>{formatChapterPrice(totalPaidXof, 'XOF', bundleCurrency)}</strong>.
+                    {bundleSavingsPct > 0
+                      ? ` Ce pack offre ${bundleSavingsPct} % de remise aux lecteurs.`
+                      : parsedBundleAmount > 0
+                        ? ' Astuce : fixez un tarif légèrement inférieur à la somme des chapitres pour encourager le panier complet.'
+                        : ''}
+                    {publishedPaidChapters.length < 2
+                      ? ' Publiez au moins 2 chapitres payants pour que le pack s’affiche sur la fiche publique.'
+                      : ''}
+                  </>
+                ) : (
+                  'Ajoutez au moins 2 chapitres payants publiés pour afficher le Pack Intégral sur la fiche publique.'
+                )}
+              </p>
+            )}
+
+            <div className="studio-bundle-actions">
+              <button
+                type="button"
+                className="btn-primary"
+                disabled={savingBundle}
+                onClick={() => void handleSaveBundle()}
+              >
+                {savingBundle ? 'Enregistrement…' : 'Enregistrer le pack'}
+              </button>
             </div>
           </div>
         </div>

@@ -167,10 +167,10 @@ function buildLegalDocuments(): Record<TrustTopic, LegalDocument> {
         'Conditions applicables à l’achat à l’unité des chapitres numériques, au processus de commande, aux paiements sécurisés, au droit de rétractation et aux remboursements.',
       sections: [
         {
-          heading: 'Article 1 — Offre commerciale chapitre par chapitre & Prix',
+          heading: 'Article 1 — Offre commerciale (Chapitre à l’unité & Pack Intégral) & Prix',
           paragraphs: [
-            'Chaque série publiée sur Afrocomics est structurée chapitre par chapitre. Le créateur fixe librement pour chaque chapitre un accès gratuit ou un prix unitaire en F CFA (XOF), en Euro (€) ou en Dollar ($), sans système de pièces ni abonnement caché.',
-            'Les prix affichés avant validation de commande représentent le montant total dû par l’acheteur dans la devise sélectionnée (toutes taxes applicables comprises selon la réglementation en vigueur). Lorsque la devise d’affichage diffère de la devise d’origine du chapitre, la conversion est indiquée de manière transparente avant paiement.',
+            'Chaque série publiée sur Afrocomics est structurée chapitre par chapitre. Le créateur fixe librement pour chaque chapitre un accès gratuit ou un prix unitaire en F CFA (XOF), en Euro (€) ou en Dollar ($), sans système de pièces ni abonnement caché. Lorsque la série compte au moins deux chapitres payants publiés, le créateur peut également proposer un Pack Intégral donnant accès à l’ensemble des chapitres de la série, ainsi que des codes promotionnels vérifiés côté serveur avant règlement.',
+            'Les prix affichés avant validation de commande représentent le montant total dû par l’acheteur dans la devise sélectionnée (remise de code promo éventuelle déduite). Lorsque la devise d’affichage diffère de la devise d’origine du chapitre ou du pack, la conversion est indiquée de manière transparente avant paiement.',
           ],
         },
         {
@@ -294,29 +294,31 @@ function buildLegalDocuments(): Record<TrustTopic, LegalDocument> {
       shortLabel: 'Cookies',
       title: 'Politique Cookies & Stockage Local',
       summary:
-        'Afrocomics fonctionne sans cookie publicitaire ni traceur tiers. Seuls les éléments techniques strictement nécessaires au fonctionnement du service sont enregistrés dans votre navigateur.',
+        'Afrocomics ne dépose aucun traceur publicitaire propre. Les pixels Meta ou TikTok éventuellement configurés par un créateur ne se chargent jamais sans votre consentement explicite préalable.',
       sections: [
         {
-          heading: '1. Zéro traceur publicitaire ou marketing',
+          heading: '1. Stockage technique Afrocomics & Pixels créateurs opt-in',
           paragraphs: [
-            'Afrocomics ne dépose aucun cookie publicitaire, aucun pixel de ciblage réseau social et aucun traceur analytique tiers de suivi inter-sites. En conséquence, aucun bandeau intrusif de consentement publicitaire n’est nécessaire tant que seul le stockage strictement technique est utilisé.',
+            'La plateforme Afrocomics n’exploite aucun cookie publicitaire tiers ni suivi inter-sites pour son propre compte. Seul le stockage local strictement nécessaire au fonctionnement technique est utilisé par défaut.',
+            'Certains créateurs peuvent associer un identifiant Meta Pixel ou TikTok Pixel à leurs pages publiques de séries et chapitres pour mesurer leurs campagnes publicitaires. Sur ces pages uniquement, un bandeau de choix équilibré (Refuser / Accepter) s’affiche : aucun script Meta ou TikTok n’est chargé ni aucun événement transmis tant que vous n’avez pas cliqué sur Accepter.',
           ],
         },
         {
           heading: '2. Inventaire exact du stockage local utilisé',
           paragraphs: [
-            'Les seuls éléments enregistrés localement sur votre appareil sont strictement nécessaires au service demandé par l’utilisateur :',
+            'Les seuls éléments enregistrés localement sur votre appareil sont strictement encadrés :',
           ],
           bullets: [
             'Session d’authentification (Supabase Auth) : maintien sécurisé de votre connexion entre les pages.',
             'Préférence visuelle (`afrocomics:theme:v2`) : mémorisation de votre choix entre le mode clair et le mode sombre.',
             'Préférences de lecture : conservation de votre mode de lecture favori (Défilement continu ou Page par page) et de vos marque-pages locaux avant connexion.',
+            'Choix pixels créateurs (`afrocomics:creator-pixels-consent:v1`) : mémorisation de votre choix explicite Accepter ou Refuser vis-à-vis des pixels publicitaires configurés par les créateurs.',
           ],
         },
         {
-          heading: '3. Contrôle et évolution',
+          heading: '3. Contrôle et retrait du consentement',
           paragraphs: [
-            'Vous pouvez à tout moment effacer le stockage local depuis les paramètres de votre navigateur (cela entraîne simplement la déconnexion de votre session et la réinitialisation du thème). Si un outil de mesure d’audience non exempté devait être introduit à l’avenir, un choix explicite Accepter / Refuser serait présenté avant tout dépôt.',
+            'Vous pouvez à tout moment effacer le stockage local depuis les paramètres de votre navigateur afin de réinitialiser votre choix de consentement, votre session ou votre thème. En cas de refus, l’ensemble du site, la lecture et l’achat de chapitres restent intégralement accessibles sans dégradation.',
           ],
         },
       ],

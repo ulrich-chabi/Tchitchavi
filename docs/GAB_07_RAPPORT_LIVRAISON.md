@@ -1,10 +1,10 @@
 # Rapport de Livraison N3 — Afrocomics *(by Web Label)*
 
-- **Date :** 2027-01-01
+- **Date :** 2027-01-02
 - **Version / Tag jalon N2 préalable :** `v4.1-n2-final` (`5474385`) · Archive Drive `Afrocomics_N2_v4.1_final_5474385.zip` (`1DGtJEq92PLaESbWvo8ujnSR0zPXzmkQ9`)
-- **Version N3 initiale :** `v5.0-n3-launch` (`5c70f3c`)
+- **Version N3 initiale :** `v5.0-n3-launch` (`5c70f3c`) · **Rebuild HBI v2.5 :** `v5.1-n3-v25` (`8ae3338`)
 - **Environnement :** Production N3 (`afrocomics-n2` / `hghyxwtknvvmvlnittwk` Paris `eu-west-3` + déploiement Vercel `main`)
-- **Niveau atteint :** **`N3 — Produit Final Commercialisable (v5.1 — Workflow HBI v2.5)`**
+- **Niveau atteint :** **`N3 — Produit Final Commercialisable (v5.2 — Conversion Ads & Inter Sans-Serif)`**
 
 ---
 
@@ -31,6 +31,15 @@
   - **Performance Web, CWV & Plancher typo `12 px` (`09_` + `03_`) :** découpage `React.lazy` + préchargement d’hydratation sans flash (`src/lib/routeChunks.ts`, `main.tsx` avec garde `data-prerender-path`), chunk applicatif initial ramené de `691 KB` à **`117 KB` (`35,7 KB` gzippé)** avec séparation `vendor-react` / `vendor-supabase`, `content-visibility: auto` + `contain-intrinsic-size` sous la ligne de flottaison, `sw.js` `v3` par route, plancher `>= 12 px` sur 100 % de `App.css`, mesure `65ch`, et correction du contraste tiroir mobile Clair↔Sombre (source unique `:root` / `:root[data-theme="dark"]` sans `backdrop-filter` bloquant sur `.site-header`).
   - **Durcissement Backend OWASP 2025 (`06_`) :** redéploiement des 3 Edge Functions (`create-chapter-checkout` v2, `get-chapter-pages` v4, `admin-review-work` v3) avec **double rate limiting (User ID + IP SHA-256)** et validation UUID stricte (`A10:2025`) vérifiée en live (`HTTP 400`).
   - **Analytics orienté vie privée (`CAP_ANALYTICS_TRACKING_AB`) :** adaptateur `src/lib/analytics.ts` strictement bloqué à `0` requête avant consentement explicite, événements `lowercase_with_underscores`, classification `AI traffic`, exécution différée hors chemin INP + `fetchLater()`.
+- **Évolution Commerciale v5.2 (`v5.2-n3-ads-inter`, 2027-01-02 — benchmarking Chariow & police sans-serif) :**
+  - **Grille transparente commissions & versements :** bloc 3 métriques **`0 F CFA` d’abonnement fixe · `10 %` fixe par vente (`90 %` au créateur) · reversement sous `72 h ouvrées`** affiché sur `/`, `/devenir-createur/regles`, FAQ `BLUF`, `legalConfig.ts` (`v1.1`) et `/guide-createurs`. **Zéro Mobile Money** (Carte bancaire, PayPal, Apple Pay, Google Pay uniquement, conformément à la consigne propriétaire).
+  - **Outils conversion Ads réels (Supabase + Edge Functions + Studio + Acheteur) :**
+    - Migration Postgres `20270102000100_creator_pixels_bundles_promos.sql` appliquée en prod (`creators.meta_pixel_id` / `tiktok_pixel_id`, `works.bundle_enabled` / `bundle_price_amount` / `bundle_price_currency`, table privée `promo_codes` sous RLS owner/admin uniquement sans `SELECT` public, `purchases.purchase_kind` + `promo_code_id`, `private.increment_promo_code_use`).
+    - Edge Functions redéployées (`create-chapter-checkout` **v3** avec `action: 'preview_promo'` + checkout `bundle` + remise calculée côté serveur ; `payment-webhook` **v2** débloquant `bundle` et incrémentant les codes promo de manière idempotente).
+    - **Pixels Meta & TikTok opt-in (`P07`) :** configurables dans le Studio Créateur (`/devenir-createur`), bloqués à `0` script / `0` requête tant que le visiteur n’a pas cliqué explicitement sur `Accepter` dans `CreatorPixelConsentBar` (bandeau affiché uniquement sur les fiches d’un créateur ayant renseigné un pixel ; politique `/cookies` v1.1 mise à jour).
+    - **Pack Intégral de la série (Bundle) + Codes promo créateur :** configuration Pack Intégral dans `StudioChaptersListPage`, gestion CRUD des codes promo dans `StudioDashboardPage`, carte d’achat Pack Intégral sur `WorkDetailPage` et `ChapterSalesPage`, champ code promo vérifié côté serveur dans `CheckoutModal`.
+  - **Typographie 100 % Sans-Serif auto-hébergée (`Inter Variable`) :** `@fontsource-variable/inter` remplace `Georgia` sur l’ensemble du site (`inter-latin-wght-normal-*.woff2` auto-hébergé, `0` requête Google Fonts).
+  - **Correctifs UI audit live v5.2 :** centrage vertical exact (`inline-flex`) des 8 onglets `.chip-btn` juridiques et suppression définitive du délai de repeinture Chromium lors de la bascule Clair ↔ Sombre dans le tiroir mobile ouvert (`is-theme-switching` + retrait `:root:has(> head > meta[name="color-scheme"])` + suppression `backdrop-filter`).
 
 ---
 
@@ -38,14 +47,12 @@
 
 | Critère / Scénario | Environnement & Jeu de données | Résultat observé | Statut | Preuve |
 |---|---|---|---|---|
-| **Lint, Build SSG & TypeScript** | Build prod Vite 8 (`tsc -b && vite build && vite build --ssr && prerender.mjs`) | `oxlint` `0` err / `0` warn (51 fichiers) · 12 routes SSG + `sitemap.xml` · `index-*.js` = `117,3 KB` (`35,7 KB` gzip) | **PASS** | Commande CLI vérifiée |
-| **Invariants Sécurité, N3 & v2.5** | `node --test` (`project-invariants.test.mjs`) | `9 / 9` suites vertes (RLS, OWASP 2025 double rate limit + UUID, SSG/AEO, anti-copy-slop, `>= 12px`, `65ch`, analytics consent-gated) | **PASS** | Sortie `npm test` |
+| **Lint, Build SSG & TypeScript** | Build prod Vite 8 (`tsc -b && vite build && vite build --ssr && prerender.mjs`) | `oxlint` `0` err / `0` warn (53 fichiers) · 12 routes SSG + `sitemap.xml` · `Inter Variable` auto-hébergé (`49,3 KB` latin woff2) · `index-*.js` = `135,8 KB` (`40,6 KB` gzip) | **PASS** | Commande CLI vérifiée |
+| **Invariants Sécurité, N3, v2.5 & v5.2** | `node --test` (`project-invariants.test.mjs`) | `10 / 10` suites vertes (RLS incl. `promo_codes`, OWASP 2025, SSG/AEO, commissions `10 % / 72 h`, pixels opt-in, bundle, `Inter Variable`, zéro Mobile Money) | **PASS** | Sortie `npm test` |
 | **Vulnérabilités prod** | `npm audit --omit=dev` | `0 vulnerabilities` | **PASS** | Sortie CLI |
-| **Scan Anti-Fake `--strict`** | `scan_antifake.py` sur `src/` & `supabase/functions/` | `P0=0 · P1=0 · P2=0` (`VERDICT PROPRE`) | **PASS** | `GAB_05` clôturé |
-| **Edge Functions OWASP 2025 live** | Supabase `hghyxwtknvvmvlnittwk` (`create-chapter-checkout` v2, `get-chapter-pages` v4, `admin-review-work` v3) | `ACTIVE`, double rate limit User + IP, test fuzzing UUID `not-a-uuid` → `HTTP 400` | **PASS** | Déploiement MCP + requête live |
-| **Hydratation SSG & SEO/AEO live** | Navigateur sur 6 routes pré-rendues directes (`1440px`) + navigation SPA | `HTTP 200`, `0` erreur console, `0` erreur React `#418`, `FAQPage`/`Organization`/`WebSite` JSON-LD valides, `0` cliché IA, `0` traceur tiers | **PASS** | Audit navigateur live |
-| **Responsive `360 / 768 / 1440 px` (Clair ↔ Sombre)** | 9 routes × 3 viewports × 2 thèmes + tiroir mobile Clair→Sombre→Clair + accordéon FAQ | `0` overflow horizontal, tiroir mobile contrasté dans les 2 thèmes, chevron FAQ pivoté `90°` à l’ouverture | **PASS** | Captures `final_step_155.png`, `final_step_184.png` |
-| **Suite juridique 8 pages** | Navigation footer + `.trust-topic-nav` (`360px` & `1440px`) | 8/8 documents complets pré-rendus, fiche éditeur Web Label sans données inventées | **PASS** | Audit navigateur live |
+| **Scan Anti-Fake `--strict`** | `scan_antifake.py` sur `src/` & `supabase/functions/` | `P0=0 · P1=0 · P2=0` (`VERDICT PROPRE` — 47 + 4 fichiers) | **PASS** | `GAB_05` clôturé |
+| **Supabase v5.2 (DDL + Edge Functions)** | `hghyxwtknvvmvlnittwk` (migration `20270102000100`, `create-chapter-checkout` v3, `payment-webhook` v2) | `ACTIVE`, Advisor sécurité : `0` nouvel avertissement | **PASS** | MCP Supabase live |
+| **Rendu Inter Sans-Serif, Commissions & Zéro traceur** | Audit navigateur live `1440 / 768 / 360 px` (Clair ↔ Sombre) | `0` erreur console/hydratation, `0` Georgia/serif, `0` requête `fonts.googleapis.com` / `facebook` / `tiktok` sur `/`, grille `0 F CFA / 10 % / 72 h` alignée, `0` overflow horizontal, tiroir mobile Clair ↔ Sombre instantané, 8 onglets légaux centrés | **PASS** | Captures `final_step_59.png`, `final_step_93.png` |
 
 ---
 
@@ -58,7 +65,7 @@
 - **P06 (Sauvegardes & reprise) :** **ACTION OPÉRATEUR** — sauvegardes Git + archives Google Drive validées ; activer les sauvegardes automatiques quotidiennes / PITR dans le tableau de bord Supabase (plan Pro) dès montée en charge commerciale.
 - **P07 (Conformité juridique datée) :** **PASS (cadré 2026-12-30)** — vérifié sur sources officielles (Loi n° 2017-20 Bénin / APDP, OHADA, OAPI Accord de Bangui, RGPD, Directive UE 2011/83/UE) ; à faire relire par un juriste béninois et compléter les champs `VITE_LEGAL_*` dès immatriculation définitive de Web Label.
 - **P08 (Accessibilité & résilience) :** **PASS** — contrastes WCAG, focus visible, `Escape`, `prefers-reduced-motion`, `forced-colors`, états vides/chargement/erreur soignés, zéro stack trace exposée.
-- **P09 (Licences commerciales) :** **PASS** — 100 % licences commerciales (`Georgia`, `system-ui`, `lucide-react` ISC, `pdfjs-dist` Apache-2.0, `@supabase/supabase-js` MIT, SVG maison).
+- **P09 (Licences commerciales) :** **PASS** — 100 % licences commerciales (`Inter` SIL OFL via `@fontsource-variable/inter`, `system-ui`, `lucide-react` ISC, `pdfjs-dist` Apache-2.0, `@supabase/supabase-js` MIT, SVG maison).
 - **P10 (Coûts, quotas, anti-abus) :** **PASS** — rate-limiting serveur (`90 req/min` lecteur, `20 req/min` checkout), limites d’import PDF/planches (`30 Mo` / `40 pages`).
 
 ---

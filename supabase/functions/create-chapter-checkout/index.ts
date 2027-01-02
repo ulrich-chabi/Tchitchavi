@@ -31,6 +31,7 @@ function extractBearerToken(req: Request): string | null {
 }
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const PROMO_CODE_PATTERN = /^[A-Z0-9_-]{3,24}$/
 const VALID_CURRENCIES = new Set(['XOF', 'EUR', 'USD'])
 const VALID_METHODS = new Set(['card', 'paypal', 'apple', 'google'])
 
@@ -56,6 +57,89 @@ function convertMinorAmount(amount: number, fromCurrency: string, toCurrency: st
   return Math.max(1, Math.round((amountXof / 605) * 100))
 }
 
+type PromoEvalResult =
+  | {
+      ok: true
+      promoId: string
+      code: string
+      discountLabel: string
+      discountAmount: number
+      finalAmount: number
+    }
+  | { ok: false; error: string }
+
+async function evaluatePromoCode(
+  admin: ReturnType<typeof createClient>,
+  params: {
+    creatorId: string
+    workId: string
+    rawCode: string
+    grossAmount: number
+    paymentCurrency: string
+  },
+): Promise<PromoEvalResult> {
+  const normalized = params.rawCode.trim().toUpperCase()
+  if (!PROMO_CODE_PATTERN.test(normalized)) {
+    return { ok: false, error: 'Format de code promo invalide.' }
+  }
+
+  const { data: promo, error } = await admin
+    .from('promo_codes')
+    .select('id, work_id, code, discount_type, discount_value, discount_currency, max_uses, uses_count, expires_at, active')
+    .eq('creator_id', params.creatorId)
+    .eq('code', normalized)
+    .maybeSingle()
+
+  if (error || !promo || !promo.active) {
+    return { ok: false, error: 'Code promo introuvable ou inactif.' }
+  }
+
+  if (promo.work_id && promo.work_id !== params.workId) {
+    return { ok: false, error: 'Ce code promo ne s’applique pas à cette série.' }
+  }
+
+  if (promo.expires_at && new Date(promo.expires_at).getTime() <= Date.now()) {
+    return { ok: false, error: 'Ce code promo a expiré.' }
+  }
+
+  if (promo.max_uses !== null && promo.uses_count >= promo.max_uses) {
+    return { ok: false, error: 'Ce code promo a atteint sa limite d’utilisations.' }
+  }
+
+  const minFloor = params.paymentCurrency === 'XOF' ? 50 : 50
+  let discountAmount = 0
+  let discountLabel = ''
+
+  if (promo.discount_type === 'percent') {
+    discountAmount = Math.round((params.grossAmount * promo.discount_value) / 100)
+    discountLabel = `-${promo.discount_value} %`
+  } else {
+    discountAmount = convertMinorAmount(promo.discount_value, promo.discount_currency, params.paymentCurrency)
+    discountLabel =
+      promo.discount_currency === 'XOF'
+        ? `-${promo.discount_value.toLocaleString('fr-FR')} F CFA`
+        : promo.discount_currency === 'USD'
+          ? `-$${(promo.discount_value / 100).toFixed(2)}`
+          : `-${(promo.discount_value / 100).toFixed(2).replace('.', ',')} €`
+  }
+
+  if (discountAmount <= 0) {
+    return { ok: false, error: 'Ce code promo ne peut pas s’appliquer à ce montant.' }
+  }
+
+  const finalAmount = Math.max(minFloor, params.grossAmount - discountAmount)
+  const effectiveDiscount = Math.max(0, params.grossAmount - finalAmount)
+
+  return {
+    ok: true,
+    promoId: promo.id,
+    code: promo.code,
+    discountLabel,
+    discountAmount: effectiveDiscount,
+    finalAmount,
+  }
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: CORS_HEADERS })
@@ -71,90 +155,221 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ error: 'Configuration serveur incomplète.' }, 500)
     }
 
-    const token = extractBearerToken(req)
-    if (!token) {
-      return jsonResponse({ error: 'Connexion requise pour acheter ce chapitre.' }, 401)
-    }
-
     const admin = createClient(supabaseUrl, serviceRoleKey, {
       auth: { persistSession: false, autoRefreshToken: false },
     })
 
-    const { data: userData, error: authError } = await admin.auth.getUser(token)
-    if (authError || !userData?.user?.id) {
-      return jsonResponse({ error: 'Session expirée ou invalide. Veuillez vous reconnecter.' }, 401)
-    }
-    const userId = userData.user.id
-
-    // Double rate limit checkout attempts: User ID (20/min) + Client IP (30/min) — OWASP 2025 / P10
-    const clientIp = extractClientIp(req)
-    const [userRateKey, ipRateKey] = await Promise.all([
-      sha256Hex(`checkout:user:${userId}`),
-      sha256Hex(`checkout:ip:${clientIp}`),
-    ])
-    const [{ data: withinUserLimit }, { data: withinIpLimit }] = await Promise.all([
-      admin.schema('private').rpc('consume_edge_rate_limit', {
-        p_key_hash: userRateKey,
-        p_limit: 20,
-        p_window_seconds: 60,
-      }),
-      admin.schema('private').rpc('consume_edge_rate_limit', {
-        p_key_hash: ipRateKey,
-        p_limit: 30,
-        p_window_seconds: 60,
-      }),
-    ])
-    if (withinUserLimit === false || withinIpLimit === false) {
-      return jsonResponse({ error: 'Trop de tentatives. Patientez quelques instants.' }, 429)
-    }
-
     const body = (await req.json().catch(() => null)) as {
+      action?: 'checkout' | 'preview_promo'
+      purchase_kind?: 'chapter' | 'bundle'
       work_id?: string
       chapter_id?: string
       currency?: string
       payment_method?: string
+      promo_code?: string
       waive_withdrawal?: boolean
       return_url?: string
     } | null
 
+    const action = body?.action === 'preview_promo' ? 'preview_promo' : 'checkout'
+    const purchaseKind = body?.purchase_kind === 'bundle' ? 'bundle' : 'chapter'
     const workId = typeof body?.work_id === 'string' ? body.work_id.trim() : ''
     const chapterId = typeof body?.chapter_id === 'string' ? body.chapter_id.trim() : ''
+    const rawPromoCode = typeof body?.promo_code === 'string' ? body.promo_code.trim() : ''
 
-    if (!UUID_PATTERN.test(workId) || !UUID_PATTERN.test(chapterId)) {
-      return jsonResponse({ error: 'Identifiant de série ou de chapitre invalide.' }, 400)
+    if (!UUID_PATTERN.test(workId)) {
+      return jsonResponse({ error: 'Identifiant de série invalide.' }, 400)
+    }
+    if (purchaseKind === 'chapter' && !UUID_PATTERN.test(chapterId)) {
+      return jsonResponse({ error: 'Identifiant de chapitre invalide.' }, 400)
     }
 
-    if (body?.waive_withdrawal !== true) {
-      return jsonResponse(
-        { error: 'Veuillez confirmer votre accord d’accès numérique immédiat avant de poursuivre.' },
-        400,
-      )
+    // Optional token on preview_promo; mandatory on checkout
+    const token = extractBearerToken(req)
+    let userId: string | null = null
+    if (token) {
+      const { data: userData } = await admin.auth.getUser(token)
+      if (userData?.user?.id) userId = userData.user.id
     }
 
-    // Authoritative server-side chapter, work & creator lookup (P03)
-    const { data: chapter, error: chErr } = await admin
-      .from('work_chapters')
-      .select(
-        'id, work_id, chapter_number, title, status, is_free, price_amount, price_currency, plate_count, works!inner(id, title, status, creator_id, creators!inner(profile_id))',
-      )
-      .eq('id', chapterId)
-      .eq('work_id', workId)
-      .maybeSingle()
+    const clientIp = extractClientIp(req)
 
-    const parentWork = (Array.isArray(chapter?.works) ? chapter.works[0] : chapter?.works) as
-      | {
-          id: string
-          title: string
-          status: string
-          creator_id: string
-          creators?: { profile_id?: string | null } | Array<{ profile_id?: string | null }>
-        }
-      | undefined
-    const creatorRec = Array.isArray(parentWork?.creators) ? parentWork?.creators[0] : parentWork?.creators
-    const creatorProfileId = creatorRec?.profile_id ?? null
+    if (action === 'preview_promo') {
+      const rateChecks: Array<PromiseLike<{ data: unknown }>> = [
+        admin.schema('private').rpc('consume_edge_rate_limit', {
+          p_key_hash: await sha256Hex(`promo-preview:ip:${clientIp}`),
+          p_limit: 30,
+          p_window_seconds: 60,
+        }),
+      ]
+      if (userId) {
+        rateChecks.push(
+          admin.schema('private').rpc('consume_edge_rate_limit', {
+            p_key_hash: await sha256Hex(`promo-preview:user:${userId}`),
+            p_limit: 30,
+            p_window_seconds: 60,
+          }),
+        )
+      }
+      const limits = await Promise.all(rateChecks)
+      if (limits.some((r) => r.data === false)) {
+        return jsonResponse({ error: 'Trop de vérifications. Patientez quelques instants.' }, 429)
+      }
+      if (!rawPromoCode) {
+        return jsonResponse({ error: 'Saisissez un code promo.' }, 400)
+      }
+    } else {
+      if (!token || !userId) {
+        return jsonResponse({ error: 'Connexion requise pour finaliser votre achat.' }, 401)
+      }
+      // Double rate limit checkout attempts: User ID (20/min) + Client IP (30/min) — OWASP 2025 / P10
+      const [userRateKey, ipRateKey] = await Promise.all([
+        sha256Hex(`checkout:user:${userId}`),
+        sha256Hex(`checkout:ip:${clientIp}`),
+      ])
+      const [{ data: withinUserLimit }, { data: withinIpLimit }] = await Promise.all([
+        admin.schema('private').rpc('consume_edge_rate_limit', {
+          p_key_hash: userRateKey,
+          p_limit: 20,
+          p_window_seconds: 60,
+        }),
+        admin.schema('private').rpc('consume_edge_rate_limit', {
+          p_key_hash: ipRateKey,
+          p_limit: 30,
+          p_window_seconds: 60,
+        }),
+      ])
+      if (withinUserLimit === false || withinIpLimit === false) {
+        return jsonResponse({ error: 'Trop de tentatives. Patientez quelques instants.' }, 429)
+      }
 
-    if (chErr || !chapter || parentWork?.status !== 'published' || chapter.status !== 'published') {
-      return jsonResponse({ error: 'Ce chapitre n’est pas disponible à l’achat.' }, 404)
+      if (body?.waive_withdrawal !== true) {
+        return jsonResponse(
+          { error: 'Veuillez confirmer votre accord d’accès numérique immédiat avant de poursuivre.' },
+          400,
+        )
+      }
+    }
+
+    // Authoritative server-side work + pricing lookup (P03)
+    let creatorId = ''
+    let creatorProfileId: string | null = null
+    let itemTitle = ''
+    let baseAmount = 0
+    let baseCurrency = 'XOF'
+    let resolvedChapterId: string | null = null
+
+    if (purchaseKind === 'bundle') {
+      const { data: work, error: wErr } = await admin
+        .from('works')
+        .select(
+          'id, title, status, creator_id, bundle_enabled, bundle_price_amount, bundle_price_currency, creators!inner(profile_id)',
+        )
+        .eq('id', workId)
+        .maybeSingle()
+
+      const creatorRec = Array.isArray(work?.creators) ? work.creators[0] : work?.creators
+      creatorProfileId = (creatorRec as { profile_id?: string | null } | undefined)?.profile_id ?? null
+
+      if (wErr || !work || work.status !== 'published' || !work.bundle_enabled || (work.bundle_price_amount ?? 0) <= 0) {
+        return jsonResponse({ error: 'Le pack intégral de cette série n’est pas disponible.' }, 404)
+      }
+
+      const { count: liveChapterCount } = await admin
+        .from('work_chapters')
+        .select('id', { count: 'exact', head: true })
+        .eq('work_id', workId)
+        .eq('status', 'published')
+        .gt('plate_count', 0)
+
+      if (!liveChapterCount || liveChapterCount <= 0) {
+        return jsonResponse({ error: 'Cette série ne contient aucun chapitre publié disponible.' }, 400)
+      }
+
+      creatorId = work.creator_id
+      itemTitle = `${work.title} · Pack Intégral (${liveChapterCount} chapitres)`
+      baseAmount = work.bundle_price_amount
+      baseCurrency = work.bundle_price_currency ?? 'XOF'
+      resolvedChapterId = null
+    } else {
+      const { data: chapter, error: chErr } = await admin
+        .from('work_chapters')
+        .select(
+          'id, work_id, chapter_number, title, status, is_free, price_amount, price_currency, plate_count, works!inner(id, title, status, creator_id, creators!inner(profile_id))',
+        )
+        .eq('id', chapterId)
+        .eq('work_id', workId)
+        .maybeSingle()
+
+      const parentWork = (Array.isArray(chapter?.works) ? chapter.works[0] : chapter?.works) as
+        | {
+            id: string
+            title: string
+            status: string
+            creator_id: string
+            creators?: { profile_id?: string | null } | Array<{ profile_id?: string | null }>
+          }
+        | undefined
+      const creatorRec = Array.isArray(parentWork?.creators) ? parentWork?.creators[0] : parentWork?.creators
+      creatorProfileId = creatorRec?.profile_id ?? null
+
+      if (chErr || !chapter || parentWork?.status !== 'published' || chapter.status !== 'published') {
+        return jsonResponse({ error: 'Ce chapitre n’est pas disponible à l’achat.' }, 404)
+      }
+
+      if ((chapter.plate_count ?? 0) <= 0) {
+        return jsonResponse(
+          { error: 'Ce chapitre ne contient aucune planche publiée et ne peut pas être acheté.' },
+          400,
+        )
+      }
+
+      creatorId = parentWork.creator_id
+      itemTitle = `${parentWork.title} · CH.${String(chapter.chapter_number).padStart(2, '0')} (${chapter.title})`
+      baseAmount = chapter.is_free ? 0 : (chapter.price_amount ?? 0)
+      baseCurrency = chapter.price_currency ?? 'XOF'
+      resolvedChapterId = chapter.id
+    }
+
+    const paymentCurrency = VALID_CURRENCIES.has(body?.currency ?? '') ? body!.currency! : baseCurrency
+    const grossAmount = convertMinorAmount(baseAmount, baseCurrency, paymentCurrency)
+
+    // Evaluate promo code server-side if provided
+    let promoId: string | null = null
+    let finalAmount = grossAmount
+    let discountAmount = 0
+    let discountLabel: string | null = null
+    let validatedCode: string | null = null
+
+    if (rawPromoCode && grossAmount > 0) {
+      const promoRes = await evaluatePromoCode(admin, {
+        creatorId,
+        workId,
+        rawCode: rawPromoCode,
+        grossAmount,
+        paymentCurrency,
+      })
+      if (!promoRes.ok) {
+        return jsonResponse({ ok: false, valid: false, error: promoRes.error }, action === 'preview_promo' ? 200 : 400)
+      }
+      promoId = promoRes.promoId
+      finalAmount = promoRes.finalAmount
+      discountAmount = promoRes.discountAmount
+      discountLabel = promoRes.discountLabel
+      validatedCode = promoRes.code
+    }
+
+    if (action === 'preview_promo') {
+      return jsonResponse({
+        ok: true,
+        valid: Boolean(promoId),
+        code: validatedCode,
+        discount_label: discountLabel,
+        original_amount: grossAmount,
+        discount_amount: discountAmount,
+        final_amount: finalAmount,
+        currency: paymentCurrency,
+      })
     }
 
     if (creatorProfileId && creatorProfileId === userId) {
@@ -164,44 +379,42 @@ Deno.serve(async (req: Request) => {
       )
     }
 
-    if ((chapter.plate_count ?? 0) <= 0) {
-      return jsonResponse(
-        { error: 'Ce chapitre ne contient aucune planche publiée et ne peut pas être acheté.' },
-        400,
-      )
+    if (baseAmount <= 0) {
+      return jsonResponse({
+        ok: true,
+        mode: 'free',
+        work_id: workId,
+        chapter_id: resolvedChapterId,
+        purchase_kind: purchaseKind,
+      })
     }
 
-    const baseAmount = chapter.price_amount ?? 0
-    const baseCurrency = chapter.price_currency ?? 'XOF'
-    if (chapter.is_free || baseAmount <= 0) {
-      return jsonResponse({ ok: true, mode: 'free', work_id: workId, chapter_id: chapter.id })
-    }
-
-    // Idempotent check for already-unlocked chapter
-    const { data: existingPurchase } = await admin
+    // Idempotent check for already-unlocked item (or full work bundle already owned)
+    const { data: existingPurchases } = await admin
       .from('purchases')
-      .select('id')
-      .eq('user_id', userId)
-      .eq('chapter_id', chapter.id)
+      .select('id, chapter_id')
+      .eq('user_id', userId!)
+      .eq('work_id', workId)
       .eq('status', 'paid')
-      .maybeSingle()
 
-    if (existingPurchase) {
+    const alreadyHasBundle = (existingPurchases ?? []).some((p) => p.chapter_id === null)
+    const alreadyHasChapter =
+      purchaseKind === 'chapter' && (existingPurchases ?? []).some((p) => p.chapter_id === resolvedChapterId)
+
+    if (alreadyHasBundle || alreadyHasChapter) {
       return jsonResponse({
         ok: true,
         already_unlocked: true,
         mode: 'chapter_purchase',
         work_id: workId,
-        chapter_id: chapter.id,
+        chapter_id: resolvedChapterId,
+        purchase_kind: purchaseKind,
       })
     }
 
-    const paymentCurrency = VALID_CURRENCIES.has(body?.currency ?? '') ? body!.currency! : baseCurrency
     const paymentMethod = VALID_METHODS.has(body?.payment_method ?? '') ? body!.payment_method! : 'card'
-    const chargedAmount = convertMinorAmount(baseAmount, baseCurrency, paymentCurrency)
 
     // Strict Production Gate (P04): NEVER create simulated purchases.
-    // Live merchant checkout activates automatically once PAYMENT_PROVIDER + merchant secret are configured.
     const provider = (Deno.env.get('PAYMENT_PROVIDER') ?? '').trim().toLowerCase()
     const merchantSecret = (Deno.env.get('PAYMENT_MERCHANT_SECRET_KEY') ?? '').trim()
 
@@ -216,7 +429,6 @@ Deno.serve(async (req: Request) => {
       )
     }
 
-    // Stripe Checkout Live integration when configured via secrets
     if (provider === 'stripe') {
       const origin = (Deno.env.get('PUBLIC_SITE_URL') ?? 'https://tchitchavi.vercel.app').replace(/\/+$/, '')
       const safeReturn =
@@ -231,17 +443,19 @@ Deno.serve(async (req: Request) => {
       form.set('mode', 'payment')
       form.set('success_url', `${origin}${safeReturn}${safeReturn.includes('?') ? '&' : '?'}achat=ok`)
       form.set('cancel_url', `${origin}${safeReturn}`)
-      form.set('client_reference_id', `${userId}:${workId}:${chapter.id}`)
-      form.set('metadata[user_id]', userId)
+      form.set('client_reference_id', `${userId}:${workId}:${resolvedChapterId ?? 'bundle'}`)
+      form.set('metadata[user_id]', userId!)
       form.set('metadata[work_id]', workId)
-      form.set('metadata[chapter_id]', chapter.id)
+      form.set('metadata[purchase_kind]', purchaseKind)
+      if (resolvedChapterId) form.set('metadata[chapter_id]', resolvedChapterId)
+      if (promoId) form.set('metadata[promo_code_id]', promoId)
       form.set('metadata[payment_method]', paymentMethod)
       form.set('line_items[0][quantity]', '1')
       form.set('line_items[0][price_data][currency]', paymentCurrency.toLowerCase())
-      form.set('line_items[0][price_data][unit_amount]', String(chargedAmount))
+      form.set('line_items[0][price_data][unit_amount]', String(finalAmount))
       form.set(
         'line_items[0][price_data][product_data][name]',
-        `${parentWork.title} — CH.${String(chapter.chapter_number).padStart(2, '0')} (${chapter.title})`,
+        validatedCode ? `${itemTitle} [Code ${validatedCode}]` : itemTitle,
       )
 
       const stripeRes = await fetch('https://api.stripe.com/v1/checkout/sessions', {
@@ -264,7 +478,8 @@ Deno.serve(async (req: Request) => {
         mode: 'redirect',
         checkout_url: stripeData.url,
         work_id: workId,
-        chapter_id: chapter.id,
+        chapter_id: resolvedChapterId,
+        purchase_kind: purchaseKind,
       })
     }
 

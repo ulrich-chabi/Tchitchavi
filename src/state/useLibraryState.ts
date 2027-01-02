@@ -4,6 +4,7 @@ import type { Creator, Work } from '../data/catalogTypes'
 import type { Currency } from '../data/i18n'
 import {
   type PriceRevision,
+  type PromoCodeRecord,
   type StudioChapter,
   type StudioPlate,
   type StudioProject,
@@ -11,10 +12,13 @@ import {
 } from '../data/studioTypes'
 import {
   addRemoteChapter,
+  createCreatorPromoCodeRemote,
   createRemoteStudioProject,
+  deleteCreatorPromoCodeRemote,
   deleteRemoteChapter,
   deleteRemotePlate,
   deleteRemoteStudioProject,
+  fetchMyPromoCodes,
   fetchMyStudioProjects,
   fetchPublicCatalog,
   fetchUserLibraryData,
@@ -22,15 +26,19 @@ import {
   initiateChapterCheckout,
   persistChapterOrder,
   persistPlateOrder,
+  previewCheckoutPromo,
   recordChapterPriceRevisionRemote,
   saveProgressRemote,
   setCreatorFollowRemote,
   setFavoriteRemote,
+  toggleCreatorPromoCodeRemote,
+  updateCreatorPixelsRemote,
   updateRemoteChapter,
   updateRemoteStudioProject,
   updateUserProfile,
   uploadCoverToStorage,
   uploadPlatesToPrivateStorage,
+  type PromoPreviewResult,
   type PurchasedChapterRecord,
   type UserProfile,
 } from '../lib/afrocomicsApi'
@@ -107,11 +115,13 @@ export function useLibraryState() {
 
   const [remoteFavoriteIds, setRemoteFavoriteIds] = useState<string[]>([])
   const [remoteUnlockedIds, setRemoteUnlockedIds] = useState<string[]>([])
+  const [remoteBundleUnlockedWorkIds, setRemoteBundleUnlockedWorkIds] = useState<string[]>([])
   const [remoteUnlockedChapterIds, setRemoteUnlockedChapterIds] = useState<string[]>([])
   const [purchasedChapters, setPurchasedChapters] = useState<PurchasedChapterRecord[]>([])
   const [remoteFollowedCreators, setRemoteFollowedCreators] = useState<string[]>([])
   const [remoteProgressByWork, setRemoteProgressByWork] = useState<Record<string, ReadingProgressEntry>>({})
   const [remoteStudioProjects, setRemoteStudioProjects] = useState<StudioProject[]>([])
+  const [remotePromoCodes, setRemotePromoCodes] = useState<PromoCodeRecord[]>([])
   const [studioLoading, setStudioLoading] = useState(false)
 
   const syncedUserIdRef = useRef<string | null>(null)
@@ -195,11 +205,13 @@ export function useLibraryState() {
       setProfile(null)
       setRemoteFavoriteIds([])
       setRemoteUnlockedIds([])
+      setRemoteBundleUnlockedWorkIds([])
       setRemoteUnlockedChapterIds([])
       setPurchasedChapters([])
       setRemoteFollowedCreators([])
       setRemoteProgressByWork({})
       setRemoteStudioProjects([])
+      setRemotePromoCodes([])
       setStudioLoading(false)
       return
     }
@@ -210,22 +222,25 @@ export function useLibraryState() {
       setStudioLoading(true)
     }
     try {
-      const [prof, libData, studioData] = await Promise.all([
+      const [prof, libData, studioData, promoData] = await Promise.all([
         fetchUserProfile(signedUser.id, signedUser.email ?? ''),
         fetchUserLibraryData(signedUser.id),
         fetchMyStudioProjects(signedUser.id),
+        fetchMyPromoCodes(signedUser.id),
       ])
       if (syncedUserIdRef.current !== signedUser.id) return
       setProfile(prof)
       if (libData) {
         setRemoteFavoriteIds(libData.favoriteIds)
         setRemoteUnlockedIds(libData.unlockedIds)
+        setRemoteBundleUnlockedWorkIds(libData.bundleUnlockedWorkIds)
         setRemoteUnlockedChapterIds(libData.unlockedChapterIds)
         setPurchasedChapters(libData.purchasedChapters)
         setRemoteFollowedCreators(libData.followedCreators)
         setRemoteProgressByWork(libData.progressByWork)
       }
       setRemoteStudioProjects(studioData)
+      setRemotePromoCodes(promoData)
     } finally {
       if (syncedUserIdRef.current === signedUser.id) {
         setStudioLoading(false)
@@ -337,14 +352,82 @@ export function useLibraryState() {
     [user],
   )
 
+  const saveCreatorPixels = useCallback(
+    async (input: { metaPixelId: string; tiktokPixelId: string }): Promise<{ error: string | null }> => {
+      if (!user) return { error: 'Connexion requise.' }
+      const res = await updateCreatorPixelsRemote(user.id, profile?.displayName || user.email || 'Créateur', input)
+      if (!res.error) {
+        setProfile((prev) =>
+          prev
+            ? {
+                ...prev,
+                creatorId: prev.creatorId ?? res.creatorId ?? null,
+                metaPixelId: res.metaPixelId ?? '',
+                tiktokPixelId: res.tiktokPixelId ?? '',
+              }
+            : prev,
+        )
+        void refreshCatalog()
+      }
+      return { error: res.error }
+    },
+    [user, profile, refreshCatalog],
+  )
+
+  const createPromoCode = useCallback(
+    async (input: {
+      code: string
+      workId: string | null
+      discountType: 'percent' | 'fixed'
+      discountValue: number
+      discountCurrency: Currency
+      maxUses: number | null
+      expiresAt: string | null
+    }): Promise<{ error: string | null }> => {
+      if (!user) return { error: 'Connexion requise.' }
+      const res = await createCreatorPromoCodeRemote(user.id, profile?.displayName || user.email || 'Créateur', input)
+      if (res.promo) {
+        setRemotePromoCodes((prev) => [res.promo!, ...prev])
+      }
+      return { error: res.error }
+    },
+    [user, profile],
+  )
+
+  const togglePromoCode = useCallback(
+    async (promoId: string, active: boolean): Promise<{ error: string | null }> => {
+      if (!user) return { error: 'Connexion requise.' }
+      const res = await toggleCreatorPromoCodeRemote(promoId, active)
+      if (!res.error) {
+        setRemotePromoCodes((prev) => prev.map((p) => (p.id === promoId ? { ...p, active } : p)))
+      }
+      return res
+    },
+    [user],
+  )
+
+  const deletePromoCode = useCallback(
+    async (promoId: string): Promise<{ error: string | null }> => {
+      if (!user) return { error: 'Connexion requise.' }
+      const res = await deleteCreatorPromoCodeRemote(promoId)
+      if (!res.error) {
+        setRemotePromoCodes((prev) => prev.filter((p) => p.id !== promoId))
+      }
+      return res
+    },
+    [user],
+  )
+
   // 4. Unified reader state
   const isSignedIn = Boolean(user && isSupabaseConfigured)
   const favoriteIds = isSignedIn ? remoteFavoriteIds : guest.favoriteIds
   const unlockedIds = isSignedIn ? remoteUnlockedIds : []
+  const bundleUnlockedWorkIds = isSignedIn ? remoteBundleUnlockedWorkIds : []
   const unlockedChapterIds = isSignedIn ? remoteUnlockedChapterIds : []
   const followedCreators = isSignedIn ? remoteFollowedCreators : guest.followedCreators
   const progressByWork = isSignedIn ? remoteProgressByWork : guest.progressByWork
   const studioProjects = isSignedIn ? remoteStudioProjects : []
+  const promoCodes = isSignedIn ? remotePromoCodes : []
 
   const toggleFavorite = useCallback(
     (workId: string) => {
@@ -438,24 +521,44 @@ export function useLibraryState() {
     [commitGuest],
   )
 
-  // 5. Server-side live chapter checkout (zero simulated payment)
+  // 5. Server-side live chapter / series bundle checkout + promo preview (zero simulated payment)
+  const validatePromoCode = useCallback(
+    async (params: {
+      purchaseKind: 'chapter' | 'bundle'
+      workId: string
+      chapterId?: string
+      currency: Currency
+      promoCode: string
+    }): Promise<PromoPreviewResult> => {
+      if (!isSupabaseConfigured) {
+        return { valid: false, error: 'Service momentanément indisponible.' }
+      }
+      return previewCheckoutPromo(params)
+    },
+    [],
+  )
+
   const startChapterCheckout = useCallback(
     async (
+      purchaseKind: 'chapter' | 'bundle',
       workId: string,
-      chapterId: string,
+      chapterId: string | undefined,
       currency: Currency,
       paymentMethod: 'card' | 'paypal' | 'apple' | 'google',
       waiveWithdrawal: boolean,
       returnUrl: string,
+      promoCode?: string,
     ): Promise<{ ok: boolean; redirectUrl?: string; error: string | null }> => {
       if (!isSupabaseConfigured || !user) {
-        return { ok: false, error: 'Veuillez vous connecter pour acheter ce chapitre.' }
+        return { ok: false, error: 'Veuillez vous connecter pour finaliser votre achat.' }
       }
       const res = await initiateChapterCheckout({
+        purchaseKind,
         workId,
         chapterId,
         currency,
         paymentMethod,
+        promoCode,
         waiveWithdrawal,
         returnUrl,
       })
@@ -468,6 +571,7 @@ export function useLibraryState() {
       const libData = await fetchUserLibraryData(user.id)
       if (libData) {
         setRemoteUnlockedIds(libData.unlockedIds)
+        setRemoteBundleUnlockedWorkIds(libData.bundleUnlockedWorkIds)
         setRemoteUnlockedChapterIds(libData.unlockedChapterIds)
         setPurchasedChapters(libData.purchasedChapters)
       }
@@ -525,7 +629,10 @@ export function useLibraryState() {
       const isImmediate =
         nextPatch.status !== undefined ||
         nextPatch.coverImage !== undefined ||
-        nextPatch.genre !== undefined
+        nextPatch.genre !== undefined ||
+        nextPatch.bundleEnabled !== undefined ||
+        nextPatch.bundlePriceAmount !== undefined ||
+        nextPatch.bundlePriceCurrency !== undefined
 
       const mergedPatch = { ...(workPendingPatchesRef.current[projectId] ?? {}), ...nextPatch }
       if (workPatchTimersRef.current[projectId]) {
@@ -889,18 +996,25 @@ export function useLibraryState() {
     allWorks,
     favoriteIds,
     unlockedIds,
+    bundleUnlockedWorkIds,
     unlockedChapterIds,
     purchasedChapters,
     followedCreators,
     progressByWork,
     readerPrefs: guest.readerPrefs,
     studioProjects,
+    promoCodes,
     studioLoading,
     storageWarning,
     signIn,
     signUp,
     signOut,
     saveProfile,
+    saveCreatorPixels,
+    createPromoCode,
+    togglePromoCode,
+    deletePromoCode,
+    validatePromoCode,
     refreshCatalog,
     refreshStudioProjects,
     toggleFavorite,

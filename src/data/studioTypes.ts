@@ -39,6 +39,21 @@ export type PriceRevision = {
   reason: string
 }
 
+export type PromoCodeRecord = {
+  id: string
+  creatorId: string
+  workId: string | null
+  code: string
+  discountType: 'percent' | 'fixed'
+  discountValue: number
+  discountCurrency: Currency
+  maxUses: number | null
+  usesCount: number
+  expiresAt: string | null
+  active: boolean
+  createdAt: number
+}
+
 export type StudioProject = {
   id: string
   slug?: string
@@ -53,6 +68,9 @@ export type StudioProject = {
   status: StudioWorkStatus
   firstApprovedAt?: string | null
   reviewNote?: string
+  bundleEnabled?: boolean
+  bundlePriceAmount?: number
+  bundlePriceCurrency?: Currency
   chapters: StudioChapter[]
   updatedAt: number
 }
@@ -143,6 +161,9 @@ export function studioProjectToWork(project: StudioProject): Work {
     popularityRank: 0,
     featured: true,
     reader_effect: 'fade',
+    bundleEnabled: Boolean(project.bundleEnabled && (project.bundlePriceAmount ?? 0) > 0),
+    bundlePriceAmount: project.bundlePriceAmount ?? 0,
+    bundlePriceCurrency: project.bundlePriceCurrency ?? 'XOF',
     customChapters: effectiveChapters.map((ch, idx) => ({
       id: ch.id,
       chapterNumber: ch.chapterNumber ?? idx + 1,

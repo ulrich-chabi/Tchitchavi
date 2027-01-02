@@ -1,15 +1,25 @@
-import { AlertTriangle, Check, CreditCard, Lock, LogIn, Wallet, X } from 'lucide-react'
+import { AlertTriangle, Check, CreditCard, Lock, LogIn, Tag, Wallet, X } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import type { CustomChapterData, Work } from '../data/catalogTypes'
 import { formatChapterPrice, uiCopy, type Currency } from '../data/i18n'
+import type { PromoPreviewResult } from '../lib/afrocomicsApi'
 import { followInternalLink, trustPaths } from '../lib/routing'
 
 type PaymentMethod = 'card' | 'paypal' | 'apple' | 'google'
 
-export type CheckoutTarget = {
-  work: Work
-  chapter: CustomChapterData
-}
+export type CheckoutTarget =
+  | {
+      kind: 'chapter'
+      work: Work
+      chapter: CustomChapterData
+    }
+  | {
+      kind: 'bundle'
+      work: Work
+      chapterCount: number
+      bundlePriceAmount: number
+      bundlePriceCurrency: Currency
+    }
 
 type CheckoutModalProps = {
   target: CheckoutTarget | null
@@ -19,12 +29,21 @@ type CheckoutModalProps = {
   onClose: () => void
   onRequireAuth: () => void
   onOpenRefunds: () => void
+  onValidatePromo: (params: {
+    purchaseKind: 'chapter' | 'bundle'
+    workId: string
+    chapterId?: string
+    currency: Currency
+    promoCode: string
+  }) => Promise<PromoPreviewResult>
   onConfirmCheckout: (
+    purchaseKind: 'chapter' | 'bundle',
     workId: string,
-    chapterId: string,
+    chapterId: string | undefined,
     currency: Currency,
     paymentMethod: PaymentMethod,
     waiveWithdrawal: boolean,
+    promoCode?: string,
   ) => Promise<{ ok: boolean; redirectUrl?: string; error: string | null }>
 }
 
@@ -45,15 +64,22 @@ export function CheckoutModal({
   onClose,
   onRequireAuth,
   onOpenRefunds,
+  onValidatePromo,
   onConfirmCheckout,
 }: CheckoutModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const titleId = useId()
-  const [currency, setCurrency] = useState<Currency>(
-    defaultCurrency ?? target?.chapter.priceCurrency ?? 'XOF',
-  )
+  const baseTargetCurrency: Currency =
+    target?.kind === 'bundle'
+      ? target.bundlePriceCurrency
+      : target?.chapter.priceCurrency ?? 'XOF'
+  const [currency, setCurrency] = useState<Currency>(defaultCurrency ?? baseTargetCurrency)
   const [channel, setChannel] = useState<PaymentMethod>('card')
   const [waiveWithdrawal, setWaiveWithdrawal] = useState(false)
+  const [promoInput, setPromoInput] = useState('')
+  const [promoBusy, setPromoBusy] = useState(false)
+  const [promoError, setPromoError] = useState<string | null>(null)
+  const [appliedPromo, setAppliedPromo] = useState<PromoPreviewResult | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const t = uiCopy
@@ -96,9 +122,59 @@ export function CheckoutModal({
     setError(null)
     setBusy(false)
     setWaiveWithdrawal(false)
+    setPromoInput('')
+    setPromoError(null)
+    setAppliedPromo(null)
     const dialog = dialogRef.current
     if (dialog) dialog.returnValue = ''
     onClose()
+  }
+
+  const baseAmount = target
+    ? target.kind === 'bundle'
+      ? target.bundlePriceAmount
+      : target.chapter.priceAmount
+    : 0
+  const baseCurrency: Currency = target
+    ? target.kind === 'bundle'
+      ? target.bundlePriceCurrency
+      : target.chapter.priceCurrency
+    : 'XOF'
+
+  const baseFormattedPrice = formatChapterPrice(baseAmount, baseCurrency, currency)
+  const finalFormattedPrice =
+    appliedPromo?.valid && typeof appliedPromo.finalAmount === 'number'
+      ? formatChapterPrice(appliedPromo.finalAmount, appliedPromo.currency ?? currency, currency)
+      : baseFormattedPrice
+
+  const handleApplyPromo = async () => {
+    if (!target) return
+    const clean = promoInput.trim().toUpperCase()
+    if (!clean) {
+      setPromoError('Saisissez un code promo avant de cliquer sur Appliquer.')
+      return
+    }
+    setPromoBusy(true)
+    setPromoError(null)
+    try {
+      const res = await onValidatePromo({
+        purchaseKind: target.kind,
+        workId: target.work.id,
+        chapterId: target.kind === 'chapter' ? target.chapter.id : undefined,
+        currency,
+        promoCode: clean,
+      })
+      if (!res.valid) {
+        setAppliedPromo(null)
+        setPromoError(res.error ?? 'Code promo invalide ou expiré.')
+      } else {
+        setAppliedPromo(res)
+        setPromoInput(res.code ?? clean)
+        setPromoError(null)
+      }
+    } finally {
+      setPromoBusy(false)
+    }
   }
 
   const handleSubmit = async () => {
@@ -115,7 +191,15 @@ export function CheckoutModal({
     setBusy(true)
     setError(null)
     try {
-      const res = await onConfirmCheckout(target.work.id, target.chapter.id, currency, channel, waiveWithdrawal)
+      const res = await onConfirmCheckout(
+        target.kind,
+        target.work.id,
+        target.kind === 'chapter' ? target.chapter.id : undefined,
+        currency,
+        channel,
+        waiveWithdrawal,
+        appliedPromo?.valid ? appliedPromo.code : undefined,
+      )
       if (!res.ok) {
         setError(res.error ?? 'Paiement indisponible pour le moment.')
       } else if (res.redirectUrl) {
@@ -144,7 +228,9 @@ export function CheckoutModal({
                 <Lock size={12} aria-hidden="true" />
                 COMMANDE SÉCURISÉE · AFROCOMICS
               </span>
-              <h1 id={titleId}>{t.checkoutTitle}</h1>
+              <h1 id={titleId}>
+                {target.kind === 'bundle' ? 'Acheter le Pack Intégral' : t.checkoutTitle}
+              </h1>
             </div>
             <form method="dialog">
               <button type="submit" className="tc-dialog-close" aria-label={t.checkoutCancel}>
@@ -163,15 +249,22 @@ export function CheckoutModal({
           <div className="tc-dialog-summary">
             <div style={{ minWidth: 0 }}>
               <strong style={{ display: 'block', fontSize: 16 }}>
-                CH.{String(target.chapter.chapterNumber).padStart(2, '0')} · {target.chapter.title}
+                {target.kind === 'bundle'
+                  ? `Pack Intégral · ${target.work.title}`
+                  : `CH.${String(target.chapter.chapterNumber).padStart(2, '0')} · ${target.chapter.title}`}
               </strong>
               <span style={{ fontSize: 13, color: 'var(--ink-soft)' }}>
-                {target.work.title} · {target.work.creator} · Accès permanent dans votre navigateur
+                {target.kind === 'bundle'
+                  ? `${target.chapterCount} chapitres publiés · ${target.work.creator} · Accès permanent dans votre navigateur`
+                  : `${target.work.title} · ${target.work.creator} · Accès permanent dans votre navigateur`}
               </span>
             </div>
-            <span className="tc-dialog-price">
-              {formatChapterPrice(target.chapter.priceAmount, target.chapter.priceCurrency, currency)}
-            </span>
+            <div className="tc-dialog-price-stack">
+              {appliedPromo?.valid && (
+                <span className="tc-dialog-price-old">{baseFormattedPrice}</span>
+              )}
+              <span className="tc-dialog-price">{finalFormattedPrice}</span>
+            </div>
           </div>
 
           <div className="tc-field">
@@ -179,7 +272,11 @@ export function CheckoutModal({
             <select
               id="checkout-currency"
               value={currency}
-              onChange={(e) => setCurrency(e.target.value as Currency)}
+              onChange={(e) => {
+                setCurrency(e.target.value as Currency)
+                setAppliedPromo(null)
+                setPromoError(null)
+              }}
             >
               {CURRENCIES.map((code) => (
                 <option key={code} value={code}>
@@ -188,6 +285,59 @@ export function CheckoutModal({
               ))}
             </select>
           </div>
+
+          {isSupabaseConfigured && (
+            <div className="tc-field">
+              <label htmlFor="checkout-promo-input">Code promo (optionnel)</label>
+              {appliedPromo?.valid ? (
+                <div className="promo-applied-pill">
+                  <span>
+                    <Tag size={14} aria-hidden="true" />
+                    <strong>{appliedPromo.code}</strong> appliqué ({appliedPromo.discountLabel})
+                  </span>
+                  <button
+                    type="button"
+                    className="btn-ghost promo-remove-btn"
+                    onClick={() => {
+                      setAppliedPromo(null)
+                      setPromoInput('')
+                      setPromoError(null)
+                    }}
+                  >
+                    Retirer
+                  </button>
+                </div>
+              ) : (
+                <div className="promo-apply-row">
+                  <input
+                    id="checkout-promo-input"
+                    type="text"
+                    value={promoInput}
+                    placeholder="Ex. LANCEMENT20"
+                    autoCapitalize="characters"
+                    maxLength={24}
+                    onChange={(e) => {
+                      setPromoInput(e.target.value.toUpperCase())
+                      if (promoError) setPromoError(null)
+                    }}
+                  />
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    disabled={promoBusy || !promoInput.trim()}
+                    onClick={() => void handleApplyPromo()}
+                  >
+                    {promoBusy ? 'Vérification…' : 'Appliquer'}
+                  </button>
+                </div>
+              )}
+              {promoError && (
+                <span className="promo-inline-error" role="alert">
+                  {promoError}
+                </span>
+              )}
+            </div>
+          )}
 
           <div className="tc-field">
             <label>{t.checkoutChannel}</label>
@@ -241,15 +391,15 @@ export function CheckoutModal({
                 >
                   Conditions de vente (CGV)
                 </a>{' '}
-                et demande l’accès immédiat à ce chapitre numérique, en reconnaissant renoncer à mon droit de
-                rétractation dès sa mise à disposition.
+                et demande l’accès immédiat à{' '}
+                {target.kind === 'bundle' ? 'ce pack intégral numérique' : 'ce chapitre numérique'}, en reconnaissant
+                renoncer à mon droit de rétractation dès sa mise à disposition.
               </span>
             </label>
           )}
 
           <p className="checkout-security-note">
-            Aucune coordonnée bancaire n’est enregistrée par Afrocomics. Règlement unique pour ce chapitre, sans
-            abonnement.
+            Aucune coordonnée bancaire n’est enregistrée par Afrocomics. Règlement unique, sans abonnement.
           </p>
 
           <div className="tc-dialog-actions">
@@ -273,7 +423,7 @@ export function CheckoutModal({
               ) : busy ? (
                 'Initialisation…'
               ) : (
-                `Payer · ${formatChapterPrice(target.chapter.priceAmount, target.chapter.priceCurrency, currency)}`
+                `Payer · ${finalFormattedPrice}`
               )}
             </button>
           </div>

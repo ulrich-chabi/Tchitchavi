@@ -11,6 +11,7 @@ async function migrations() {
     '20261226000100_chapter_sales_chariow_model.sql',
     '20261226000200_default_profile_currency_xof.sql',
     '20261229000100_buyer_access_and_chapter_guards.sql',
+    '20270102000100_creator_pixels_bundles_promos.sql',
   ]
   return (await Promise.all(names.map((name) => read(`supabase/migrations/${name}`)))).join('\n')
 }
@@ -332,7 +333,8 @@ test('Afrocomics UI, frameless logo, dynamic back, free pricing, PDF engine, and
   assert.doesNotMatch(studioTypes, /PURCHASE_PRICE_BOUNDS|maxEur|subscriptionCadence|DEFAULT_STUDIO_PROJECTS/)
   assert.match(studioDashboard, /STUDIO_RULES_PATH/)
   assert.doesNotMatch(chapterEditor + chapterSalesPage + studioDashboard, /Atelier IA|ai-assisted|Gemini/i)
-  assert.match(css, /--font-display:\s*Georgia/)
+  assert.match(css, /--font-display:\s*'Inter Variable'/)
+  assert.doesNotMatch(css, /Georgia|Times New Roman/, 'Site must use clean sans-serif Inter typography everywhere')
   assert.match(css, /transform:\s*translateX\(100%\)/)
   assert.match(css, /dialog\.tc-dialog\s*\{[^}]*overflow-x:\s*hidden/)
   assert.match(css, /\.chapter-row-right\s*\{[^}]*flex-wrap:\s*wrap/)
@@ -374,4 +376,79 @@ test('Afrocomics UI, frameless logo, dynamic back, free pricing, PDF engine, and
   assert.match(adminPage, /admin-kpi-grid/)
   assert.match(adminPage, /onPreviewWork\(selectedWorkPreview, idx\)/)
   assert.match(adminPage, /QUICK_REJECTION_REASONS/)
+})
+
+test('v5.2 Chariow-inspired creator tools (commission transparency, opt-in pixels, series bundles, promo codes, Inter font, zero Mobile Money) hold', async () => {
+  const [
+    marketing,
+    home,
+    rules,
+    legal,
+    trust,
+    pixels,
+    checkout,
+    checkoutFn,
+    webhookFn,
+    studioDash,
+    studioChapters,
+    workDetail,
+    chapterSales,
+    mainTsx,
+    migrationSql,
+  ] = await Promise.all([
+    read('src/data/marketingContent.ts'),
+    read('src/pages/HomePage.tsx'),
+    read('src/pages/studio/StudioRulesPage.tsx'),
+    read('src/config/legalConfig.ts'),
+    read('src/components/TrustCenter.tsx'),
+    read('src/lib/creatorPixels.ts'),
+    read('src/components/CheckoutModal.tsx'),
+    read('supabase/functions/create-chapter-checkout/index.ts'),
+    read('supabase/functions/payment-webhook/index.ts'),
+    read('src/pages/studio/StudioDashboardPage.tsx'),
+    read('src/pages/studio/StudioChaptersListPage.tsx'),
+    read('src/pages/WorkDetailPage.tsx'),
+    read('src/pages/ChapterSalesPage.tsx'),
+    read('src/main.tsx'),
+    read('supabase/migrations/20270102000100_creator_pixels_bundles_promos.sql'),
+  ])
+
+  // Commission transparency (0 F CFA / 10 % / 72 h)
+  assert.match(marketing, /CREATOR_PRICING_GRID/)
+  assert.match(marketing, /10 %/)
+  assert.match(marketing, /72 h/)
+  assert.match(home, /pricing-transparency-strip/)
+  assert.match(rules, /pricing-transparency-strip/)
+  assert.match(legal, /10 %/)
+  assert.match(legal, /72 heures ouvrées/)
+
+  // Strict zero Mobile Money across payment UI & copy
+  const paymentCorpus = [marketing, legal, trust, checkout, checkoutFn].join('\n')
+  assert.doesNotMatch(paymentCorpus, /MTN MoMo|Moov Money|Orange Money|Wave|Mobile Money/i)
+
+  // Consent-gated Meta & TikTok pixels (zero loading before opt-in)
+  assert.match(pixels, /if \(getCreatorPixelConsent\(\) !== 'granted'\) return/)
+  assert.match(pixels, /META_PIXEL_REGEX/)
+  assert.match(pixels, /TIKTOK_PIXEL_REGEX/)
+  assert.match(trust, /afrocomics:creator-pixels-consent:v1/)
+  assert.match(studioDash, /studio-meta-pixel/)
+  assert.match(studioDash, /studio-tiktok-pixel/)
+
+  // Series bundles + Server-verified promo codes
+  assert.match(migrationSql, /create table if not exists public\.promo_codes/)
+  assert.match(migrationSql, /enable row level security/)
+  assert.match(migrationSql, /bundle_enabled/)
+  assert.match(migrationSql, /increment_promo_code_use/)
+  assert.match(checkoutFn, /preview_promo/)
+  assert.match(checkoutFn, /purchase_kind === 'bundle'/)
+  assert.match(checkoutFn, /promo_codes/)
+  assert.match(webhookFn, /increment_promo_code_use/)
+  assert.match(checkout, /checkout-promo-input/)
+  assert.match(studioDash, /promo-code-name/)
+  assert.match(studioChapters, /bundle-amount-input/)
+  assert.match(workDetail, /bundle-offer-card/)
+  assert.match(chapterSales, /bundle-offer-card/)
+
+  // Self-hosted Inter sans-serif font
+  assert.match(mainTsx, /@fontsource-variable\/inter/)
 })

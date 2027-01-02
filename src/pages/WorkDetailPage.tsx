@@ -7,12 +7,13 @@ import {
   Heart,
   Layers,
   Lock,
+  Package,
   ShoppingBag,
 } from 'lucide-react'
 import { useState, type CSSProperties } from 'react'
 import { WorkCard, WorkCoverVisual } from '../components/WorkCard'
 import type { Creator, CustomChapterData, Work } from '../data/catalogTypes'
-import { formatChapterPrice, uiCopy, type Currency } from '../data/i18n'
+import { amountToXof, formatChapterPrice, uiCopy, type Currency } from '../data/i18n'
 import {
   chapterSalesPath,
   chapterShareUrl,
@@ -31,12 +32,14 @@ type WorkDetailPageProps = {
   isCreatorOwner?: boolean
   isAdmin?: boolean
   unlockedIds: string[]
+  bundleUnlockedWorkIds?: string[]
   unlockedChapterIds: string[]
   displayCurrency?: Currency
   progress?: ReadingProgressEntry
   back: BackTarget
   onOpenReader: (work: Work, startPage?: number, chapterIndex?: number) => void
   onOpenChapterCheckout: (work: Work, chapter: CustomChapterData) => void
+  onOpenBundleCheckout?: (work: Work, chapterCount: number) => void
   onOpenChapterSales: (work: Work, chapterNumber: number) => void
   onToggleFavorite: (workId: string) => void
   onOpenCreator: (name: string) => void
@@ -52,12 +55,14 @@ export function WorkDetailPage({
   isCreatorOwner = false,
   isAdmin = false,
   unlockedIds,
+  bundleUnlockedWorkIds = [],
   unlockedChapterIds,
   displayCurrency,
   progress,
   back,
   onOpenReader,
   onOpenChapterCheckout,
+  onOpenBundleCheckout,
   onOpenChapterSales,
   onToggleFavorite,
   onOpenCreator,
@@ -91,7 +96,8 @@ export function WorkDetailPage({
         })
 
   const firstChapter = chapters[0]
-  const hasFullOwnerAccess = isCreatorOwner || isAdmin
+  const isBundleOwned = bundleUnlockedWorkIds.includes(work.id)
+  const hasFullOwnerAccess = isCreatorOwner || isAdmin || isBundleOwned
   const firstIsOwned = Boolean(
     firstChapter &&
       (hasFullOwnerAccess ||
@@ -100,6 +106,27 @@ export function WorkDetailPage({
         unlockedChapterIds.includes(firstChapter.id)),
   )
   const isWholeWorkFree = chapters.every((c) => c.isFree || c.priceAmount <= 0)
+  const paidChapters = chapters.filter((c) => !c.isFree && c.priceAmount > 0)
+  const allPaidChaptersOwned =
+    hasFullOwnerAccess ||
+    (paidChapters.length > 0 && paidChapters.every((c) => unlockedChapterIds.includes(c.id)))
+  const bundleAvailable = Boolean(
+    work.bundleEnabled &&
+      work.bundlePriceAmount &&
+      work.bundlePriceAmount > 0 &&
+      paidChapters.length >= 2 &&
+      !allPaidChaptersOwned &&
+      onOpenBundleCheckout,
+  )
+  const totalPaidXof = paidChapters.reduce((sum, ch) => sum + amountToXof(ch.priceAmount, ch.priceCurrency), 0)
+  const bundleXof =
+    work.bundlePriceAmount && work.bundlePriceCurrency
+      ? amountToXof(work.bundlePriceAmount, work.bundlePriceCurrency)
+      : 0
+  const bundleSavingsPct =
+    totalPaidXof > 0 && bundleXof > 0 && bundleXof < totalPaidXof
+      ? Math.round(((totalPaidXof - bundleXof) / totalPaidXof) * 100)
+      : 0
 
   const handleCopyChapterUrl = async (ch: CustomChapterData) => {
     try {
@@ -137,6 +164,9 @@ export function WorkDetailPage({
               <div className="hero-badges">
                 <span className={genreClass(work.genre)}>{work.genre}</span>
                 {isCreatorOwner && <span className="work-card-unlocked-badge">Votre série</span>}
+                {!isCreatorOwner && isBundleOwned && (
+                  <span className="work-card-unlocked-badge">Pack Intégral débloqué</span>
+                )}
                 {isWholeWorkFree && <span className="work-card-unlocked-badge">{t.freeBadge}</span>}
               </div>
 
@@ -254,6 +284,33 @@ export function WorkDetailPage({
               <h2>{work.title}</h2>
             </div>
           </div>
+
+          {bundleAvailable && work.bundlePriceAmount && work.bundlePriceCurrency && (
+            <div className="bundle-offer-card">
+              <div className="bundle-offer-copy">
+                <span className="section-kicker" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                  <Package size={13} aria-hidden="true" />
+                  PACK INTÉGRAL DE LA SÉRIE
+                  {bundleSavingsPct > 0 && (
+                    <span className="bundle-savings-pill">-{bundleSavingsPct} %</span>
+                  )}
+                </span>
+                <h3>Débloquez les {chapters.length} chapitres en un seul achat</h3>
+                <p>
+                  Lisez toute la série publiée sans acheter chaque épisode séparément. Accès permanent dans votre
+                  Bibliothèque Afrocomics.
+                </p>
+              </div>
+              <button
+                type="button"
+                className="btn-primary"
+                onClick={() => onOpenBundleCheckout?.(work, chapters.length)}
+              >
+                <ShoppingBag size={16} aria-hidden="true" />
+                Acheter le pack · {formatChapterPrice(work.bundlePriceAmount, work.bundlePriceCurrency, displayCurrency)}
+              </button>
+            </div>
+          )}
 
           <div className="chapters-list">
             {chapters.map((ch, idx) => {

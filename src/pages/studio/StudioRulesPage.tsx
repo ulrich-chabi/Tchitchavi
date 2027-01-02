@@ -1,5 +1,5 @@
 import { ArrowLeft, CheckCircle2, ChevronRight, FileUp, Link2, Plus, ShieldCheck } from 'lucide-react'
-import { CREATOR_RULES_COPY, CREATOR_RULES_FAQ } from '../../data/marketingContent'
+import { CREATOR_PRICING_GRID, CREATOR_RULES_COPY, CREATOR_RULES_FAQ } from '../../data/marketingContent'
 import { trackEvent } from '../../lib/analytics'
 import { followInternalLink, STUDIO_RULES_PATH, type BackTarget } from '../../lib/routing'
 
@@ -36,6 +36,16 @@ export function StudioRulesPage({ back, onCreateProjectAndOpen }: StudioRulesPag
 
       <section className="tc-section tc-section--compact">
         <div className="tc-container">
+          <div className="pricing-transparency-strip" style={{ marginBottom: 28 }} aria-label="Grille de commissions et délais de versement">
+            {CREATOR_PRICING_GRID.cards.map((card) => (
+              <article key={card.label} className="pricing-transparency-card">
+                <strong className="pricing-transparency-value">{card.value}</strong>
+                <span className="pricing-transparency-label">{card.label}</span>
+                <p>{card.detail}</p>
+              </article>
+            ))}
+          </div>
+
           <div className="studio-rules-grid">
             <article className="bento-perk-card">
               <span className="bento-perk-icon">
